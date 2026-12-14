@@ -28,7 +28,11 @@ const defaultMessages = {
         tooLong: '@{{username}} song is too long, max {{maxSeconds}}s{{refundSuffix}}',
         explicit: '@{{username}} no explicit songs allowed{{refundSuffix}}',
         alreadyQueued: '@{{username}} that song is already in the queue{{refundSuffix}}',
-        addFailed: '@{{username}} couldn\'t add that song to the queue right now.'
+        addFailed: '@{{username}} couldn\'t add that song to the queue right now.',
+        subOnly: '@{{username}} song requests are for subs only right now{{refundSuffix}}',
+        // A redeem says nothing of a sub. Saying anything in chat shows their
+        // badge, which is what lets the next try through.
+        subOnlyUnconfirmed: '@{{username}} couldn\'t confirm you\'re a sub. Say something in chat, then try again{{refundSuffix}}'
     },
     moderation: {
         usageAllow: 'usage: !allow <username>', allowed: '@{{username}} can queue songs again smileCat',
@@ -51,7 +55,11 @@ const defaultMessages = {
         explicitAlreadyAllowed: 'Explicit songs are already allowed', explicitAllowed: 'Explicit songs are now allowed',
         explicitAlreadyBlocked: 'Explicit songs are already blocked', explicitBlocked: 'Explicit songs are now blocked',
         explicitUsage: 'Usage: !explicit on | !explicit off', currentRepeatDelay: 'Current same-song repeat block is {{delay}}',
-        invalidRepeatDelay: 'usage: !repeatdelay <seconds> (0-86400)', repeatDelayUpdated: 'Same-song queue delay set to {{delay}}'
+        invalidRepeatDelay: 'usage: !repeatdelay <seconds> (0-86400)', repeatDelayUpdated: 'Same-song queue delay set to {{delay}}',
+        subOnlyOn: 'Song requests are now for subs only', subOnlyOff: 'Song requests are open to everyone again',
+        subOnlyAlreadyOn: 'Song requests are already subs only', subOnlyAlreadyOff: 'Song requests are already open to everyone',
+        subOnlyUsage: 'Usage: !subonly on | !subonly off',
+        subOnlyRewardFailed: 'Couldn\'t update the channel point reward\'s description: {{reason}}'
     },
     playback: {
         currentLookupFailed: 'Couldn\'t check the current Spotify song. Is Spotify running?',
@@ -59,6 +67,9 @@ const defaultMessages = {
         // Only used when Queueify is certain this is the song it queued for
         // that person - otherwise currentSong above is said instead.
         currentSongQueuedBy: 'Current song: {{name}} - {{artists}}, queued by @{{queuedBy}} DinoDance',
+        // Said when a viewer's song starts, if that is switched on in the
+        // admin dashboard.
+        requestStarted: 'Now playing: {{name}} - {{artists}}, queued by @{{queuedBy}} DinoDance',
         skipped: 'Skipped to the next track! DinoDance',
         skipFailed: 'Couldn\'t skip the Spotify track; check that Spotify is playing on an active device.'
     },

@@ -51,6 +51,11 @@ go wrong.
 `MODEL_VERSION` in `services/themeStore.js` *and* giving `normalizeModel` a
 fallback, so a theme somebody already saved does not change under them.
 
+**`config/aliases.json` never changes.** It ships with Queueify, and a
+streamer who edited it by hand would have `git pull` refuse to update. New
+default aliases go in the command module's `aliases`; the dashboard saves to the
+gitignored `config/aliases.local.json`.
+
 **The dashboard is loopback-only.** `setup/server.js` guards on that. It serves
 tokens and settings; it must never bind anywhere else.
 
@@ -75,6 +80,10 @@ reading before the kind of work it covers:
 - `sandboxed-tests.md` — the env-var overrides and the order they have to be set in
 - `visual-verification.md` — how to actually look at a widget change, including the first painted frame
 - `persisted-state.md` — theme versioning, and why a stored value must not be a derived one
+
+Twitch API behavior (scopes, limits, error codes) is checked against the docs, not memory:
+<https://dev.twitch.tv/llms.txt> indexes every page as plain markdown. What the docs do not state
+(the reward description has no documented length limit) is left for Twitch to refuse, not hardcoded.
 
 ## Reviewing a pull request
 

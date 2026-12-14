@@ -21,6 +21,7 @@ const ACTIVE_TRACK_FILE = path.join(DATA_DIR, 'queue-active.json');
 const DEFAULT_COOLDOWN_SECONDS = 60;
 const DEFAULT_REPEAT_BLOCK_SECONDS = 600;
 const DEFAULT_MAX_SONG_LENGTH = 360;
+const DEFAULT_SUB_ONLY_SUFFIX = '[SUBS ONLY]';
 // Commands that are worth a brake out of the box. !np asks Spotify what is
 // playing and what is queued, so it is the one that costs something to spam.
 // Anything absent here has no wait at all, and a command the user has set is
@@ -575,6 +576,17 @@ const state = {
     // Turn a request away when Spotify's queue already has that song - see
     // services/queueSong.js. On unless switched off.
     blockQueuedSongs: settings.blockQueuedSongs ?? true,
+    // Only subs (and the streamer) may queue - see services/queueSong.js.
+    // subOnlySuffix is what goes on the end of the reward's description while
+    // it is on, so nobody spends points only to be refunded - see
+    // services/subOnly.js.
+    subOnly: settings.subOnly ?? false,
+    subOnlySuffix: typeof settings.subOnlySuffix === 'string' && settings.subOnlySuffix.trim()
+        ? settings.subOnlySuffix.trim()
+        : DEFAULT_SUB_ONLY_SUFFIX,
+    // Say in chat whose song it is when a request starts playing - see
+    // services/requestAnnouncer.js.
+    announceRequests: settings.announceRequests ?? true,
     cooldownSeconds: settings.cooldownSeconds ?? DEFAULT_COOLDOWN_SECONDS,
     repeatBlockSeconds: settings.repeatBlockSeconds ?? DEFAULT_REPEAT_BLOCK_SECONDS,
     maxSongLength: settings.maxSongLength ?? DEFAULT_MAX_SONG_LENGTH,
@@ -636,6 +648,9 @@ const state = {
             redeemsEnabled: this.redeemsEnabled,
             allowExplicit: this.allowExplicit,
             blockQueuedSongs: this.blockQueuedSongs,
+            subOnly: this.subOnly,
+            subOnlySuffix: this.subOnlySuffix,
+            announceRequests: this.announceRequests,
             spotifyRewardId: this.spotifyRewardId,
             broadcasterId: this.broadcasterId,
             previousSpotifyRewardId: this.previousSpotifyRewardId,

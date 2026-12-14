@@ -548,7 +548,7 @@ async function renderSettings() {
   view.appendChild(pageHead('Settings',
     'How the queue behaves, who may move the widget, and who is ignored. Everything here takes effect immediately - the same values the chat commands change.'));
 
-  const queue = card('Queue', 'Also settable with !delay, !repeatdelay, !duration');
+  const queue = card('Queue', 'Also settable with !delay, !repeatdelay, !duration, !subonly');
 
   for (const [key, field] of Object.entries(data.fields)) {
     const draft = state.draft.settings.queue;
@@ -558,6 +558,19 @@ async function renderSettings() {
         draft[key] = value;
         markChanged();
       })));
+      continue;
+    }
+
+    if (field.type === 'text') {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = draft[key];
+      input.maxLength = field.maxLength;
+      input.addEventListener('input', () => {
+        draft[key] = input.value;
+        markChanged();
+      });
+      queue.body.appendChild(row(field.label, field.hint || '', input));
       continue;
     }
 

@@ -42,6 +42,22 @@ function notePlay(activeTrack) {
         queuedBy: activeTrack.queuedBy,
         queuedAt: activeTrack.queuedAt
     });
+
+    for (const listener of startListeners) {
+        try {
+            listener(activeTrack);
+        } catch (err) {
+            console.warn('A listener for songs starting failed:', err.message);
+        }
+    }
+}
+
+// Told when a request starts - see services/requestAnnouncer.js.
+const startListeners = new Set();
+
+function onRequestStart(listener) {
+    startListeners.add(listener);
+    return () => startListeners.delete(listener);
 }
 
 /**
@@ -72,16 +88,28 @@ function agree(currentTrack, spotifyQueue) {
  * appeared. Both are read fresh now, and checked against each other.
  */
 async function readSnapshot() {
+    let currentTrack;
+    let spotifyQueue;
     for (let attempt = 1; attempt <= SNAPSHOT_ATTEMPTS; attempt += 1) {
-        const currentTrack = await getCurrentTrack({ fresh: true });
-        const spotifyQueue = await getUserQueue();
+        currentTrack = await getCurrentTrack({ fresh: true });
+        spotifyQueue = await getUserQueue();
 
         if (spotifyQueue === false || currentTrack === false) return false;
         if (agree(currentTrack, spotifyQueue)) return { currentTrack, spotifyQueue };
     }
 
-    console.warn("Spotify kept changing songs mid-read - skipping this queue check.");
+    // What each read said, ids included: a mismatch that never clears is not a
+    // song changing mid-read, and this is the only place it shows.
+    console.warn(
+        "Spotify kept changing songs mid-read - skipping this queue check.",
+        `Playing: ${describe(currentTrack)} | Queue says: ${describe(spotifyQueue.currentlyPlaying)}`
+    );
     return false;
+}
+
+function describe(track) {
+    if (!track?.id) return 'nothing';
+    return `${track.name} [${(track.ids || [track.id]).join(', ')}]`;
 }
 
 /** Requests half added right now, other than `own`. */
@@ -175,6 +203,12 @@ function beginPlacement(state) {
  * queue once more. Resolves to `{ placed, before }` - call `placed` as with
  * beginPlacement; `before` is that read, or false.
  *
+ * When the song playing and the queue would not agree (readSnapshot), `before`
+ * is a plain read of the queue instead. A viewer's song must not be turned
+ * away just because the song playing changed under the read: the queue itself
+ * is still right for the duplicate check, and placeRequest only uses a place
+ * in it when it is the read the pending list's positions are in.
+ *
  * One at a time because two songs put in at once both show up in the next
  * read, and then neither one's place can be told from the other's - a burst
  * of chat requests for songs already in the playlist used to come out with no
@@ -185,7 +219,8 @@ async function takeTurn(state) {
 
     const placed = beginPlacement(state);
     try {
-        return { placed, before: await runSync(state, placed.placed) };
+        const before = (await runSync(state, placed.placed)) || (await getUserQueue());
+        return { placed, before };
     } catch (err) {
         placed();
         throw err;
@@ -265,3 +300,4 @@ module.exports.placeRequest = placeRequest;
 module.exports.beginPlacement = beginPlacement;
 module.exports.takeTurn = takeTurn;
 module.exports.countCopiesAhead = countCopiesAhead;
+module.exports.onRequestStart = onRequestStart;

@@ -8,6 +8,7 @@ const aliases = require('./aliases');
 const userSettings = require('../config/userSettings');
 const { buildCatalog } = require('./commandCatalog');
 const commandCooldowns = require('./commandCooldowns');
+const subOnlyReward = require('./subOnly');
 
 /**
  * Reading and writing the things the bot is configured with, for the admin
@@ -22,8 +23,9 @@ const commandCooldowns = require('./commandCooldowns');
 const MESSAGES_FILE = process.env.QUEUEIFY_MESSAGES_FILE
     || path.join(__dirname, '..', 'config', 'messages.json');
 
-const ALIASES_FILE = process.env.QUEUEIFY_ALIASES_FILE
-    || path.join(__dirname, '..', 'config', 'aliases.json');
+// Where the dashboard saves aliases - not config/aliases.json, which ships
+// with Queueify. See services/aliases.js.
+const ALIASES_FILE = process.env.QUEUEIFY_ALIASES_FILE || aliases.LOCAL_FILE;
 
 class ConfigError extends Error {
     constructor(message) {
@@ -48,7 +50,23 @@ const QUEUE_FIELDS = {
         type: 'boolean',
         hint: "Checks the next 20 songs in Spotify's queue"
     },
-    queueEnabled: { label: 'Queue open', type: 'boolean' }
+    queueEnabled: { label: 'Queue open', type: 'boolean' },
+    subOnly: {
+        label: 'Subs only',
+        type: 'boolean',
+        hint: 'Non-subs are turned away and their points refunded. Also !subonly on | off'
+    },
+    subOnlySuffix: {
+        label: 'Reward note while subs only',
+        type: 'text',
+        maxLength: subOnlyReward.MAX_SUFFIX_LENGTH,
+        hint: "Added to the end of the reward's description while subs only is on"
+    },
+    announceRequests: {
+        label: 'Announce requests as they play',
+        type: 'boolean',
+        hint: 'Says the song and who queued it in chat when it starts'
+    }
 };
 
 function readQueueSettings() {
@@ -71,6 +89,7 @@ function readQueueSettings() {
  */
 async function writeQueueSettings(input = {}) {
     const changed = [];
+    const previousSuffix = state.subOnlySuffix;
 
     for (const [key, field] of Object.entries(QUEUE_FIELDS)) {
         if (!(key in input)) continue;
@@ -78,6 +97,14 @@ async function writeQueueSettings(input = {}) {
 
         if (field.type === 'boolean') {
             const value = Boolean(input[key]);
+            if (state[key] === value) continue;
+            state[key] = value;
+        } else if (field.type === 'text') {
+            const value = String(input[key] ?? '').trim();
+            if (!value) throw new ConfigError(`${field.label} cannot be empty.`);
+            if (value.length > field.maxLength) {
+                throw new ConfigError(`${field.label} can be at most ${field.maxLength} characters.`);
+            }
             if (state[key] === value) continue;
             state[key] = value;
         } else {
@@ -101,14 +128,27 @@ async function writeQueueSettings(input = {}) {
         if (changed.includes('queueEnabled')) state.saveQueueState();
     }
 
-    // Last, because it is the only one that can be refused by somebody else.
-    // Everything above is already saved by then, so a sulking Twitch does not
-    // take an unrelated change down with it.
+    // After saving: turning non-subs away works whether or not Twitch takes
+    // the new description. The refusal is held until the reward below has had
+    // its turn, so one "no" from Twitch does not cost the other change.
+    let promptError = null;
+    if (changed.includes('subOnly') || changed.includes('subOnlySuffix')) {
+        try {
+            await subOnlyReward.syncRewardPrompt({ previousSuffixes: [previousSuffix], state });
+        } catch (err) {
+            promptError = new ConfigError(`Saved, but Twitch would not update the reward's description: ${err.message}`);
+        }
+    }
+
+    // Last, because Twitch can refuse it. Everything above is already saved
+    // by then, so a sulking Twitch does not take an unrelated change down
+    // with it.
     if ('redeemsEnabled' in input && Boolean(input.redeemsEnabled) !== state.redeemsEnabled) {
         await setRedeemsEnabled(Boolean(input.redeemsEnabled));
         changed.push('redeemsEnabled');
     }
 
+    if (promptError) throw promptError;
     return { changed };
 }
 

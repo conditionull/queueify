@@ -6,7 +6,7 @@ const path = require('path');
  *
  * Names, aliases and who may run a command are read from the command modules
  * themselves - including any aliases the user has renamed in
- * config/aliases.json - so the list cannot drift from what chat actually
+ * config/aliases.local.json - so the list cannot drift from what chat actually
  * accepts. Only the prose lives here.
  */
 
@@ -33,6 +33,11 @@ const HELP = {
     chatoff: { group: 'Queue', summary: 'Stop taking requests from chat. Channel point redeems still work.' },
     redeemon: { group: 'Queue', summary: 'Enable the channel point reward for song requests.' },
     redeemoff: { group: 'Queue', summary: 'Disable the channel point reward. Points spent while it is off are refunded.' },
+    subonly: {
+        group: 'Queue',
+        summary: 'Only let subs queue songs. Adds a note to the end of the reward\'s description while on.',
+        forms: [['on | off', '']]
+    },
 
     active: { group: 'Playback', summary: 'Say what is playing right now.' },
     skip: { group: 'Playback', summary: 'Skip to the next track. Needs Spotify Premium and an active device.' },
@@ -120,7 +125,7 @@ function loadModules() {
 
 /**
  * Every command chat will answer to, grouped for display. Built once and kept,
- * except for aliases, which are re-read so a rename in config/aliases.json
+ * except for aliases, which are re-read so a rename in config/aliases.local.json
  * shows up without a restart.
  */
 function buildCatalog() {

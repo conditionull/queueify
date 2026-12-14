@@ -5,6 +5,33 @@ What has changed in Queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 44.5.0
+
+### New
+
+- **Subs-only song requests.** While it's on, only subs can queue songs
+  - Turn it on under **Admin Panel → Settings → Subs only**, or type `!subonly on` and `!subonly off`
+  - Non-subs are turned away, and channel points are refunded
+  - Mods need to be subbed too. You can always queue songs yourself
+  - A viewer the bot can't confirm as a sub is asked to say something in chat, then try again
+  - "[SUBS ONLY]" is added to the end of your reward's description while it's on, and removed
+    when it's off. Change the wording under **Admin Panel → Settings → Reward note while subs only**
+- **Chat is told when a viewer's song starts.** The bot says the song and who queued it
+  - It's on by default. Switch it off under **Admin Panel → Settings → Announce requests as they
+    play**
+  - Change the wording in **Admin Panel → Chat messages**
+
+### Changed
+
+- **Aliases you set on the dashboard are saved in `config/aliases.local.json`.** Updating Queueify
+  never clashes with them
+  - Aliases you already set keep working
+
+### Fixed
+
+- **Songs are no longer turned away when Spotify changes songs during the queue check.** Viewers
+  were told "Couldn't check the Spotify queue" and their song wasn't added
+
 ## 44.4.1
 
 ### Fixed

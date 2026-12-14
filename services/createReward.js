@@ -128,6 +128,9 @@ async function ensureSpotifyReward({
     }
     if (changed) state.saveSettings();
 
+    // A new reward starts with the plain description; sub-only may already be on.
+    await require('./subOnly').syncRewardPromptQuietly({ state });
+
     return {
         created,
         alreadyExisted: !created,

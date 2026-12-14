@@ -18,6 +18,7 @@ viewer-effects.json
 viewer-effects.json.tmp
 
 config/settings.js
+config/aliases.local.json
 
 # Which theme belongs to which OBS scene - one person's scene names.
 config/scene-themes.json

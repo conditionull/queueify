@@ -1,7 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const ALIASES_FILE = path.join(__dirname, '../config/aliases.json');
+// Two files, the second winning command by command. aliases.json ships with
+// Queueify and is never changed again: a streamer who edited it by hand would
+// otherwise have `git pull` refuse to update. What the dashboard saves goes to
+// aliases.local.json, which git ignores. New default aliases belong in the
+// command module's own `aliases`.
+const SHIPPED_FILE = path.join(__dirname, '../config/aliases.json');
+const LOCAL_FILE = process.env.QUEUEIFY_ALIASES_FILE || path.join(__dirname, '../config/aliases.local.json');
 const RELOAD_DELAY_MS = 100;
 
 let defaultAliases = {};
@@ -14,18 +20,19 @@ function setDefaultAliases(aliases) {
     loadAliases();
 }
 
-function loadAliases() {
-    activeAliases = { ...defaultAliases };
-
+function readAliasFile(file) {
     try {
-        const parsed = JSON.parse(fs.readFileSync(ALIASES_FILE, 'utf8'));
-        activeAliases = { ...defaultAliases, ...parsed };
+        return JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (err) {
         if (err.code !== 'ENOENT') {
-            console.warn(`Failed to load ${path.basename(ALIASES_FILE)}; keeping default aliases:`, err.message);
+            console.warn(`Failed to load ${path.basename(file)}; leaving it out:`, err.message);
         }
+        return {};
     }
+}
 
+function loadAliases() {
+    activeAliases = { ...defaultAliases, ...readAliasFile(SHIPPED_FILE), ...readAliasFile(LOCAL_FILE) };
     onReloadCallback?.();
 }
 
@@ -38,12 +45,14 @@ function onReload(callback) {
 }
 
 function watchAliases() {
-    const watcher = fs.watchFile(ALIASES_FILE, { interval: 500 }, () => {
-        clearTimeout(reloadTimer);
-        reloadTimer = setTimeout(loadAliases, RELOAD_DELAY_MS);
-    });
+    for (const file of [SHIPPED_FILE, LOCAL_FILE]) {
+        const watcher = fs.watchFile(file, { interval: 500 }, () => {
+            clearTimeout(reloadTimer);
+            reloadTimer = setTimeout(loadAliases, RELOAD_DELAY_MS);
+        });
 
-    watcher.unref?.();
+        watcher.unref?.();
+    }
 }
 
 watchAliases();
@@ -53,4 +62,4 @@ function getDefaults(commandName) {
     return defaultAliases[commandName] ?? [];
 }
 
-module.exports = { setDefaultAliases, getAliases, getDefaults, onReload };
+module.exports = { setDefaultAliases, getAliases, getDefaults, onReload, SHIPPED_FILE, LOCAL_FILE };

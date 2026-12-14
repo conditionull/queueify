@@ -291,6 +291,7 @@ async function main() {
 
   await client.connect();
   fxReminder = require('./services/fxReminder').start(client);
+  require('./services/requestAnnouncer').start(client);
   const eventSub = startEventSub(client);
 
   const dashboard = await openDashboard(startedDashboard);

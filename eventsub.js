@@ -4,6 +4,7 @@ const queueSong = require('./services/queueSong');
 const refundRedeem = require('./services/refundRedeem');
 const perks = require('./services/perks');
 const { fetchTwitch } = require('./services/twitchAuth');
+const { syncRewardPromptQuietly } = require('./services/subOnly');
 
 const USERNAME = process.env.TWITCH_BROADCASTER_USERNAME;
 const REWARD_NAME = process.env.SPOTIFY_REWARD_NAME || 'Spotify Queue';
@@ -166,6 +167,10 @@ module.exports = function startEventSub(client) {
         }
         if (changed) state.saveSettings();
         if (socketGeneration !== generation) return;
+        // Sub-only may have been switched while the bot was off, or the
+        // description edited since: put the note on or take it off to match.
+        // Not waited on - it must not hold up taking redemptions.
+        syncRewardPromptQuietly({ state });
         await createSubscription(sessionId, broadcasterId, reward.id);
     }
 

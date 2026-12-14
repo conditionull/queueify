@@ -316,3 +316,28 @@ test('a command wait is saved and read back through the panel', async () => {
         cleanup(sandbox);
     }
 });
+
+test('aliases saved locally win over the shipped file, command by command, and never touch it', async () => {
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-aliases-'));
+    const aliasesPath = require.resolve('../services/aliases.js');
+    const shipped = path.join(__dirname, '..', 'config', 'aliases.json');
+    const shippedBefore = fs.readFileSync(shipped, 'utf8');
+
+    process.env.QUEUEIFY_ALIASES_FILE = path.join(sandbox, 'aliases.local.json');
+    fs.writeFileSync(process.env.QUEUEIFY_ALIASES_FILE, JSON.stringify({ active: ['mine'] }));
+    delete require.cache[aliasesPath];
+
+    try {
+        const aliases = require(aliasesPath);
+        aliases.setDefaultAliases({ active: ['np'], madeupcommand: ['default'] });
+
+        assert.deepStrictEqual(aliases.getAliases('active'), ['mine'], 'the local file wins');
+        assert.deepStrictEqual(aliases.getAliases('madeupcommand'), ['default'], 'untouched commands keep their defaults');
+        assert.strictEqual(aliases.LOCAL_FILE, process.env.QUEUEIFY_ALIASES_FILE);
+        assert.strictEqual(fs.readFileSync(shipped, 'utf8'), shippedBefore, 'the shipped file is only ever read');
+    } finally {
+        delete process.env.QUEUEIFY_ALIASES_FILE;
+        delete require.cache[aliasesPath];
+        fs.rmSync(sandbox, { recursive: true, force: true });
+    }
+});

@@ -1,10 +1,11 @@
-const { addToQueue, getTrackId, getTrack } = require("../spotify.js");
+const { addToQueue, getTrackId, getTrack, getUserQueue } = require("../spotify.js");
 const { syncWithQueue, placeRequest, takeTurn } = require("./syncQueue.js")
 const { sayMessage } = require('./messages');
 const refundRedeem = require('./refundRedeem');
 const history = require('./history');
 const perks = require('./perks');
 const { sameTrack } = require('../core/sameTrack');
+const { subStatus } = require('./subOnly');
 
 const activeQueueRequests = new Set();
 
@@ -47,7 +48,10 @@ async function queueSongInternal({
     // Kept: where Spotify puts the new song is worked out against this.
     const synced = await syncWithQueue(state);
 
-    if (!synced) {
+    // A sync also fails when the song playing changed under it (see
+    // readSnapshot in syncQueue.js). That is no reason to turn a viewer away,
+    // so only a Spotify that cannot be read at all is.
+    if (!synced && (await getUserQueue()) === false) {
         sayMessage(client, channel, 'queue.spotifyQueueCheckFailed', { username });
 
         let refunded;
@@ -67,6 +71,24 @@ async function queueSongInternal({
 
         log('queueClosed', { input: url, refunded });
         return;
+    }
+
+    if (state.subOnly) {
+        const sub = subStatus({ requester, username, channel, state });
+
+        if (sub !== true) {
+            // A redeem carries no badge. When neither Twitch nor chat knows
+            // whether they subscribe, saying "subs only" to a sub would be
+            // wrong - so they are told how to be recognized instead.
+            const outcome = sub === null ? 'subOnlyUnconfirmed' : 'subOnly';
+            const refunded = await rejectRequest({
+                client, channel, key: `queue.${outcome}`, values: { username, refundSuffix: '' },
+                isRedeem, redemptionId, broadcasterId, state
+            });
+
+            log(outcome, { input: url, refunded });
+            return;
+        }
     }
 
     const requesterKey = String(username).trim().toLowerCase();
@@ -207,7 +229,7 @@ async function queueSongInternal({
     // in Spotify's queue until it is in the pending list, nothing reads the
     // queue - see takeTurn. `before` is the queue just before it goes in.
     const { placed, before } = await takeTurn(state);
-    const queueBefore = before ? before.queue : synced.queue;
+    const queueBefore = before ? before.queue : synced ? synced.queue : null;
 
     // Checked here, inside the turn, against the queue as it is right before
     // the song would go in: two viewers asking for the same song at once must

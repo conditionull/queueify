@@ -28,8 +28,12 @@ const spotify = {
     getTrackId: url => (String(url).includes('spotify.com/track/') ? 'TRACKID0000000000000A' : null),
     getTrack: async () => spotify.nextTrack,
     addToQueue: async () => { spotify.addCalls += 1; return spotify.nextAddResult; },
+    // Only asked when a sync fails, to tell a Spotify that cannot be read
+    // from one whose song changed mid-read.
+    getUserQueue: async () => spotify.nextQueue,
     addCalls: 0,
     nextTrack: null,
+    nextQueue: { currentlyPlaying: null, queue: [] },
     nextAddResult: { status: 'ok', track: { id: 'TRACKID0000000000000A' } }
 };
 
@@ -112,6 +116,7 @@ async function run(args = {}, state = freshState()) {
     refundResult = true;
     spotify.nextTrack = rawTrack;
     spotify.nextAddResult = { status: 'ok', track: { id: rawTrack.id } };
+    spotify.nextQueue = { currentlyPlaying: null, queue: [] };
 
     Object.assign(spotify, args.spotify || {});
     if (args.sync === false) syncResult = false;
@@ -178,7 +183,7 @@ test('every rejection branch records its own outcome', async () => {
         ['recentlyRequested', { }, freshState({ getRecentRequest: () => ({ requestedAt: new Date().toISOString() }) })],
         ['explicit', { spotify: { nextAddResult: { status: 'explicit' } } }, freshState()],
         ['addFailed', { spotify: { nextAddResult: { status: 'failed' } } }, freshState()],
-        ['syncFailed', { sync: false }, freshState()]
+        ['syncFailed', { sync: false, spotify: { nextQueue: false } }, freshState()]
     ];
 
     for (const [expected, args, state] of cases) {
@@ -186,6 +191,46 @@ test('every rejection branch records its own outcome', async () => {
         assert.strictEqual(events.length, 1, `${expected} should log exactly one event`);
         assert.strictEqual(events[0].outcome, expected);
     }
+});
+
+test('a sync that fails only because the song changed mid-read still queues the song', async () => {
+    // syncWithQueue gives false both when Spotify cannot be read and when the
+    // song playing kept changing under the read. Only the first is a reason
+    // to turn the viewer away.
+    const events = await run({ sync: false });
+
+    assert.deepStrictEqual(said, ['queue.added']);
+    assert.strictEqual(events.length, 1);
+    assert.strictEqual(events[0].outcome, 'ok');
+});
+
+test('sub-only turns non-subs away, refunds a redeem, and lets subs and the streamer through', async () => {
+    const subOnly = () => freshState({ subOnly: true });
+
+    let events = await run({ requester: { userId: 'U1', userLogin: 'nyxthecat', sub: false, subTier: 0 } }, subOnly());
+    assert.deepStrictEqual(said, ['queue.subOnly']);
+    assert.strictEqual(events[0].outcome, 'subOnly');
+
+    events = await run({
+        isRedeem: true, redemptionId: 'RD1',
+        requester: { userId: 'U1', userLogin: 'nyxthecat', sub: false, subTier: 0 }
+    }, subOnly());
+    assert.strictEqual(events[0].outcome, 'subOnly');
+    assert.strictEqual(events[0].refunded, true, 'their points come back');
+
+    // A redeem from somebody nobody can vouch for either way.
+    events = await run({ isRedeem: true, redemptionId: 'RD2', requester: { userId: 'U2', userLogin: 'nyxthecat' } }, subOnly());
+    assert.deepStrictEqual(said, ['queue.subOnlyUnconfirmed']);
+    assert.strictEqual(events[0].refunded, true);
+
+    events = await run({ requester: { userId: 'U1', userLogin: 'nyxthecat', sub: true, subTier: 1 } }, subOnly());
+    assert.strictEqual(events[0].outcome, 'ok');
+
+    events = await run({ username: 'test', requester: { userId: 'B1', userLogin: 'test', sub: false, subTier: 0 } }, subOnly());
+    assert.strictEqual(events[0].outcome, 'ok', 'the streamer cannot sub to themselves');
+
+    events = await run({ requester: { userId: 'U1', userLogin: 'nyxthecat', sub: false, subTier: 0 } });
+    assert.strictEqual(events[0].outcome, 'ok', 'switched off, everybody may');
 });
 
 test('a song already in the Spotify queue is turned away, unless that is switched off', async () => {
