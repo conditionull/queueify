@@ -13,6 +13,9 @@ queue-pending.json
 queue-recent.json
 queue-active.json
 queue-blacklist.json
+# Which finished recaps the streamer has been told about.
+recap-notices.json
+recap-notices.json.tmp
 # The song effect each sub picked with !fx.
 viewer-effects.json
 viewer-effects.json.tmp
@@ -44,3 +47,9 @@ widget/themes/*
 # Local packaging tool and the tester instructions it bundles
 zip.js
 START-HERE.md
+
+# Where the yearly recap links were shared.
+recap-links.json
+recap-links.json.tmp
+queue-state.json
+widget/config.json

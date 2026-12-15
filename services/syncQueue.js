@@ -12,6 +12,9 @@ const SNAPSHOT_ATTEMPTS = 3;
 // this logs somebody hearing the same song twice while never logging the same
 // play twice.
 let lastPlayKey = null;
+// The same, for every song heard - requested or not. See noteHeard.
+let lastHeardKey = null;
+let lastHeardSeen = null;
 
 // The sync running now for each state, if one is. Everyone asking meanwhile
 // shares it.
@@ -49,6 +52,44 @@ function notePlay(activeTrack) {
         } catch (err) {
             console.warn('A listener for songs starting failed:', err.message);
         }
+    }
+}
+
+/**
+ * Record any song coming on, once - the streamer's own music as well as
+ * requests. `playing` is the read it was seen in: it carries the track's full
+ * details and what it was played from, which activeTrack does not keep.
+ */
+function noteHeard(activeTrack, playing) {
+    if (!activeTrack?.id || !activeTrack.startedAt) return;
+
+    const key = `${activeTrack.id}:${activeTrack.startedAt}`;
+    if (key === lastHeardKey) {
+        // Still the same song: how far it has got, for when the next one comes.
+        if (Number.isFinite(activeTrack.lastProgressMs)) {
+            lastHeardSeen = { trackId: activeTrack.id, progressMs: activeTrack.lastProgressMs, seenAt: Date.now() };
+        }
+        return;
+    }
+    lastHeardKey = key;
+    const previous = lastHeardSeen;
+    lastHeardSeen = { trackId: activeTrack.id, progressMs: activeTrack.lastProgressMs, seenAt: Date.now() };
+
+    const same = playing?.id && sameTrack(activeTrack, playing);
+    // The stats are never worth a wrong name: nothing about writing this down
+    // is allowed to stop the sync that decides who the song belongs to.
+    try {
+        history.recordHeard({
+            track: activeTrack,
+            startedAt: activeTrack.startedAt,
+            progressMs: activeTrack.lastProgressMs,
+            queuedBy: activeTrack.queuedBy,
+            context: same ? playing.context : null,
+            shuffle: same ? playing.shuffle : null,
+            previous: previous && previous.trackId ? previous : null
+        });
+    } catch (err) {
+        console.warn('Could not log the song playing:', err.message);
     }
 }
 
@@ -135,7 +176,9 @@ async function runSync(state, own = null) {
     } while (!snapshot);
 
     const { currentTrack, spotifyQueue } = snapshot;
-    notePlay(state.updateActiveTrack(currentTrack, spotifyQueue.queue));
+    const active = state.updateActiveTrack(currentTrack, spotifyQueue.queue);
+    notePlay(active);
+    noteHeard(active, currentTrack);
 
     // readAt: which read the pending list's positions are in - the widget
     // names its Up next row by them (services/upNext.js).
@@ -291,7 +334,35 @@ async function placeRequest(state, before, track) {
     const placed = countCopiesAhead(before, after ? after.queue : null, track, requestAt);
     // A place in `before` only means something to core/state.js if that is
     // the read its positions are in.
-    return { ...placed, insertedAt: sameRead ? placed.insertedAt : null, insertedInto: sameRead ? state.lastSpotifyQueueAt : null };
+    return {
+        ...placed,
+        insertedAt: sameRead ? placed.insertedAt : null,
+        insertedInto: sameRead ? state.lastSpotifyQueueAt : null,
+        aheadMs: msAhead(before, after ? after.queue : null)
+    };
+}
+
+/**
+ * How long the songs queued ahead of a request run, or null when where it
+ * went cannot be seen.
+ *
+ * Only for telling the viewer roughly when it plays, so it does not need the
+ * certainty countCopiesAhead does: next to another copy of the same song the
+ * place is still right, it is only whose copy is whose that is unknown.
+ */
+function msAhead(before, after) {
+    if (!Array.isArray(before) || !Array.isArray(after) || after.length !== before.length + 1) return null;
+
+    let at = 0;
+    while (at < before.length && sameTrack(after[at], before[at])) at += 1;
+    if (!after.slice(at + 1).every((item, index) => sameTrack(item, before[at + index]))) return null;
+
+    let total = 0;
+    for (const item of after.slice(0, at)) {
+        if (!Number.isFinite(item.durationMs)) return null;
+        total += item.durationMs;
+    }
+    return total;
 }
 
 module.exports = syncQueue;
@@ -300,4 +371,5 @@ module.exports.placeRequest = placeRequest;
 module.exports.beginPlacement = beginPlacement;
 module.exports.takeTurn = takeTurn;
 module.exports.countCopiesAhead = countCopiesAhead;
+module.exports.msAhead = msAhead;
 module.exports.onRequestStart = onRequestStart;

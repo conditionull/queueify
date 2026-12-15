@@ -6,7 +6,7 @@
   ],
   "order": 0,
   "model": {
-    "version": 10,
+    "version": 11,
     "label": "Default",
     "canvas": {
       "width": 680,
@@ -189,7 +189,8 @@
         "shadow": 0,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "rgba(0,0,0,0.55)"
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "countdown": false
       },
       {
         "type": "next",
@@ -243,6 +244,7 @@
         "pauseDuration": 7
       },
       "transition": "none",
+      "transitionSpeed": 1,
       "perks": true,
       "milestone": {
         "enabled": true,

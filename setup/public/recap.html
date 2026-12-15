@@ -1,0 +1,1560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Queueify Recap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" id="font-css" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap">
+<script src="recap-art.js"></script>
+<style id="recap-css">
+  /*
+   * A recap is a stack of story slides, 1080 x 1920 each: the size a phone
+   * story is, so the slide on screen and the picture saved from it are the
+   * same thing. The stage is drawn at that size and scaled to fit the window.
+   *
+   * Everything is a record. The light that runs across a slide is the
+   * rainbow sheen off a spinning record's grooves, and it turns slowly while
+   * the slide is up. The colors come from one hue: the period's most
+   * requested album, so no two recaps look alike. --hue is set by the script.
+   */
+  :root {
+    --hue: 280;
+    --night: hsl(var(--hue) 32% 6%);
+    --night-2: hsl(var(--hue) 28% 11%);
+    --tone-a: hsl(var(--hue) 95% 77%);
+    --tone-b: hsl(calc(var(--hue) + 150) 85% 72%);
+    --tone-c: hsl(calc(var(--hue) + 55) 95% 74%);
+    --paper: hsl(calc(var(--hue) + 20) 45% 92%);
+    --paper-ink: hsl(var(--hue) 45% 10%);
+    --display: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #050407; color: #fff; overflow: hidden;
+    font: 18px/1.4 var(--display); font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+  }
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ----------------------------------------------------------- the page */
+
+  /* The room around the stage takes the slide's color, softly. */
+  .ambient { position: fixed; inset: -10%; background: radial-gradient(closest-side, color-mix(in srgb, var(--tone-a) 28%, transparent), transparent);
+    filter: blur(60px); opacity: .55; transition: background .8s; pointer-events: none; }
+  body[data-tone="b"] .ambient { background: radial-gradient(closest-side, color-mix(in srgb, var(--tone-b) 28%, transparent), transparent); }
+  body[data-tone="c"] .ambient { background: radial-gradient(closest-side, color-mix(in srgb, var(--tone-c) 28%, transparent), transparent); }
+
+  /* The buttons set their own display, which would otherwise beat hidden. */
+  [hidden] { display: none !important; }
+  .chrome { position: fixed; top: 16px; left: 18px; right: 18px; display: flex; justify-content: space-between; z-index: 30; pointer-events: none; }
+  .chrome > * { pointer-events: auto; }
+  .chrome .right { display: flex; gap: 8px; }
+  .pill { color: #fff; text-decoration: none; background: rgb(255 255 255 / .1); border: 0; border-radius: 99px; padding: 9px 16px;
+    font: 600 14px var(--display); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .pill:hover { background: rgb(255 255 255 / .2); }
+  .pill.primary { background: #fff; color: #111; }
+  .pill.primary:hover { background: rgb(255 255 255 / .86); }
+  .pill svg { width: 16px; height: 16px; }
+  .pill:focus-visible, .nav:focus-visible, .sheet button:focus-visible { outline: 3px solid var(--tone-c); outline-offset: 3px; }
+
+  .nav { position: fixed; top: 50%; transform: translateY(-50%); z-index: 30; width: 48px; height: 48px; border-radius: 50%; border: 0;
+    background: rgb(255 255 255 / .1); color: #fff; cursor: pointer; display: grid; place-items: center; }
+  .nav:hover { background: rgb(255 255 255 / .2); }
+  .nav svg { width: 22px; height: 22px; }
+  /* On a phone the slide fills the screen: tap its left or right side instead. */
+  @media (max-width: 699px) { .nav { display: none; } }
+
+  /* On a phone the slide fills the screen and Share lives inside it, at the
+     bottom, coming in once the slide has finished building. It sits outside
+     the slide itself, so it's never in a saved picture. Sized in slide units:
+     the stage is scaled to the screen. */
+  .dock { display: none; position: absolute; left: 50%; bottom: 64px; z-index: 15; translate: -50% 24px; opacity: 0; pointer-events: none;
+    align-items: center; gap: 16px; padding: 24px 48px; border: 0; border-radius: 99px; background: #fff; color: #111;
+    font: 700 38px/1 var(--display); box-shadow: 0 16px 50px rgb(0 0 0 / .45);
+    transition: opacity .12s, translate 0s .12s; }
+  .dock svg { width: 38px; height: 38px; }
+  .dock:focus-visible { outline: 6px solid var(--tone-c); outline-offset: 6px; }
+  .docked .dock { display: inline-flex; }
+  .docked .chrome #share { display: none; }
+  /* In slowly; out at once when the slide changes. */
+  .dock-up .dock { opacity: 1; translate: -50% 0; pointer-events: auto; transition: opacity .9s ease, translate .9s cubic-bezier(.2, .8, .2, 1); }
+  /* The mark and channel name step aside for it, on screen only. */
+  .brand { transition: opacity .6s ease; }
+  .dock-up .slide.on .brand { opacity: 0; }
+  /* Edge to edge: no rounded frame, and the room around it the slide's own
+     color, so a phone taller than the slide shows no seam. */
+  .docked .stage { border-radius: 0; box-shadow: none; }
+  .docked body { background: var(--night); }
+
+  .viewport { position: fixed; inset: 0; }
+  .stage {
+    position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0;
+    border-radius: 36px; overflow: hidden; background: var(--night); box-shadow: 0 40px 120px rgb(0 0 0 / .6); cursor: pointer;
+  }
+  .bars { position: absolute; top: 34px; left: 40px; right: 40px; display: flex; gap: 8px; z-index: 20; pointer-events: none; }
+  .bars i { flex: 1; height: 6px; border-radius: 6px; background: rgb(255 255 255 / .25); overflow: hidden; }
+  .bars i::after { content: ""; display: block; height: 100%; width: var(--fill, 0%); background: #fff; }
+  .bars i.done::after { width: 100%; }
+  .playing .bars i.now::after { animation: fill var(--wait, 7.5s) linear both; }
+  @keyframes fill { from { width: 0; } to { width: 100%; } }
+
+  /* ----------------------------------------------------------- a slide */
+
+  .slide { position: absolute; inset: 0; overflow: hidden; background: var(--night); color: var(--tone);
+    font: 18px/1.4 var(--display); font-optical-sizing: auto; -webkit-font-smoothing: antialiased;
+    opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+  .slide.on { opacity: 1; visibility: visible; transition: opacity .5s; z-index: 5; }
+  .slide.t-a { --tone: var(--tone-a); }
+  .slide.t-b { --tone: var(--tone-b); }
+  .slide.t-c { --tone: var(--tone-c); }
+
+  /* The grooves: the whole slide is a close-up of a record. */
+  .bg { position: absolute; inset: 0; pointer-events: none; }
+  .bg::before { content: ""; position: absolute; inset: -40%;
+    background: repeating-radial-gradient(circle at 50% var(--gy, 120%), transparent 0 7px, rgb(255 255 255 / .03) 7px 8px); }
+  /* The sheen: rainbow light off the grooves, a ring of it, blurred. */
+  .sheen { position: absolute; width: 1900px; height: 1900px; border-radius: 50%; left: var(--sx, -410px); top: var(--sy, -1150px);
+    background: conic-gradient(from var(--from, 0deg), #ff5fcf, #ff9a5f, #f6ff6b, #5fffb0, #5fcfff, #7a5fff, #ff5fcf);
+    -webkit-mask: radial-gradient(closest-side, transparent 56%, #000 63%, #000 71%, transparent 79%);
+    mask: radial-gradient(closest-side, transparent 56%, #000 63%, #000 71%, transparent 79%);
+    filter: blur(34px) hue-rotate(var(--rot, 0deg)) saturate(1.15); opacity: .8; }
+  .sheen.thin { -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 83%, #000 86%, transparent 90%);
+    mask: radial-gradient(closest-side, transparent 80%, #000 83%, #000 86%, transparent 90%); opacity: .55; filter: blur(22px) hue-rotate(var(--rot, 0deg)); }
+  .on .sheen { animation: turn 70s linear infinite; }
+  /* Phones. A live blur on a turning 1900px ring, grain blended over the whole
+     slide and a blurred glow behind it are redrawn every frame, and phones run
+     out of graphics memory doing it: iPhones reload the page. The same look,
+     made without filters or blending: the blur is drawn into the mask's soft
+     edges instead, and the hue turn becomes where the rainbow starts. */
+  .lite .sheen { filter: none; opacity: .74;
+    background: conic-gradient(from calc(var(--from, 0deg) + var(--rot, 0deg)), #ff5fcf, #ff9a5f, #f6ff6b, #5fffb0, #5fcfff, #7a5fff, #ff5fcf);
+    -webkit-mask: radial-gradient(closest-side, transparent 50%, rgb(0 0 0 / .45) 57%, #000 64%, #000 70%, rgb(0 0 0 / .45) 77%, transparent 85%);
+    mask: radial-gradient(closest-side, transparent 50%, rgb(0 0 0 / .45) 57%, #000 64%, #000 70%, rgb(0 0 0 / .45) 77%, transparent 85%); }
+  .lite .sheen.thin { opacity: .4;
+    -webkit-mask: radial-gradient(closest-side, transparent 77%, rgb(0 0 0 / .5) 81%, #000 84%, #000 86%, rgb(0 0 0 / .5) 89%, transparent 93%);
+    mask: radial-gradient(closest-side, transparent 77%, rgb(0 0 0 / .5) 81%, #000 84%, #000 86%, rgb(0 0 0 / .5) 89%, transparent 93%); }
+  .lite .grain { mix-blend-mode: normal; opacity: .06; }
+  .lite .ambient { display: none; }
+  .lite .record .glint { filter: none; mix-blend-mode: normal; opacity: .22; }
+  /* Slides out of sight aren't drawn at all. */
+  .lite .slide.parked { content-visibility: hidden; }
+  @keyframes turn { to { rotate: 360deg; } }
+  .sh-top { --sx: -410px; --sy: -1250px; }
+  /* Placed from the edge they hug, so a taller phone screen keeps them there. */
+  .sh-bottom { --sx: -410px; --sy: calc(100% - 670px); --gy: -20%; }
+  .sh-left { --sx: -1700px; --sy: calc(50% - 950px); --gy: 50%; }
+  .sh-right { --sx: 880px; --sy: calc(50% - 1160px); --gy: 50%; }
+  .sh-corner { --sx: 380px; --sy: -1300px; }
+  .grain { position: absolute; inset: 0; opacity: .2; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  .body { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 150px 96px 230px; }
+  .body.top { justify-content: flex-start; padding-top: 190px; }
+  .body.top.tight { padding-top: 160px; }
+  .center { text-align: center; align-items: center; }
+
+  .brand { position: absolute; left: 80px; right: 80px; bottom: 70px; display: flex; justify-content: space-between; align-items: center;
+    font-weight: 700; font-size: 40px; letter-spacing: -.01em; }
+  .brand .mark { display: flex; align-items: center; gap: 18px; flex: none; }
+  .brand svg { width: 76px; height: 76px; }
+  .brand .where { font-weight: 600; opacity: .9; min-width: 0; margin-left: 40px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .kicker { font-size: 46px; font-weight: 600; margin: 0 0 22px; letter-spacing: -.01em; }
+  h1, h2 { margin: 0; font-weight: 800; letter-spacing: -.035em; line-height: .9; font-stretch: 78%; text-wrap: balance; }
+  h1 { font-size: 300px; }
+  h2 { font-size: 132px; }
+  .lede { font-size: 52px; line-height: 1.18; font-weight: 500; margin: 34px 0 0; text-wrap: balance; }
+  .lede b { font-weight: 800; }
+  .note { font-size: 38px; line-height: 1.25; font-weight: 500; margin: 26px 0 0; opacity: .82; text-wrap: pretty; }
+
+  /* Arrive once: everything marked .in, staggered by --i. */
+  .on .in { animation: rise .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 150ms); }
+  /* What a big number means waits until the number has landed. */
+  .on .glow ~ .in { animation-delay: calc(var(--i, 0) * 200ms + 2.1s); }
+  .on .glow ~ .chips span { animation-delay: calc(var(--i) * 70ms + 2.6s); }
+  .on .odo ~ .in { animation-delay: calc(var(--i, 0) * 120ms + 2.6s); }
+  /* The headliner builds from number five up, then number one lands. */
+  .on .headliner .in { animation-delay: calc(var(--i) * 260ms + 250ms); }
+  .on .headliner .hl-top { animation: rise-big 1s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(var(--i) * 260ms + 650ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(40px); } }
+
+  /* The odometer: each digit a column of 0-9 that rolls to its place. */
+  .odo { display: inline-flex; font-size: 330px; font-weight: 800; line-height: .9; letter-spacing: -.05em; font-stretch: 75%; }
+  .odo .d { height: .9em; overflow: hidden; display: inline-block; }
+  .odo .d span { display: flex; flex-direction: column; transform: translateY(0); transition: transform 2.6s cubic-bezier(.12, .7, .08, 1); transition-delay: calc(var(--i) * 140ms + 600ms); }
+  .odo .d span b { height: .9em; font-weight: inherit; }
+  .odo .sep { padding: 0 .02em; }
+
+  /* ----------------------------------------------------------- pieces */
+
+  .record { width: 860px; height: 860px; margin: 0 auto 40px; position: relative; }
+  .record svg { width: 100%; height: 100%; overflow: visible; }
+  .record .ring { fill: none; stroke: rgb(255 255 255 / .08); }
+  .record .tick { stroke: var(--tone); stroke-linecap: round; }
+  .record .tick.b { stroke: #fff; opacity: .7; }
+  .on .record .spin { animation: spin-in 2.6s cubic-bezier(.15, .7, .15, 1) both; transform-origin: 50% 50%; }
+  @keyframes spin-in { from { transform: rotate(-220deg) scale(.8); opacity: 0; } }
+  /* The record catches the light too. */
+  .record .glint { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; opacity: .35;
+    background: conic-gradient(from 20deg, transparent 0 8%, #ff5fcf 12%, #5fcfff 17%, transparent 22% 58%, #f6ff6b 62%, #5fffb0 67%, transparent 72%);
+    -webkit-mask: radial-gradient(closest-side, transparent 36%, #000 38%, #000 98%, transparent 99%);
+    mask: radial-gradient(closest-side, transparent 36%, #000 38%, #000 98%, transparent 99%); filter: blur(6px); }
+
+  .cover { display: block; object-fit: cover; background: var(--night-2); }
+  /* A cover is its sleeve, with the record sliding out from behind it.
+     Spotify's terms keep album art whole: square, uncropped, nothing drawn
+     over it - so the record only ever sits behind. */
+  .sleeve { position: relative; aspect-ratio: 1; --peek: 36%; }
+  .sleeve .cover { position: relative; z-index: 1; width: 100%; height: 100%; border-radius: 4px; box-shadow: 0 30px 70px rgb(0 0 0 / .55); }
+  .vinyl { position: absolute; inset: 3%; border-radius: 50%; translate: var(--peek) 0;
+    background:
+      radial-gradient(circle, rgb(0 0 0 / .9) 0 2%, hsl(var(--lh) 70% 62%) 2.4% 17%, transparent 17.4%),
+      conic-gradient(from 30deg, transparent 0 10%, rgb(255 255 255 / .16) 14%, transparent 20% 60%, rgb(255 255 255 / .1) 65%, transparent 72%),
+      repeating-radial-gradient(circle, #050506 0 1.1%, #17151b 1.4% 1.9%);
+    box-shadow: 0 20px 50px rgb(0 0 0 / .5); }
+  .on .vinyl { animation: peek 1.1s cubic-bezier(.2, .8, .2, 1) both, spin 6s linear infinite; animation-delay: .5s, .5s; }
+  @keyframes peek { from { translate: 0 0; } }
+  @keyframes spin { to { rotate: 1turn; } }
+  .bigcover { width: 600px; margin: 0 auto 60px; translate: -100px 0; }
+  .song-title { font-size: 92px; font-weight: 800; line-height: .95; letter-spacing: -.03em; font-stretch: 80%; text-wrap: balance; }
+  .song-artist { font-size: 50px; font-weight: 500; margin-top: 14px; opacity: .85; }
+
+  .rank { display: flex; flex-direction: column; gap: 34px; margin-top: 60px; }
+  .rank .row { display: grid; grid-template-columns: 64px 240px minmax(0, 1fr) auto; gap: 30px; align-items: center; }
+  .rank .n { font-size: 56px; font-weight: 500; opacity: .75; }
+  .rank .sleeve { width: 180px; --peek: 30%; }
+  .rank .sleeve .cover { box-shadow: 0 14px 30px rgb(0 0 0 / .5); }
+  .rank .t { font-size: 54px; font-weight: 800; line-height: 1; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-stretch: 85%; }
+  .rank .a { font-size: 40px; font-weight: 500; margin-top: 8px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank .c { font-size: 44px; font-weight: 700; opacity: .9; }
+  .on .rank .row { animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--r, var(--i)) * 280ms + 300ms); }
+  /* Number one gets a beat to itself, after the rest. */
+  .on .rank .row:first-child:not(:only-child) { animation: rise-big .9s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(var(--r) * 280ms + 800ms); }
+  @keyframes rise-big { from { opacity: 0; transform: translateY(40px) scale(.96); } }
+
+  /* Ruled list: eras and the like. */
+  .ruled { margin-top: 70px; border-top: 3px solid currentColor; }
+  .ruled .row { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; align-items: baseline; gap: 20px; padding: 36px 0 32px; border-bottom: 3px solid currentColor; }
+  .ruled .n { font-size: 50px; font-weight: 500; }
+  .ruled .t { font-size: 110px; font-weight: 800; letter-spacing: -.03em; line-height: .9; font-stretch: 78%; }
+  .ruled .c { font-size: 44px; font-weight: 600; opacity: .85; }
+  .on .ruled .row { animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 110ms + 250ms); }
+
+  /* Top artists: the headliner, then the rest of the bill. */
+  .headliner { margin-top: 70px; }
+  .hl-top { display: grid; grid-template-columns: 430px 1fr; gap: 0 40px; align-items: end; }
+  .hl-sleeve { width: 340px; --peek: 26%; }
+  .hl-words { min-width: 0; padding-bottom: 6px; }
+  .hl-no { display: block; font-size: 220px; font-weight: 800; line-height: .8; letter-spacing: -.06em; font-stretch: 75%; opacity: .9; }
+  .hl-words b { display: block; font-size: 76px; line-height: .95; letter-spacing: -.03em; font-weight: 800; font-stretch: 80%; margin-top: 18px;
+    overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .hl-words small { display: block; font-size: 32px; font-weight: 500; line-height: 1.3; opacity: .8; margin-top: 18px; }
+  .hl-rest { list-style: none; margin: 70px 0 0; padding: 0; border-top: 2px solid color-mix(in oklab, currentColor 30%, transparent); }
+  .hl-rest li { display: grid; grid-template-columns: 60px 110px 1fr auto; align-items: center; gap: 28px; padding: 22px 0;
+    border-bottom: 2px solid color-mix(in oklab, currentColor 30%, transparent); }
+  .hl-rest li > span:first-child { font-size: 40px; font-weight: 700; opacity: .6; }
+  .hl-rest b { font-size: 50px; font-weight: 800; letter-spacing: -.02em; font-stretch: 85%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hl-rest li > span:last-child { font-size: 44px; font-weight: 700; opacity: .85; }
+  .hl-cover { width: 110px; height: 110px; border-radius: 4px; display: block; box-shadow: 0 10px 24px rgb(0 0 0 / .45); }
+
+  /* The back of the sleeve, for the wrap-up. */
+  .backcover { --paper-ink: #1d1a16; --icon-cut: #f1ead9; position: relative; margin: 40px auto 0; width: 940px; padding: 56px 60px 50px; border-radius: 10px;
+    color: var(--paper-ink); rotate: -1.2deg; overflow: hidden;
+    background: radial-gradient(circle at 62% 50%, transparent 0 39%, rgb(0 0 0 / .07) 39.4% 40.6%, transparent 41%),
+      linear-gradient(160deg, color-mix(in oklab, var(--tone) 16%, #f6f1e4), #efe8d6);
+    box-shadow: 0 50px 100px rgb(0 0 0 / .6); }
+  .bc-top { display: flex; justify-content: space-between; font-size: 26px; font-weight: 700; opacity: .65; }
+  .backcover h2 { font-size: 96px; line-height: .95; letter-spacing: -.03em; margin: 26px 0 34px; overflow-wrap: anywhere; }
+  .side + .side { margin-top: 30px; }
+  .side h3 { margin: 0 0 12px; font-size: 28px; font-weight: 800; padding-bottom: 8px; border-bottom: 3px solid currentColor; }
+  .side ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .side li { display: grid; grid-template-columns: 52px auto minmax(30px, 1fr) auto; align-items: baseline; gap: 12px; font-size: 36px; font-weight: 600; }
+  .side li .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 640px; }
+  .side li .dots { border-bottom: 2px dotted currentColor; opacity: .35; transform: translateY(-8px); }
+  .side li > span:first-child { opacity: .55; }
+  .bc-foot { display: flex; gap: 34px; align-items: flex-end; margin-top: 40px; padding-top: 30px; border-top: 3px solid currentColor; }
+  .bc-album { display: grid; gap: 12px; width: 200px; flex: none; font-size: 22px; line-height: 1.25; }
+  .bc-album b { font-size: 26px; }
+  .bc-cover { width: 200px; height: 200px; border-radius: 4px; display: block; box-shadow: 0 10px 24px rgb(0 0 0 / .3); }
+  .bc-credits { flex: 1; min-width: 0; }
+  .bc-credits p { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.3; }
+  .barcode { display: flex; height: 90px; margin: 22px 0 18px; }
+  .barcode i { display: block; background: currentColor; }
+  .bc-credits .spotify { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 600; opacity: .75; }
+  .sp { width: 34px; height: 34px; flex: none; }
+  .spotify-link { display: block; }
+
+  /* The crate: the top albums, dropped in a pile. */
+  .crate { position: relative; height: 760px; margin-top: 30px; }
+  .crate .sleeve { position: absolute; rotate: var(--r); --peek: 28%; }
+  .on .crate .sleeve { animation: drop .8s cubic-bezier(.2, .9, .3, 1.15) both; animation-delay: calc(var(--i) * 130ms + 200ms); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-160px) scale(1.15); } }
+  .albums { display: grid; gap: 18px; margin-top: 40px; }
+  .albums .row { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 16px; }
+  .albums .n { font-size: 44px; font-weight: 500; opacity: .75; }
+  .albums .t { font-size: 46px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .albums .a { font-size: 34px; font-weight: 500; opacity: .8; }
+
+  /* A number that glows. */
+  .glow { font-size: 400px; font-weight: 800; line-height: .85; letter-spacing: -.05em; font-stretch: 75%;
+    text-shadow: 0 0 60px color-mix(in srgb, var(--tone) 60%, transparent), 0 0 160px color-mix(in srgb, var(--tone) 45%, transparent); }
+  .on .glow { animation: bloom 1.6s cubic-bezier(.2, .8, .2, 1) both .2s; }
+  @keyframes bloom { from { opacity: 0; filter: blur(30px); transform: scale(.92); } }
+  /* Safari clips the glow to a box while a filter is running on it, so on
+     phones it blooms without the blur. */
+  .lite .on .glow { animation-name: bloom-soft; }
+  @keyframes bloom-soft { from { opacity: 0; transform: scale(.92); } }
+
+  .clock { width: 860px; height: 860px; margin: 40px auto 0; display: block; }
+  .clock .bar { stroke: var(--tone); stroke-linecap: round; opacity: .35; }
+  .clock .bar.peak { opacity: 1; }
+  .clock .face { fill: none; stroke: currentColor; opacity: .25; }
+  .clock text { fill: currentColor; font-weight: 600; }
+  .on .clock .bar { animation: grow-bar .9s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 30ms + 300ms); }
+  /* Hidden until it grows: a bar with no length yet still draws its round ends, a dot. */
+  @keyframes grow-bar { from { stroke-dashoffset: var(--len); opacity: 0; } }
+
+  .stamps { display: flex; flex-wrap: wrap; gap: 40px; justify-content: center; margin-top: 80px; }
+  .stamp { width: 260px; height: 260px; border-radius: 50%; border: 8px solid currentColor; display: grid; place-items: center; text-align: center;
+    padding: 30px; transform: rotate(var(--r)); outline: 4px dashed currentColor; outline-offset: -26px; }
+  .stamp b { display: block; font-size: 36px; line-height: 1; letter-spacing: -.01em; }
+  .stamp small { display: block; font-size: 30px; margin-top: 8px; font-weight: 600; }
+  .on .stamp { animation: thud .5s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(var(--i) * 120ms + 300ms); }
+  @keyframes thud { from { opacity: 0; transform: rotate(var(--r)) scale(1.8); } }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 60px; }
+  .chips span { font-size: 40px; font-weight: 700; padding: 14px 28px; border-radius: 99px; border: 3px solid currentColor; }
+  .on .chips span { animation: rise .6s both; animation-delay: calc(var(--i) * 70ms + 400ms); }
+
+  .twins { width: 860px; height: 520px; margin: 0 auto 50px; display: block; }
+  .twins .disc { fill: #0b0a0d; stroke: rgb(255 255 255 / .1); stroke-width: 2; }
+  .twins .label { fill: var(--tone); }
+  .twins .lap { fill: var(--tone); }
+  .on .twins .l { animation: slide-l 1.4s cubic-bezier(.2, .8, .2, 1) both .2s; }
+  .on .twins .r { animation: slide-r 1.4s cubic-bezier(.2, .8, .2, 1) both .2s; }
+  .on .twins .lap { animation: fade 1s both 1.2s; }
+  @keyframes slide-l { from { transform: translateX(-140px); } }
+  @keyframes slide-r { from { transform: translateX(140px); } }
+  @keyframes fade { from { opacity: 0; } }
+
+  .months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 30px; margin-top: 70px; }
+  .months div { display: grid; justify-items: center; gap: 10px; }
+  .months svg { width: 180px; height: 180px; }
+  .months b { font-size: 44px; font-weight: 800; }
+  .months small { font-size: 32px; font-weight: 600; opacity: .8; }
+  .on .months div { animation: rise .6s both; animation-delay: calc(var(--i) * 60ms + 250ms); }
+
+  /* The credits: a window the list rolls through when it's longer. */
+  .roll { height: 1180px; margin-top: 50px; overflow: hidden; }
+  .roll.fades { -webkit-mask: linear-gradient(transparent, #000 5%, #000 95%, transparent); mask: linear-gradient(transparent, #000 5%, #000 95%, transparent); }
+  .credit { height: 84px; display: grid; grid-template-columns: 90px auto minmax(40px, 1fr) auto; align-items: baseline; gap: 18px; font-size: 54px; font-weight: 700; letter-spacing: -.01em; }
+  .credit .place { font-size: 34px; font-weight: 500; opacity: .6; text-align: right; }
+  .credit .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 640px; }
+  .credit .dots { border-bottom: 3px dotted currentColor; opacity: .3; transform: translateY(-14px); }
+  .credit .songs { font-weight: 800; font-stretch: 80%; }
+
+  .ticket { width: 900px; margin: 0 auto 60px; display: grid; grid-template-columns: minmax(0, 1fr) 240px; background: var(--paper); color: var(--paper-ink);
+    border-radius: 24px; -webkit-mask: radial-gradient(circle 30px at 660px 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 30px at 660px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+    mask: radial-gradient(circle 30px at 660px 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 30px at 660px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat; }
+  .ticket .main { padding: 50px 54px; border-right: 5px dashed color-mix(in srgb, var(--paper-ink) 35%, transparent); }
+  .ticket .main small { font-size: 34px; font-weight: 600; opacity: .7; }
+  .ticket .main b { display: block; font-size: 96px; font-weight: 800; letter-spacing: -.03em; line-height: 1; margin-top: 10px; font-stretch: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ticket .stub { display: grid; place-items: center; text-align: center; padding: 30px; }
+  .ticket .stub small { font-size: 30px; font-weight: 600; opacity: .7; }
+  .ticket .stub b { display: block; font-size: 110px; font-weight: 800; letter-spacing: -.04em; line-height: .9; font-stretch: 75%; }
+  .on .ticket { animation: print 1s cubic-bezier(.2, .8, .2, 1) both .2s; }
+  @keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-40px); } to { clip-path: inset(0 0 0 0); } }
+
+  .seal { width: 700px; height: 700px; margin: 0 auto 40px; display: block; }
+  .seal .spin { transform-origin: 50% 50%; }
+  .on .seal .spin { animation: spin-in 2.2s cubic-bezier(.15, .7, .15, 1) both; }
+  .hidden-name { filter: blur(26px); transition: filter .9s; }
+  .revealed .hidden-name { filter: none; }
+  .reveal-hint { font-size: 34px; opacity: .7; margin-top: 30px; }
+  .revealed .reveal-hint { visibility: hidden; }
+
+
+  .message { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 10vmin; z-index: 40; }
+  .message h2 { font-size: clamp(36px, 7vmin, 80px); color: #fff; overflow-wrap: anywhere; }
+  .message p { opacity: .75; font-size: 18px; max-width: 46ch; margin: 2vmin auto 0; }
+  .message a { color: var(--tone-a); }
+
+  /* ----------------------------------------------------------- saving a slide */
+
+  .sheet { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(0 0 0 / .72); backdrop-filter: blur(8px); }
+  .sheet[hidden] { display: none; }
+  .sheet .box { display: grid; grid-template-columns: auto 360px; gap: 40px; align-items: center; padding: 32px; border-radius: 28px; background: #141218; max-width: 94vw; }
+  .sheet .preview { height: min(78vh, 820px); aspect-ratio: 9 / 16; display: grid; place-items: center; border-radius: 18px; background: #0b0a0d; overflow: hidden; }
+  .sheet .preview.phone { aspect-ratio: 1170 / 2532; }
+  .sheet .preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .sheet .preview p { color: rgb(255 255 255 / .7); font-size: 16px; }
+  .sheet h3 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+  .sheet .about { font-size: 15px; line-height: 1.45; color: rgb(255 255 255 / .72); margin: 12px 0 0; }
+  .shape { display: inline-flex; margin-top: 24px; padding: 4px; border-radius: 99px; background: rgb(255 255 255 / .1); }
+  .shape button { background: transparent; color: #fff; border: 0; border-radius: 99px; padding: 10px 18px; font: 700 15px var(--display); cursor: pointer; }
+  .shape button[aria-pressed="true"] { background: #fff; color: #111; }
+  .sheet .actions { display: flex; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+  .sheet .actions button { font: 700 16px var(--display); padding: 13px 22px; border-radius: 99px; border: 0; cursor: pointer; background: #fff; color: #111; }
+  .sheet .actions button.ghost { background: rgb(255 255 255 / .12); color: #fff; }
+  .sheet .actions button:disabled { opacity: .5; cursor: progress; }
+  /* A phone has no room for the picture beside the buttons: a sheet from the
+     bottom, the picture above them. */
+  @media (max-width: 699px) {
+    .sheet { place-items: end stretch; }
+    .sheet .box { grid-template-columns: 1fr; gap: 18px; justify-items: center; max-width: none; border-radius: 26px 26px 0 0;
+      padding: 20px 20px calc(22px + env(safe-area-inset-bottom)); }
+    .sheet .box > div:last-child { width: 100%; }
+    .sheet .preview { height: min(50vh, 460px); }
+    .sheet h3 { font-size: 24px; }
+    .sheet .actions { margin-top: 18px; }
+    .sheet .actions button { flex: 1; }
+  }
+
+  /* A saved picture: no motion, every element where it ends up. */
+  .frozen, .frozen *, .frozen *::before, .frozen *::after { animation: none !important; transition: none !important; }
+  .frozen .hidden-name { filter: none; }
+  .frozen .reveal-hint { display: none; }
+  .frozen .odo .d span { transition: none !important; }
+  /* A phone screen is taller than a story, and has the app around it. */
+  .as-phone .body { padding-top: 330px; padding-bottom: 210px; }
+  .as-phone .body.top, .as-phone .body.top.tight { padding-top: 350px; }
+  .as-phone .brand { display: none; }
+  .phone-ui { position: absolute; inset: 0; z-index: 30; color: #fff; font-family: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; pointer-events: none; }
+  .phone-ui .status { position: absolute; top: 44px; left: 96px; right: 70px; display: flex; justify-content: space-between; align-items: center; }
+  .phone-ui .time { font-size: 50px; font-weight: 600; letter-spacing: -.01em; }
+  .phone-ui .icons { display: flex; gap: 14px; align-items: center; }
+  .phone-ui .island { position: absolute; top: 30px; left: 50%; width: 300px; height: 90px; margin-left: -150px; border-radius: 60px; background: #000; }
+  .phone-ui .pbars { position: absolute; top: 150px; left: 40px; right: 40px; display: flex; gap: 8px; }
+  .phone-ui .pbars i { flex: 1; height: 6px; border-radius: 6px; background: rgb(255 255 255 / .3); }
+  .phone-ui .pbars i.done { background: #fff; }
+  .phone-ui .row { position: absolute; top: 190px; left: 40px; right: 40px; display: flex; justify-content: space-between; align-items: center; }
+  .phone-ui .btn { width: 104px; height: 104px; border-radius: 50%; background: rgb(0 0 0 / .35); display: grid; place-items: center; }
+  .phone-ui .btn svg { width: 46px; height: 46px; }
+  .phone-ui .logo { display: flex; align-items: center; gap: 14px; font: 800 40px var(--display); letter-spacing: -.02em; }
+  .phone-ui .logo svg { width: 72px; height: 72px; }
+  .phone-ui .next { position: absolute; left: 70px; bottom: 120px; display: grid; justify-items: center; gap: 14px; font-size: 38px; font-weight: 500; }
+  .phone-ui .home { position: absolute; left: 50%; bottom: 26px; width: 400px; height: 14px; margin-left: -200px; border-radius: 14px; background: #fff; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .on .in, .on .rank .row, .on .ruled .row, .on .crate .sleeve, .on .vinyl, .on .glow, .on .clock .bar, .on .stamp, .on .chips span,
+    .on .twins .l, .on .twins .r, .on .twins .lap, .on .months div, .roll-list, .on .ticket, .on .record .spin, .on .seal .spin, .on .sheen { animation: none !important; }
+    .odo .d span { transition: none !important; }
+    .playing .bars i.now::after { animation: none; width: 100%; }
+  }
+</style>
+</head>
+<body data-tone="a">
+
+<div class="ambient" aria-hidden="true"></div>
+<div class="chrome">
+  <a class="pill" href="/stats.html" id="back">Back to stats</a>
+  <div class="right">
+    <button class="pill" id="play" title="Step through by itself, for showing on stream">Play</button>
+    <button class="pill primary" id="share" title="Save this slide as a picture (S)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share
+    </button>
+  </div>
+</div>
+<button class="nav" id="prev" style="left:18px" aria-label="Previous slide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button class="nav" id="next" style="right:18px" aria-label="Next slide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+<div class="viewport">
+  <div class="stage" id="stage">
+    <div class="bars" id="bars"></div>
+    <main id="deck" aria-live="polite"></main>
+    <button class="dock" id="dock" title="Save this slide as a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="box">
+    <div class="preview" id="preview"><p>Making the picture…</p></div>
+    <div>
+      <h3 id="sheet-title">Save this slide</h3>
+      <div class="shape" role="group" aria-label="Picture">
+        <button type="button" data-shape="story" aria-pressed="true">Story</button>
+        <button type="button" data-shape="phone" aria-pressed="false">Phone screen</button>
+      </div>
+      <p class="about" id="shape-about"></p>
+      <div class="actions"><button id="save" disabled>Save picture</button><button class="ghost" id="close">Close</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { escapeHtml, plural, coverImg, coverUrl, fillCovers, hueOf, loadAlbums, drawnCover, coverHue, hash, useAlbums } = window.RecapArt;
+const params = new URLSearchParams(location.search);
+// Opened from a recap link on a viewer's phone (cloud/recap-links): /r/#token/login/signature.
+// The recap comes from there, and there is no dashboard behind it.
+const link = location.pathname.startsWith('/r/') ? location.hash.slice(1).split('/') : null;
+let period = params.get('period') || '';
+let who = link ? decodeURIComponent(link[1] || '') : params.get('who');
+// Phones get the lighter background (see .lite in the styles).
+if (link || matchMedia('(max-width: 699px), (pointer: coarse)').matches) document.documentElement.classList.add('lite');
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+/* The credits roll: rows of this height in a window this tall, moving at this
+   many pixels a second, resting this long at each end. */
+const CREDIT_ROW = 84;
+const CREDIT_VIEW = 1180;
+const CREDIT_SPEED = 70;
+const CREDIT_REST = 2500;
+
+function rollCredits(el) {
+  const box = el.querySelector('.roll');
+  const list = el.querySelector('.roll-list');
+  if (!box || !list) return;
+  // In the slide's own pixels whether the stage is scaled or zoomed (see fit):
+  // the box is CREDIT_VIEW of them tall.
+  const distance = (list.scrollHeight - box.clientHeight) * CREDIT_VIEW / box.clientHeight;
+  if (distance <= 0) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const travel = distance / CREDIT_SPEED * 1000;
+  const total = 2 * travel + 2 * CREDIT_REST;
+  // Rest at the top, roll down, rest at the bottom, roll back up.
+  const at = ms => ms / total;
+  list.getAnimations().forEach(a => a.cancel());
+  list.animate([
+    { translate: '0 0', offset: 0 },
+    { translate: '0 0', offset: at(CREDIT_REST), easing: 'ease-in-out' },
+    { translate: `0 ${-distance}px`, offset: at(CREDIT_REST + travel) },
+    { translate: `0 ${-distance}px`, offset: at(2 * CREDIT_REST + travel), easing: 'ease-in-out' },
+    { translate: '0 0', offset: 1 }
+  ], { duration: total, iterations: Infinity });
+}
+
+function stopCredits(el) {
+  el.querySelector('.roll-list')?.getAnimations().forEach(a => a.cancel());
+}
+
+/* A type size that fits a name across a width: Twitch names run to 25 letters. */
+const fitName = (name, width, max) => Math.min(max, Math.floor(width / (0.4 * Math.max(1, String(name).length))));
+const effectName = id => String(id || '').replace(/^./, c => c.toUpperCase());
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let regionNames = null;
+try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch {}
+const countryName = code => { try { return regionNames?.of(code) || code; } catch { return code; } };
+const hourText = h => `${((h + 11) % 12) + 1} ${h < 12 ? 'am' : 'pm'}`;
+const dateText = ms => new Date(ms).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+
+let slides = [];
+let at = 0;
+let timer = null;
+let data = null;
+
+/* ------------------------------------------------------------- pieces */
+
+// The queueify mark: a record, label and spindle.
+const MARK = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="currentColor"/><circle cx="20" cy="20" r="14" fill="none" stroke="var(--night)" stroke-width="1.2" opacity=".5"/><circle cx="20" cy="20" r="10" fill="none" stroke="var(--night)" stroke-width="1.2" opacity=".5"/><circle cx="20" cy="20" r="5.5" fill="var(--night)"/><circle cx="20" cy="20" r="1.6" fill="currentColor"/></svg>`;
+
+function brand() {
+  const where = who ? `${escapeHtml(data.name)} · ${escapeHtml(data.label)}` : `${escapeHtml(data.label)} recap`;
+  // A long name and a month don't fit beside the mark at full size.
+  const long = (who ? data.name.length + data.label.length + 3 : 0) > 26;
+  return `<footer class="brand"><span class="mark">${MARK}queueify</span><span class="where"${long ? ' style="font-size:.82em"' : ''}>${where}</span></footer>`;
+}
+
+function odometer(value) {
+  const text = Number(value || 0).toLocaleString('en-US');
+  let i = 0;
+  return `<span class="odo num" aria-label="${text}">${[...text].map(ch => {
+    if (!/\d/.test(ch)) return `<span class="sep">${ch}</span>`;
+    return `<span class="d"><span style="--i:${i++}" data-digit="${ch}">${'0123456789'.split('').map(d => `<b>${d}</b>`).join('')}</span></span>`;
+  }).join('')}</span>`;
+}
+const rollOdometers = root => root.querySelectorAll('.odo .d span').forEach(column => { column.style.transform = `translateY(-${Number(column.dataset.digit) * 0.9}em)`; });
+const resetOdometers = root => root.querySelectorAll('.odo .d span').forEach(column => { column.style.transform = 'translateY(0)'; });
+
+/* The period's record: one groove per stream, outside in, a mark for every
+   song chat put on, at the point in the stream it played. */
+function recordSvg(threads, label, sub) {
+  const byDay = new Map();
+  for (const t of threads) {
+    if (!byDay.has(t.day)) byDay.set(t.day, []);
+    byDay.get(t.day).push(t);
+  }
+  const days = [...byDay.keys()].sort((a, b) => a - b);
+  const outer = 47, inner = 19;
+  const step = days.length > 1 ? (outer - inner) / (days.length - 1) : 0;
+  let rings = '', ticks = '';
+  days.forEach((day, i) => {
+    const r = outer - i * step;
+    rings += `<circle class="ring" cx="50" cy="50" r="${r.toFixed(2)}" stroke-width="${Math.max(0.08, Math.min(0.5, step * 0.5)).toFixed(2)}"/>`;
+    const songs = byDay.get(day);
+    const first = songs[0].minute, span = Math.max(1, songs.at(-1).minute - first);
+    for (const s of songs) {
+      if (!s.chat) continue;
+      const angle = ((s.minute - first) / span) * Math.PI * 2 * 0.94 - Math.PI / 2;
+      const len = Math.max(0.5, Math.min(2.2, step * 0.8 || 1.5));
+      const c = Math.cos(angle), n = Math.sin(angle);
+      ticks += `<line class="tick${(s.minute + day) % 6 === 0 ? ' b' : ''}" x1="${(50 + c * (r - len / 2)).toFixed(2)}" y1="${(50 + n * (r - len / 2)).toFixed(2)}" x2="${(50 + c * (r + len / 2)).toFixed(2)}" y2="${(50 + n * (r + len / 2)).toFixed(2)}" stroke-width="${Math.max(0.12, Math.min(0.55, step * 0.5)).toFixed(2)}"/>`;
+    }
+  });
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="A record with one ring for each of ${days.length} streams">
+    <g class="spin"><circle cx="50" cy="50" r="49.5" fill="#0b0a0d"/>${rings}${ticks}
+      <circle cx="50" cy="50" r="15.5" fill="var(--tone)"/><circle cx="50" cy="50" r="1.1" fill="#0b0a0d"/></g>
+    <text x="50" y="45.6" text-anchor="middle" font-size="7" font-weight="800" fill="var(--night)" letter-spacing="-.3">${escapeHtml(label)}</text>
+    <text x="50" y="57.4" text-anchor="middle" font-size="2.7" font-weight="600" fill="var(--night)" opacity=".8">${escapeHtml(sub)}</text>
+  </svg>`;
+}
+
+/* A persona as a record label, its name printed around the edge. */
+function sealSvg(persona) {
+  const hue = hueOf(persona.id);
+  const name = persona.name.toUpperCase();
+  return `<svg class="seal" viewBox="0 0 200 200" aria-hidden="true">
+    <defs><path id="around" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs>
+    <g class="spin">
+      <circle cx="100" cy="100" r="98" fill="#0b0a0d"/>
+      ${Array.from({ length: 9 }, (_, i) => `<circle cx="100" cy="100" r="${92 - i * 2.4}" fill="none" stroke="rgb(255 255 255 / .07)" stroke-width=".6"/>`).join('')}
+      <circle cx="100" cy="100" r="66" fill="hsl(${hue} 85% 68%)"/>
+      <text font-size="10.5" font-weight="700" letter-spacing="2.5" fill="hsl(${hue} 85% 78%)"><textPath href="#around">${escapeHtml(`${name} · ${name} · ${name} · `)}</textPath></text>
+      <circle cx="100" cy="100" r="3" fill="#0b0a0d"/>
+    </g>
+    <text x="100" y="96" text-anchor="middle" font-size="17" font-weight="800" fill="hsl(${hue} 40% 12%)">${escapeHtml(persona.name)}</text>
+    <text x="100" y="116" text-anchor="middle" font-size="8.5" font-weight="600" fill="hsl(${hue} 40% 12%)" opacity=".75">${escapeHtml(data.label)}</text>
+  </svg>`;
+}
+
+/* An album's sleeve: its cover, with the record behind it in the cover's color. */
+/*
+ * Spotify's icon, for crediting it where its covers and song data show. Its
+ * rules: the icon in one color, on its own, never over a cover.
+ */
+const SPOTIFY_ICON = `<svg class="sp" viewBox="0 0 24 24" aria-label="Spotify" role="img"><circle cx="12" cy="12" r="12" fill="currentColor"/><path d="M5.6 9.1c4-1.2 9.2-.9 12.8 1.3M6.4 12.5c3.4-1 7.6-.7 10.6 1.1M7.2 15.7c2.7-.7 5.9-.5 8.3.9" fill="none" stroke="var(--icon-cut, #fff)" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+
+/* A whole cover that opens its album on Spotify. */
+function coverLink(id, className = 'cover') {
+  if (!id) return coverImg(id, { alt: '', className });
+  return `<a class="spotify-link" href="https://open.spotify.com/album/${encodeURIComponent(id)}" target="_blank" rel="noopener" title="Play on Spotify">${coverImg(id, { alt: 'Play on Spotify', className })}</a>`;
+}
+
+function sleeve(id, className = '') {
+  return `<div class="sleeve ${className}" style="--lh:${hueOf(id || 'none')}"><span class="vinyl"></span>${coverImg(id, { alt: '' })}</div>`;
+}
+
+/*
+ * A big number counts up to itself on screen: quick at first, then slowing
+ * onto the figure. The figure itself is what's written, so a saved picture
+ * and reduced motion get it straight away.
+ */
+function countTo(value, { year = false } = {}) {
+  const from = year ? value - 30 : 0;
+  return ` data-to="${value}" data-from="${from}"${year ? ' data-year="1"' : ''} data-final="${year ? value : fmt(value)}"`;
+}
+
+function countUp(root) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  root.querySelectorAll('[data-to]').forEach(el => {
+    cancelAnimationFrame(el.countFrame);
+    const to = Number(el.dataset.to), from = Number(el.dataset.from), year = Boolean(el.dataset.year);
+    const show = n => { el.textContent = year ? String(n) : fmt(n); };
+    if (still || !Number.isFinite(to)) { el.textContent = el.dataset.final; return; }
+    show(from);
+    const start = performance.now() + COUNT_DELAY;
+    const step = now => {
+      const p = Math.min(1, Math.max(0, (now - start) / COUNT_MS));
+      if (p >= 1) { el.textContent = el.dataset.final; return; }
+      show(Math.round(from + (to - from) * (1 - Math.pow(1 - p, 4))));
+      el.countFrame = requestAnimationFrame(step);
+    };
+    el.countFrame = requestAnimationFrame(step);
+  });
+}
+const COUNT_DELAY = 450;
+const COUNT_MS = 1900;
+
+/* Ranked lists count down: the last place first, number one last. */
+function rankRows(songs, count) {
+  return `<div class="rank">${songs.map((s, i) => `<div class="row" style="--i:${i};--r:${songs.length - 1 - i}">
+    <span class="n num">${i + 1}</span>${sleeve(s.albumId)}
+    <div style="min-width:0"><div class="t">${escapeHtml(s.name)}</div><div class="a">${escapeHtml(s.artists || '')}</div></div>
+    <span class="c num">${s.count > 1 ? count(s) : ""}</span></div>`).join('')}</div>`;
+}
+
+/* Up to five pressing cards: two big on top, the rest below. */
+/*
+ * The top artists: number one large, its record sliding out of the sleeve,
+ * and the next four in a quiet list under it.
+ */
+function headlinerHtml(artists, { stat2 }) {
+  const [top, ...rest] = artists.slice(0, 5);
+  const [label2, value2] = stat2(top);
+  const line = [plural(top.count, 'request'), value2 != null ? `from ${plural(value2, label2 === 'people' ? 'person' : label2, label2)}` : null].filter(Boolean).join(' ');
+  return `<div class="headliner">
+      <div class="hl-top in" style="--i:${rest.length + 2}">
+        ${sleeve(top.albumId, 'hl-sleeve')}
+        <div class="hl-words"><span class="hl-no num">1</span><b>${escapeHtml(top.name)}</b>
+          <small>${line}.${top.firstBy ? ` First requested by ${escapeHtml(top.firstBy)}.` : ''}</small></div>
+      </div>
+      <ol class="hl-rest">${rest.map((a, i) => `<li class="in" style="--i:${rest.length - i}">
+        <span class="num">${i + 2}</span>${coverLink(a.albumId, 'hl-cover')}<b>${escapeHtml(a.name)}</b><span class="num">${fmt(a.count)}</span></li>`).join('')}</ol>
+    </div>`;
+}
+
+/*
+ * The back of a record sleeve: the top songs as side A, the top artists as
+ * side B, the liner credits, and the wear ring an old sleeve gets.
+ */
+function backCover({ title, catalog, songs, artists, album, credits }) {
+  const side = (heading, rows, count) => rows.length ? `<div class="side"><h3>${heading}</h3><ol>${rows.map((row, i) =>
+    `<li><span class="num">${i + 1}.</span><span class="t">${escapeHtml(row.name)}</span><span class="dots"></span><span class="num">${count(row)}</span></li>`).join('')}</ol></div>` : '';
+  const bars = Array.from({ length: 34 }, (_, i) => {
+    const w = 1 + (hash(catalog + i) % 3);
+    return `<i style="width:${w * 3}px;margin-right:${2 + (hash(i + catalog) % 3) * 2}px"></i>`;
+  }).join('');
+  return `<div class="body center"><div class="backcover in" style="--i:0">
+      <div class="bc-top"><span class="num">${escapeHtml(catalog)}</span><span>queueify records</span></div>
+      <h2>${escapeHtml(title)}</h2>
+      ${side('Side A: the songs', songs, s => `${fmt(s.count)}×`)}
+      ${side('Side B: the artists', artists, a => fmt(a.count))}
+      <div class="bc-foot">
+        ${album?.albumId ? `<div class="bc-album">${coverLink(album.albumId, 'bc-cover')}<small>Most requested album${album.name ? `<br><b>${escapeHtml(album.name)}</b>` : ''}</small></div>` : ''}
+        <div class="bc-credits"><p>${credits}</p><div class="barcode" aria-hidden="true">${bars}</div>
+          <p class="spotify">${SPOTIFY_ICON}Song data and covers from Spotify</p></div>
+      </div>
+    </div></div>`;
+}
+
+/* The top albums dropped in a pile, biggest first. */
+function crateHtml(albums) {
+  const spots = [
+    { x: 60, y: 30, s: 460, r: -5 }, { x: 470, y: 90, s: 400, r: 4 }, { x: 200, y: 400, s: 340, r: 3 },
+    { x: 560, y: 450, s: 290, r: -4 }, { x: 0, y: 480, s: 240, r: -8 }
+  ];
+  return `<div class="crate">${albums.slice(0, 5).map((a, i) => {
+    const s = spots[i];
+    return `<div class="sleeve" style="--lh:${hueOf(a.albumId || 'none')};--i:${i};left:${s.x}px;top:${s.y}px;width:${s.s}px;--r:${s.r}deg;z-index:${5 - i}"><span class="vinyl"></span>${coverImg(a.albumId, { alt: '' })}</div>`;
+  }).join('')}</div>`;
+}
+
+/* A 24-hour clock with a bar for each hour: how many songs came in then. */
+function clockSvg(hours) {
+  const max = Math.max(1, ...hours);
+  const peak = hours.indexOf(max);
+  const bars = hours.map((count, h) => {
+    const len = 30 + (count / max) * 190;
+    const a = (h / 24) * Math.PI * 2 - Math.PI / 2;
+    const x1 = 400 + Math.cos(a) * 170, y1 = 400 + Math.sin(a) * 170;
+    const x2 = 400 + Math.cos(a) * (170 + len), y2 = 400 + Math.sin(a) * (170 + len);
+    return `<line class="bar${h === peak ? ' peak' : ''}" style="--i:${h};--len:${len}" stroke-dasharray="${len}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-width="30"/>`;
+  }).join('');
+  const label = (h, x, y, anchor) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="30">${hourText(h)}</text>`;
+  return `<svg class="clock" viewBox="0 0 800 800" role="img" aria-label="Songs requested by hour of the day, most at ${hourText(peak)}">
+    <circle class="face" cx="400" cy="400" r="140" stroke-width="3"/>${bars}
+    <text x="400" y="392" text-anchor="middle" font-size="64" font-weight="800">${hourText(peak)}</text>
+    <text x="400" y="440" text-anchor="middle" font-size="28" opacity=".8">the busiest hour</text>
+    ${label(0, 400, 26, 'middle')}${label(6, 796, 410, 'end')}${label(12, 400, 796, 'middle')}${label(18, 4, 410, 'start')}
+  </svg>`;
+}
+
+/* Two records overlapping: where the labels meet is what two people share. */
+function twinsSvg() {
+  return `<svg class="twins" viewBox="0 0 860 520" aria-hidden="true">
+    <defs><clipPath id="lap-clip"><circle cx="330" cy="260" r="240"/></clipPath></defs>
+    <g class="l"><circle class="disc" cx="330" cy="260" r="240"/>${[200, 170, 140].map(r => `<circle cx="330" cy="260" r="${r}" fill="none" stroke="rgb(255 255 255 / .07)" stroke-width="2"/>`).join('')}<circle class="label" cx="330" cy="260" r="80" opacity=".55"/></g>
+    <g class="r"><circle class="disc" cx="530" cy="260" r="240" fill-opacity=".9"/>${[200, 170, 140].map(r => `<circle cx="530" cy="260" r="${r}" fill="none" stroke="rgb(255 255 255 / .07)" stroke-width="2"/>`).join('')}<circle class="label" cx="530" cy="260" r="80" opacity=".55"/></g>
+    <circle class="lap" cx="530" cy="260" r="240" clip-path="url(#lap-clip)" opacity=".85"/>
+  </svg>`;
+}
+
+const slide = (tone, sheen, body, more = {}) => ({ tone, sheen, body, ...more });
+
+function bg(s) {
+  return `<div class="bg"><div class="sheen ${s.sheen}" style="--rot:${s.rot || 0}deg;--from:${s.from || 0}deg"></div>${s.thin ? `<div class="sheen thin ${s.thin}" style="--rot:${(s.rot || 0) + 90}deg"></div>` : ''}</div><div class="grain"></div>`;
+}
+
+/* A month is a short look back: its top songs and artists, after the cover. */
+const MONTHLY_SLIDES = ['cover', 'top-songs', 'top-artists'];
+
+/* ------------------------------------------------------------- the channel */
+
+function channelSlides(r) {
+  const out = [];
+  const year = r.kind === 'year';
+  const t = r.totals;
+  const thisWhen = year ? 'this year' : 'this month';
+  const monthName = year ? '' : MONTHS[Number(r.period.slice(5)) - 1];
+
+  out.push(slide('a', 'sh-bottom', `<div class="body center">
+      <div class="record">${recordSvg(r.threads, year ? r.period : monthName.slice(0, 3), `${fmt(t.streams)} streams`)}<div class="glint"></div></div>
+      <p class="kicker in" style="--i:1">${year ? 'Chat\'s year in requests' : 'Chat\'s month in requests'}</p>
+      <h1 class="in" style="--i:2${year ? '' : ';font-size:200px'}">${escapeHtml(year ? r.period : monthName)}</h1>
+      <p class="note in" style="--i:3">Each ring on this record is one stream. Each mark on a ring is a song chat queued during that stream.</p>
+    </div>`, { name: 'cover' }));
+
+  out.push(slide('b', 'sh-top', `<div class="body">
+      <p class="kicker in" style="--i:0">Chat queued</p>
+      ${odometer(t.songs)}
+      <p class="lede in" style="--i:6">songs ${thisWhen}, from <b>${plural(t.people, 'person', 'people')}</b> across <b>${plural(t.streams, 'stream')}</b>.</p>
+    </div>`, { name: 'songs-queued', enter: rollOdometers, leave: resetOdometers }));
+
+  if (t.chatMinutes) {
+    const days = Math.floor(t.chatMinutes / 1440), hours = Math.floor((t.chatMinutes % 1440) / 60);
+    out.push(slide('c', 'sh-left', `<div class="body">
+        <p class="kicker in" style="--i:0">Chat's music played for</p>
+        <div class="glow num in" style="--i:1;font-size:${String(fmt(t.chatMinutes)).length > 6 ? 300 : 380}px"${countTo(t.chatMinutes)}>${fmt(t.chatMinutes)}</div>
+        <p class="lede in" style="--i:2">minutes on stream${t.minutesEstimated ? ', about' : ''}.${days ? ` That's <b>${plural(days, 'day')}${hours ? ` and ${plural(hours, 'hour')}` : ''}</b> back to back.` : ''}</p>
+        ${t.onAirMinutes ? `<p class="note in" style="--i:3">${Math.round(t.chatMinutes / Math.max(1, t.onAirMinutes) * 100)}% of all the music on stream was a request.</p>` : ''}
+      </div>`, { name: 'minutes' }));
+  }
+
+  if (r.first) {
+    out.push(slide('a', 'sh-corner', `<div class="body center">
+        <p class="kicker in" style="--i:0">It started on ${escapeHtml(dateText(r.first.at))} with</p>
+        <div class="in" style="--i:1">${sleeve(r.first.albumId, 'bigcover')}</div>
+        <div class="song-title in" style="--i:2">${escapeHtml(r.first.name)}</div>
+        <div class="song-artist in" style="--i:3">${escapeHtml(r.first.artists)}</div>
+        <p class="note in" style="--i:4">Queued by <b>${escapeHtml(r.first.by)}</b>, the first request ${thisWhen}.</p>
+      </div>`, { name: 'first-request' }));
+  }
+
+  if (r.onRepeat.length >= 3) {
+    out.push(slide('b', 'sh-bottom', `<div class="body top">
+        <h2 class="in" style="--i:0;font-size:110px">Chat's top songs</h2>
+        <p class="note in" style="--i:1">Queued the most times ${thisWhen}.</p>
+        ${rankRows(r.onRepeat.slice(0, 5), s => `${fmt(s.count)}×`)}
+      </div>`, { name: 'top-songs' }));
+  }
+
+  if (r.artistCards?.length >= 3) {
+    out.push(slide('c', 'sh-right', `<div class="body top tight">
+        <h2 class="in" style="--i:0;font-size:110px;text-align:center">Chat's top artists</h2>
+        ${headlinerHtml(r.artistCards, { stat2: a => ['people', a.people] })}
+      </div>`, { name: 'top-artists' }));
+  }
+
+  if (r.topAlbums?.length >= 3) {
+    out.push(slide('a', 'sh-left', `<div class="body top">
+        <h2 class="in" style="--i:0;font-size:110px;text-align:center">Chat's top albums</h2>
+        ${crateHtml(r.topAlbums)}
+        <div class="albums">${r.topAlbums.slice(0, 5).map((a, i) => `<div class="row in" style="--i:${i + 3}"><span class="n num">${i + 1}</span><div style="min-width:0"><div class="t">${escapeHtml(a.name)}</div><div class="a">${escapeHtml(a.artists)} · ${plural(a.count, 'request')}</div></div></div>`).join('')}</div>
+      </div>`, { name: 'top-albums' }));
+  }
+
+  if (r.year) {
+    const old = r.music.oldest;
+    out.push(slide('b', 'sh-top', `<div class="body center">
+        <p class="kicker in" style="--i:0">Half of chat's songs came out in</p>
+        <div class="glow num"${countTo(r.year, { year: true })}>${r.year}</div>
+        <p class="lede in" style="--i:2">or earlier. The other half is newer.</p>
+        ${old ? `<p class="note in" style="--i:3">The oldest: ${escapeHtml(old.name)} by ${escapeHtml(old.artists)}, from ${old.year}.</p>` : ''}
+      </div>`, { name: 'music-year' }));
+  }
+
+  const decades = r.music.decades.filter(d => d.count).sort((a, b) => b.count - a.count).slice(0, 5);
+  if (decades.length >= 3) {
+    out.push(slide('c', 'sh-bottom', `<div class="body">
+        <h2 class="in" style="--i:0;font-size:110px">Chat's eras</h2>
+        <p class="note in" style="--i:1">The decades chat's songs came out in, most asked for first.</p>
+        <div class="ruled">${decades.map((d, i) => `<div class="row" style="--i:${i}"><span class="n num">${i + 1}</span><span class="t">The ${d.decade}s</span><span class="c num">${plural(d.count, 'song')}</span></div>`).join('')}</div>
+      </div>`, { name: 'eras' }));
+  }
+
+  if (r.hours && r.hours.some(Boolean)) {
+    const max = Math.max(...r.hours), peak = r.hours.indexOf(max);
+    out.push(slide('a', 'sh-corner', `<div class="body center">
+        <p class="kicker in" style="--i:0">Chat comes alive at</p>
+        <h2 class="in" style="--i:1;font-size:200px">${hourText(peak)}</h2>
+        ${clockSvg(r.hours)}
+        <p class="note in" style="--i:3">${plural(max, 'song was', 'songs were')} queued between ${hourText(peak)} and ${hourText((peak + 1) % 24)}, more than any other hour.</p>
+      </div>`, { name: 'busiest-hour' }));
+  }
+
+  if (r.artistCount >= 10) {
+    const some = r.debuts.some.slice(0, 10);
+    out.push(slide('b', 'sh-right', `<div class="body">
+        <p class="kicker in" style="--i:0">Chat brought</p>
+        <div class="glow num"${countTo(r.artistCount)}>${fmt(r.artistCount)}</div>
+        <p class="lede in" style="--i:2">different artists to the stream.${r.debuts.count ? ` <b>${fmt(r.debuts.count)}</b> of them had never been heard here before.` : ''}</p>
+        ${some.length ? `<div class="chips">${some.map((d, i) => `<span style="--i:${i}">${escapeHtml(d.name)}</span>`).join('')}</div>` : ''}
+      </div>`, { name: 'artists-count' }));
+  }
+
+  const countries = r.music.countries.slice(0, 8);
+  if (countries.length >= 3) {
+    out.push(slide('c', 'sh-bottom', `<div class="body center">
+        <p class="kicker in" style="--i:0">Passport</p>
+        <h2 class="in" style="--i:1;font-size:110px">Songs recorded in ${plural(r.music.countries.length, 'country', 'countries')}</h2>
+        <div class="stamps">${countries.map((c, i) => `<div class="stamp" style="--i:${i};--r:${((i * 37) % 22) - 11}deg"><div><b>${escapeHtml(countryName(c.code))}</b><small class="num">${fmt(c.count)}</small></div></div>`).join('')}</div>
+        <p class="note in" style="--i:3">Each song's country is where its recording was registered.</p>
+      </div>`, { name: 'countries' }));
+  }
+
+  if (r.twins) {
+    out.push(slide('a', 'sh-bottom', `<div class="body center">
+        ${twinsSvg()}
+        <p class="kicker in" style="--i:0">The request twins</p>
+        <h2 class="in" style="--i:1;font-size:120px">${escapeHtml(r.twins.names[0])} & ${escapeHtml(r.twins.names[1])}</h2>
+        <p class="lede in" style="--i:2">Both asked for <b>${plural(r.twins.shared, 'artist')}</b>, like ${escapeHtml(r.twins.artists.join(', '))}.</p>
+        <p class="note in" style="--i:3">No two people in chat asked for more of the same artists.</p>
+      </div>`, { name: 'twins' }));
+  }
+
+  if (r.asks?.top) {
+    const s = r.asks.top;
+    out.push(slide('b', 'sh-corner', `<div class="body center">
+        <p class="kicker in" style="--i:0">"What song is this?"</p>
+        <h2 class="in" style="--i:1;font-size:120px">Chat asked ${plural(r.asks.total, 'time')}</h2>
+        <div class="in" style="--i:2;margin-top:60px">${sleeve(s.albumId, 'bigcover')}</div>
+        <div class="song-title in" style="--i:3;font-size:80px">${escapeHtml(s.name)}</div>
+        <div class="song-artist in" style="--i:4">${escapeHtml(s.artists)}</div>
+        <p class="note in" style="--i:5">The song chat asked about most with !np: ${plural(s.count, 'time')}.</p>
+      </div>`, { name: 'what-song' }));
+  }
+
+  if (r.crowd) {
+    const c = r.crowd;
+    out.push(slide('c', 'sh-left', `<div class="body">
+        <p class="kicker in" style="--i:0">The biggest crowd</p>
+        <div class="glow num"${countTo(c.count)}>${fmt(c.count)}</div>
+        <p class="lede in" style="--i:2">people watching, on <b>${escapeHtml(dateText(c.at))}</b>.</p>
+        ${c.queued ? `<p class="note in" style="--i:3">Chat queued ${plural(c.queued, 'song')} that night, from ${plural(c.people, 'person', 'people')}.</p>` : ''}
+      </div>`, { name: 'biggest-crowd' }));
+  }
+
+  // !fx changes. A handful is noise; it earns a slide once chat plays with it.
+  if (r.effects?.total >= 3) {
+    const e = r.effects;
+    out.push(slide('a', 'sh-right', `<div class="body">
+        <p class="kicker in" style="--i:0">Costume changes</p>
+        <div class="glow num"${countTo(e.total)}>${fmt(e.total)}</div>
+        <p class="lede in" style="--i:2">times chat changed its widget effect, ${plural(e.people, 'person', 'people')} in all.</p>
+        ${e.favorite ? `<p class="note in" style="--i:3">Picked most: <b>${escapeHtml(effectName(e.favorite.effect))}</b>, ${plural(e.favorite.count, 'time')}.</p>` : ''}
+        ${e.most && e.most.count > 1 ? `<p class="note in" style="--i:4"><b>${escapeHtml(e.most.name)}</b> changed theirs most: ${plural(e.most.count, 'time')}.</p>` : ''}
+      </div>`, { name: 'effects' }));
+  }
+
+  const st = r.streamer;
+  if (st.ownSongs >= 20) {
+    const lines = [];
+    if (st.mostPlayed) lines.push(`Your own most played: <b>${escapeHtml(st.mostPlayed.name)}</b>, ${fmt(st.mostPlayed.times)} times. Chat noticed.`);
+    if (st.topPlaylist && st.topPlaylist.share > 0.4) lines.push(`<b>${Math.round(st.topPlaylist.share * 100)}%</b> of your own music came from one playlist.`);
+    if (st.shuffleShare != null && st.shuffleShare > 0.6) lines.push(`Shuffle was on for <b>${Math.round(st.shuffleShare * 100)}%</b> of it.`);
+    if (lines.length) out.push(slide('a', 'sh-top', `<div class="body">
+        <p class="kicker in" style="--i:0">Meanwhile, the streamer</p>
+        <h2 class="in" style="--i:1">We need to talk about your playlist.</h2>
+        ${lines.map((l, i) => `<p class="lede in" style="--i:${i + 2}">${l}</p>`).join('')}
+      </div>`, { name: 'streamer' }));
+  }
+
+  if (year && r.months) {
+    const max = Math.max(1, ...r.months.map(m => m.songs));
+    const best = r.months.reduce((b, m) => (m.songs > b.songs ? m : b), r.months[0]);
+    out.push(slide('b', 'sh-bottom', `<div class="body">
+        <h2 class="in" style="--i:0;font-size:110px">Month by month</h2>
+        <p class="note in" style="--i:1">The bigger the record, the more chat queued. <b>${MONTHS[best.month]}</b> was the busiest, with ${plural(best.songs, 'song')}.</p>
+        <div class="months">${r.months.map((m, i) => {
+          const rr = 14 + (m.songs / max) * 34;
+          return `<div style="--i:${i}"><svg viewBox="0 0 100 100" aria-label="${MONTHS[i]}: ${m.songs} songs"><circle cx="50" cy="50" r="${rr}" fill="#000" stroke="rgb(255 255 255 / .22)" stroke-width="1"/>
+            ${Array.from({ length: Math.round((m.songs / max) * 5) }, (_, k) => `<circle cx="50" cy="50" r="${rr - 3 - k * 4}" fill="none" stroke="rgb(255 255 255 / .12)"/>`).join('')}
+            <circle cx="50" cy="50" r="${Math.max(5, rr * 0.36)}" fill="${m.month === best.month ? '#fff' : 'var(--tone)'}"/></svg>
+            <b class="num">${fmt(m.songs)}</b><small>${MONTHS[i].slice(0, 3)}</small></div>`;
+        }).join('')}</div>
+      </div>`, { name: 'months' }));
+  }
+
+  if (r.credits.length) {
+    // One row each, most songs first. A list taller than the slide rolls
+    // slowly down and back, resting at each end - see rollCredits.
+    const overflow = Math.max(0, r.credits.length * CREDIT_ROW - CREDIT_VIEW);
+    out.push(slide('c', 'sh-corner', `<div class="body top">
+        <h2 class="in" style="--i:0;font-size:110px">Thank you to everyone who queued</h2>
+        <p class="note in" style="--i:1">Everyone who asked for a song this ${year ? 'year' : 'month'}, and how many.</p>
+        <div class="roll in${overflow ? ' fades' : ''}" style="--i:2"><div class="roll-list">${r.credits.map((c, i) => `<div class="credit">
+          <span class="place num">${i + 1}</span><span class="who">${escapeHtml(c.name)}</span><span class="dots"></span><span class="songs num">${fmt(c.songs)}</span></div>`).join('')}</div></div>
+      </div>`, { name: 'credits', enter: rollCredits, leave: stopCredits, wait: overflow ? Math.round(overflow / CREDIT_SPEED * 1000 + 2 * CREDIT_REST) : 9000 }));
+  }
+
+  // The wrap-up: the back of the year's record sleeve.
+  out.push(slide('a', 'sh-top', backCover({
+    title: `Chat's ${data.label}`,
+    catalog: `QFY-${String(data.period).replace('-', '')}`,
+    songs: r.onRepeat.slice(0, 5),
+    artists: (r.artistCards || r.topArtists || []).slice(0, 5),
+    album: r.topAlbums?.[0] || (r.albumId ? { albumId: r.albumId } : null),
+    credits: `${plural(t.songs, 'song')} queued by ${plural(t.people, 'person', 'people')}${t.streams ? ` over ${plural(t.streams, 'stream')}` : ''}.`
+  }), { name: 'summary' }));
+
+  return year ? out : out.filter(s => MONTHLY_SLIDES.includes(s.name));
+}
+
+/* ------------------------------------------------------------- one viewer */
+
+function viewerSlides(v) {
+  const out = [];
+  const year = v.kind === 'year';
+  const first = v.firstEver;
+  const thisWhen = year ? 'this year' : 'this month';
+
+  out.push(slide('a', 'sh-bottom', `<div class="body center">
+      <p class="kicker in" style="--i:0">${escapeHtml(v.label)} in requests</p>
+      <h1 class="in" style="--i:1;font-size:${fitName(v.name, 888, 240)}px;margin-bottom:80px">${escapeHtml(v.name)}</h1>
+      <div class="ticket"><div class="main"><small>Admit one</small><b style="font-size:${fitName(v.name, 560, 96)}px">${escapeHtml(v.name)}</b><small>to the queue${first.at ? `, since ${escapeHtml(new Date(first.at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}` : ''}</small></div>
+        <div class="stub"><div><small>Ticket</small><b class="num">${String(v.ticket).padStart(3, '0')}</b></div></div></div>
+      <p class="note in" style="--i:3">You were the ${ordinal(v.ticket)} person ever to queue a song on this stream.</p>
+    </div>`, { name: 'cover' }));
+
+  out.push(slide('b', 'sh-top', `<div class="body">
+      <p class="kicker in" style="--i:0">You queued</p>
+      ${odometer(v.songs)}
+      <p class="lede in" style="--i:6">songs ${thisWhen}. That's <b>${fmt(v.minutes)} minutes</b>${v.minutesEstimated ? ', about,' : ''} of the stream's music, across ${plural(v.streams, 'stream')}.</p>
+    </div>`, { name: 'songs-queued', enter: rollOdometers, leave: resetOdometers }));
+
+  if (first.name) {
+    const isFirstEver = first.at !== v.firstInPeriod.at;
+    out.push(slide('c', 'sh-corner', `<div class="body center">
+        <p class="kicker in" style="--i:0">${isFirstEver ? 'Your first song here, ever' : 'Where it started'}</p>
+        <div class="in" style="--i:1">${sleeve(first.albumId, 'bigcover')}</div>
+        <div class="song-title in" style="--i:2">${escapeHtml(first.name)}</div>
+        <div class="song-artist in" style="--i:3">${escapeHtml(first.artists)}</div>
+        ${first.at ? `<p class="note in" style="--i:4">Queued on ${escapeHtml(new Date(first.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }))}.</p>` : ''}
+      </div>`, { name: 'first-request' }));
+  }
+
+  // A year needs a repeat to have a top song; a month is short enough that
+  // the songs they asked for are the list.
+  if (v.topSongs?.length >= 3 && (v.topSongs[0].count >= 2 || !year)) {
+    out.push(slide('a', 'sh-bottom', `<div class="body top">
+        <h2 class="in" style="--i:0;font-size:110px">Your top songs</h2>
+        <p class="note in" style="--i:1">The ones you queued the most ${thisWhen}.</p>
+        ${rankRows(v.topSongs, s => `${fmt(s.count)}×`)}
+      </div>`, { name: 'top-songs' }));
+  }
+
+  if (v.artists.length >= 2) {
+    out.push(slide('b', 'sh-right', `<div class="body top tight">
+        <h2 class="in" style="--i:0;font-size:110px;text-align:center">Your top artists</h2>
+        ${headlinerHtml(v.artists, { stat2: () => [null, null] })}
+      </div>`, { name: 'top-artists' }));
+  }
+
+  if (v.year) {
+    out.push(slide('c', 'sh-top', `<div class="body center">
+        <p class="kicker in" style="--i:0">Half of your songs came out in</p>
+        <div class="glow num"${countTo(v.year, { year: true })}>${v.year}</div>
+        <p class="lede in" style="--i:2">or earlier. The other half is newer.</p>
+        ${v.music.oldest ? `<p class="note in" style="--i:3">Your oldest: ${escapeHtml(v.music.oldest.name)}, from ${v.music.oldest.year}.</p>` : ''}
+        ${v.music.freshest && v.music.freshest.days <= 30 ? `<p class="note in" style="--i:4">Your freshest: ${escapeHtml(v.music.freshest.name)}, ${v.music.freshest.days === 0 ? 'the day it came out' : plural(v.music.freshest.days, 'day') + ' after it came out'}.</p>` : ''}
+      </div>`, { name: 'music-year' }));
+  }
+
+  if (v.hours && v.songs >= 5) {
+    const max = Math.max(...v.hours), peak = v.hours.indexOf(max);
+    out.push(slide('a', 'sh-corner', `<div class="body center">
+        <p class="kicker in" style="--i:0">You show up at</p>
+        <h2 class="in" style="--i:1;font-size:200px">${hourText(peak)}</h2>
+        ${clockSvg(v.hours)}
+        <p class="note in" style="--i:3">${plural(max, 'of your songs was', 'of your songs were')} queued between ${hourText(peak)} and ${hourText((peak + 1) % 24)}.</p>
+      </div>`, { name: 'busiest-hour' }));
+  }
+
+  const brought = v.brought.filter(b => b.followers.length);
+  if (brought.length) {
+    const b = brought[0];
+    out.push(slide('b', 'sh-left', `<div class="body">
+        <p class="kicker in" style="--i:0">Trailblazer</p>
+        <h2 class="in" style="--i:1">You brought ${escapeHtml(b.name)} here first.</h2>
+        <p class="lede in" style="--i:2">${b.followers.length === 1 ? `<b>${escapeHtml(b.followers[0])}</b> asked for them after you.` : `<b>${plural(b.followers.length, 'person', 'people')}</b> asked for them after you, ${escapeHtml(b.followers.slice(0, 3).join(', '))} among them.`}</p>
+        ${brought.length > 1 ? `<p class="note in" style="--i:3">You also brought ${escapeHtml(brought.slice(1, 4).map(x => x.name).join(', '))}.</p>` : ''}
+      </div>`, { name: 'trailblazer' }));
+  }
+
+  if (v.twin) {
+    out.push(slide('c', 'sh-bottom', `<div class="body center">
+        ${twinsSvg()}
+        <p class="kicker in" style="--i:0">Your request twin</p>
+        <h2 class="in" style="--i:1;font-size:150px">${escapeHtml(v.twin.name)}</h2>
+        <p class="lede in" style="--i:2">You both asked for <b>${plural(v.twin.shared, 'artist')}</b>, like ${escapeHtml(v.twin.artists.join(', '))}.</p>
+        <p class="note in" style="--i:3">Nobody else in chat asked for more of the same artists as you.</p>
+      </div>`, { name: 'twin' }));
+  }
+
+  if (v.effects?.total >= 2) {
+    const e = v.effects;
+    out.push(slide('a', 'sh-right', `<div class="body">
+        <p class="kicker in" style="--i:0">Costume changes</p>
+        <div class="glow num"${countTo(e.total)}>${fmt(e.total)}</div>
+        <p class="lede in" style="--i:2">times you changed your widget effect.</p>
+        ${e.favorite ? `<p class="note in" style="--i:3">Your go-to: <b>${escapeHtml(effectName(e.favorite.effect))}</b>.</p>` : ''}
+      </div>`, { name: 'effects' }));
+  }
+
+  const persona = v.personas[0];
+  if (persona) {
+    out.push(slide('a', 'sh-top', `<div class="body center persona">
+        <p class="kicker in" style="--i:0">So, who are you?</p>
+        <div class="hidden-name">${sealSvg(persona)}</div>
+        <h2 class="hidden-name" style="font-size:170px">${escapeHtml(persona.name)}</h2>
+        <p class="lede hidden-name">${escapeHtml(persona.receipt)}.</p>
+        ${v.personas.length > 1 ? `<p class="note hidden-name">With a bit of ${escapeHtml(v.personas.slice(1, 3).map(p => p.name).join(' and '))}.</p>` : ''}
+        <p class="reveal-hint">It's revealed in a moment…</p>
+      </div>`, { name: 'persona', enter: el => {
+        const box = el.querySelector('.persona');
+        box.classList.remove('revealed');
+        clearTimeout(box._t);
+        box._t = setTimeout(() => box.classList.add('revealed'), reduced ? 0 : 1700);
+      } }));
+  } else {
+    out.push(slide('a', 'sh-top', `<div class="body center"><p class="kicker in" style="--i:0">So, who are you?</p>
+        <h2 class="in" style="--i:1;font-size:170px">Guest star</h2><p class="lede in" style="--i:2">A few songs aren't enough to sum anyone up. Come back with more.</p></div>`, { name: 'persona' }));
+  }
+
+  out.push(slide('b', 'sh-top', backCover({
+    title: `${data.name}'s ${data.label}`,
+    catalog: `QFY-${String(data.period).replace('-', '')}-${String(v.ticket).padStart(3, '0')}`,
+    songs: (v.topSongs || []).slice(0, 5),
+    artists: v.artists.slice(0, 5),
+    album: v.topAlbums?.[0] || (v.covers[0] ? { albumId: v.covers[0] } : null),
+    credits: `${plural(v.songs, 'song')} queued. Ticket #${String(v.ticket).padStart(3, '0')}${persona ? `, ${escapeHtml(persona.name)}` : ''}.`
+  }), { name: 'summary' }));
+  return year ? out : out.filter(s => MONTHLY_SLIDES.includes(s.name));
+}
+
+function ordinal(n) {
+  const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+/* ------------------------------------------------------------- the deck */
+
+function fit() {
+  const stage = document.getElementById('stage');
+  const narrow = innerWidth < 700;
+  document.documentElement.classList.toggle('docked', narrow);
+  const pad = narrow ? 0 : 70;
+  // On a phone the dashboard's Back and Play sit above the slide, not on its
+  // progress bars. A viewer's link has neither, so the slide gets the screen.
+  const above = narrow && !link ? 64 : 0;
+  const scale = Math.min((innerHeight - above - (narrow ? 0 : 12)) / 1920, (innerWidth - pad * 2) / 1080);
+  const left = (innerWidth - 1080 * scale) / 2;
+  const top = above + (innerHeight - above - 1920 * scale) / 2;
+  if (document.documentElement.classList.contains('lite')) {
+    // Phones lay the slide out at the size it's shown. Shrunk with a transform,
+    // Safari draws all 1080x1920 of it at three times the pixels first - about
+    // nine times the work - and falls behind: slides open blank, numbers jump.
+    // Zoom scales the slide's own lengths, its left and top included.
+    stage.style.transform = 'none';
+    stage.style.zoom = scale;
+    stage.style.left = `${left / scale}px`;
+    stage.style.top = `${top / scale}px`;
+    return;
+  }
+  stage.style.transform = `scale(${scale})`;
+  stage.style.left = `${left}px`;
+  stage.style.top = `${top}px`;
+}
+
+/* The display font changes its letter shapes with the text's size. Zoomed
+   (see fit), it sees the small on-screen size and draws a 92px heading with
+   its small-text shapes. Each element is told its size on the slide instead. */
+function keepOpticalSizes() {
+  const stage = document.getElementById('stage');
+  const zoom = stage.style.zoom;
+  stage.style.zoom = '';
+  for (const el of document.querySelectorAll('#deck *')) {
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (size) el.style.fontVariationSettings = `"opsz" ${Math.min(96, Math.max(12, size))}`;
+  }
+  stage.style.zoom = zoom;
+}
+
+function build(list) {
+  slides = list;
+  document.getElementById('deck').innerHTML = list.map((s, i) =>
+    `<section class="slide t-${s.tone}" data-i="${i}" aria-hidden="true">${bg(s)}${s.body}${brand()}</section>`).join('');
+  if (document.documentElement.classList.contains('lite')) keepOpticalSizes();
+  document.getElementById('bars').innerHTML = list.map(() => '<i></i>').join('');
+  fillCovers();
+  go(0);
+}
+
+function go(index) {
+  const sections = document.querySelectorAll('.slide');
+  if (!sections.length) return;
+  index = Math.max(0, Math.min(sections.length - 1, index));
+  const leaving = sections[at];
+  // Keep drawn only the slide on screen, the one fading out, and the next one,
+  // so a tap forward finds it ready instead of drawing it from scratch.
+  sections.forEach((section, i) => section.classList.toggle('parked', i !== index && i !== index + 1 && section !== leaving));
+  if (leaving && at !== index) {
+    leaving.classList.remove('on');
+    leaving.setAttribute('aria-hidden', 'true');
+    slides[at]?.leave?.(leaving);
+  }
+  at = index;
+  const el = sections[at];
+  el.classList.remove('on');
+  void el.offsetWidth;
+  el.classList.add('on');
+  el.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(() => {
+    slides[at]?.enter?.(el);
+    countUp(el);
+    dockWhenBuilt(el, at);
+  });
+  const wait = slides[at]?.wait || 7500;
+  document.querySelectorAll('.bars i').forEach((bar, i) => {
+    bar.classList.toggle('done', i < at);
+    bar.classList.remove('now');
+    bar.style.setProperty('--fill', i === at && !document.body.classList.contains('playing') ? '100%' : i < at ? '100%' : '0%');
+    if (i === at) { void bar.offsetWidth; bar.classList.add('now'); bar.style.setProperty('--wait', `${wait}ms`); }
+  });
+  document.body.dataset.tone = slides[at].tone;
+  schedule();
+}
+
+/* Share comes in once the slide has finished building: every animation on it
+   that ends, and any number still counting. */
+let dockTimer = 0;
+function dockWhenBuilt(el, index) {
+  const stage = document.getElementById('stage');
+  clearTimeout(dockTimer);
+  stage.classList.remove('dock-up');
+  if (!document.documentElement.classList.contains('docked')) return;
+  const ends = el.getAnimations({ subtree: true }).map(a => a.effect?.getComputedTiming?.().endTime).filter(Number.isFinite);
+  const counting = el.querySelector('[data-to]') ? COUNT_DELAY + COUNT_MS : 0;
+  const wait = Math.min(5500, Math.max(0, counting, ...ends)) + 300;
+  dockTimer = setTimeout(() => { if (at === index) stage.classList.add('dock-up'); }, wait);
+}
+
+function schedule() {
+  clearTimeout(timer);
+  if (!document.body.classList.contains('playing')) return;
+  if (at < slides.length - 1) timer = setTimeout(() => go(at + 1), slides[at]?.wait || 7500);
+}
+
+function setPlaying(on) {
+  document.body.classList.toggle('playing', on);
+  document.getElementById('play').textContent = on ? 'Pause' : 'Play';
+  go(at);
+}
+
+/* ------------------------------------------------------------- saving a slide */
+
+let shape = 'story';
+let picture = null;
+// The same picture as a file, made as soon as the picture is, so a tap on Save
+// can hand it to the phone's share sheet straight away: Safari only opens the
+// sheet from the tap itself, not after waiting on anything.
+let pictureFile = null;
+const ABOUT = {
+  story: 'A 1080 × 1920 picture, the size phone stories use.',
+  phone: 'The slide as it looks open on a phone, with the status bar and the recap\'s buttons around it.'
+};
+
+async function asDataUrl(url) {
+  if (!url || url.startsWith('data:')) return url;
+  const response = await fetch(url, { mode: 'cors' });
+  if (!response.ok) throw new Error(String(response.status));
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+// The page's font, carried inside the picture: an SVG drawn to a canvas can
+// load nothing from outside itself. Only the Latin files, to keep it small.
+let fontFaces = null;
+async function embeddedFonts() {
+  if (fontFaces !== null) return fontFaces;
+  try {
+    const css = await (await fetch(document.getElementById('font-css').href)).text();
+    const blocks = css.split('@font-face').slice(1).map(block => '@font-face' + block.replace(/\/\*[^*]*\*\/\s*$/, ''));
+    const latin = blocks.filter(block => /U\+0000-00FF/i.test(block));
+    const out = [];
+    for (const block of latin) {
+      const url = block.match(/url\(([^)]+)\)/)?.[1];
+      if (!url) continue;
+      out.push(block.replace(url, await asDataUrl(url.replace(/['"]/g, ''))));
+    }
+    fontFaces = out.join('\n');
+  } catch {
+    fontFaces = ''; // Offline: the picture falls back to the system font.
+  }
+  return fontFaces;
+}
+
+const ICONS = {
+  signal: '<svg width="64" height="34" viewBox="0 0 64 34"><rect x="0" y="22" width="11" height="12" rx="3" fill="#fff"/><rect x="17" y="15" width="11" height="19" rx="3" fill="#fff"/><rect x="34" y="8" width="11" height="26" rx="3" fill="#fff"/><rect x="51" y="0" width="11" height="34" rx="3" fill="#fff"/></svg>',
+  wifi: '<svg width="50" height="36" viewBox="0 0 50 36" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M4 12a30 30 0 0 1 42 0"/><path d="M12 20a19 19 0 0 1 26 0"/><circle cx="25" cy="30" r="3.5" fill="#fff" stroke="none"/></svg>',
+  battery: '<svg width="82" height="38" viewBox="0 0 82 38"><rect x="2" y="2" width="70" height="34" rx="10" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="3"/><rect x="7" y="7" width="54" height="24" rx="6" fill="#fff"/><rect x="75" y="13" width="5" height="12" rx="2.5" fill="#fff" fill-opacity=".45"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>'
+};
+
+function phoneUi(index) {
+  return `<div class="phone-ui"><div class="island"></div>
+    <div class="status"><span class="time">9:41</span><span class="icons">${ICONS.signal}${ICONS.wifi}${ICONS.battery}</span></div>
+    <div class="pbars">${slides.map((_, i) => `<i class="${i <= index ? 'done' : ''}"></i>`).join('')}</div>
+    <div class="row"><span class="btn">${ICONS.close}</span><span class="logo">${MARK}queueify</span><span class="btn">${ICONS.share}</span></div>
+    ${index < slides.length - 1 ? `<div class="next"><span>Next</span><span class="btn">${ICONS.down}</span></div>` : ''}
+    <div class="home"></div></div>`;
+}
+
+/* One slide as a PNG: the slide copied, every animation at its end, drawn
+   into an SVG with its fonts and covers inside it, then onto a canvas. */
+async function renderSlide(index, as) {
+  const W = 1080, H = as === 'phone' ? 2340 : 1920;
+  const source = document.querySelectorAll('.slide')[index];
+  const copy = source.cloneNode(true);
+  copy.classList.add('on');
+  copy.removeAttribute('aria-hidden');
+  // Numbers at their end, whether or not they have finished rolling on screen.
+  copy.querySelectorAll('.odo .d span').forEach(column => { column.style.transform = `translateY(-${Number(column.dataset.digit) * 0.9}em)`; });
+  copy.querySelectorAll('[data-final]').forEach(el => { el.textContent = el.dataset.final; });
+  await Promise.all([...copy.querySelectorAll('img')].map(async img => {
+    try { img.src = await asDataUrl(img.currentSrc || img.src); } catch { img.src = drawnCover(img.dataset.album || 'none'); }
+    img.removeAttribute('loading');
+  }));
+
+  const hue = getComputedStyle(document.documentElement).getPropertyValue('--hue').trim();
+  const box = document.createElement('div');
+  box.className = `frozen as-${as}`;
+  box.style.cssText = `position:relative;width:${W}px;height:${H}px;overflow:hidden;background:#000`;
+  const style = document.createElement('style');
+  style.textContent = (await embeddedFonts()) + '\n' + document.getElementById('recap-css').textContent;
+  box.appendChild(style);
+  box.appendChild(copy);
+  if (as === 'phone') box.insertAdjacentHTML('beforeend', phoneUi(index));
+  const xhtml = new XMLSerializer().serializeToString(box);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" style="--hue:${hue}"><foreignObject x="0" y="0" width="${W}" height="${H}">${xhtml}</foreignObject></svg>`;
+
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  // A phone screenshot is 1170 wide; a story is 1080.
+  const scale = as === 'phone' ? 1170 / W : 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(W * scale);
+  canvas.height = Math.round(H * scale);
+  const g = canvas.getContext('2d');
+  g.scale(scale, scale);
+  g.drawImage(img, 0, 0, W, H);
+  // Safari draws the slide before the covers inside it have loaded, so its
+  // first draw has empty squares where they go - with the record behind them
+  // showing through. They arrive a moment later: draw again until they're in
+  // (the picture stops changing), a few times at most.
+  for (let pass = 0, before = canvas.toDataURL('image/jpeg', 0.5); pass < 4; pass += 1) {
+    await new Promise(done => setTimeout(done, 120 + pass * 120));
+    g.clearRect(0, 0, W, H);
+    g.drawImage(img, 0, 0, W, H);
+    const after = canvas.toDataURL('image/jpeg', 0.5);
+    if (after === before && pass > 0) break;
+    before = after;
+  }
+  // JPEG: the grain that gives the slides their texture makes a PNG ten
+  // times the size, and stories are JPEGs on every phone anyway.
+  return canvas.toDataURL('image/jpeg', 0.92);
+}
+
+async function showPicture() {
+  const preview = document.getElementById('preview');
+  const save = document.getElementById('save');
+  preview.classList.toggle('phone', shape === 'phone');
+  preview.innerHTML = '<p>Making the picture…</p>';
+  save.disabled = true;
+  document.getElementById('shape-about').textContent = ABOUT[shape];
+  const want = `${at}:${shape}`;
+  try {
+    const url = await renderSlide(at, shape);
+    if (want !== `${at}:${shape}`) return;
+    picture = url;
+    pictureFile = fileFrom(url, pictureName());
+    preview.innerHTML = `<img src="${url}" alt="The picture that will be saved">`;
+    // On a phone the sheet it opens has Save Image, and more besides.
+    save.textContent = shareSheet() ? 'Save or share' : 'Save picture';
+    save.disabled = false;
+  } catch (err) {
+    preview.innerHTML = `<p>The picture could not be made: ${escapeHtml(err.message || 'unknown error')}</p>`;
+  }
+}
+
+function openSheet() {
+  if (!slides.length) return;
+  setPlaying(false);
+  document.getElementById('sheet').hidden = false;
+  document.querySelector(`.shape button[data-shape="${shape}"]`).focus();
+  showPicture();
+}
+function closeSheet() {
+  document.getElementById('sheet').hidden = true;
+  document.getElementById('share').focus();
+}
+
+document.getElementById('share').addEventListener('click', event => { event.stopPropagation(); openSheet(); });
+document.getElementById('dock').addEventListener('click', event => { event.stopPropagation(); openSheet(); });
+document.getElementById('close').addEventListener('click', closeSheet);
+document.getElementById('sheet').addEventListener('click', event => { if (event.target.id === 'sheet') closeSheet(); });
+document.querySelectorAll('.shape button').forEach(button => button.addEventListener('click', () => {
+  shape = button.dataset.shape;
+  document.querySelectorAll('.shape button').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+  showPicture();
+}));
+function pictureName() {
+  const name = who ? `${data.name}-` : '';
+  return `queueify-${data.period}-${name}${String(at + 1).padStart(2, '0')}-${slides[at].name}${shape === 'phone' ? '-phone' : ''}.jpg`;
+}
+
+function fileFrom(dataUrl, name) {
+  const [head, body] = dataUrl.split(',');
+  const bytes = Uint8Array.from(atob(body), ch => ch.charCodeAt(0));
+  return new File([bytes], name, { type: head.match(/data:([^;]+)/)?.[1] || 'image/jpeg' });
+}
+
+/*
+ * A phone saves through its share sheet: that's where Save Image puts it in
+ * Photos. A download link on an iPhone goes to the Files app, or nowhere.
+ * Computers download it as a file, as before. The share sheet needs https,
+ * so a phone on a plain http address gets the download.
+ */
+const shareSheet = () => matchMedia('(pointer: coarse)').matches && pictureFile && navigator.canShare?.({ files: [pictureFile] });
+
+function download() {
+  const anchor = document.createElement('a');
+  anchor.download = pictureName();
+  anchor.href = picture;
+  anchor.click();
+}
+
+document.getElementById('save').addEventListener('click', () => {
+  if (!picture) return;
+  if (!shareSheet()) return download();
+  navigator.share({ files: [pictureFile] }).catch(err => {
+    // Closing the sheet is a choice, not a failure.
+    if (err?.name !== 'AbortError') download();
+  });
+});
+
+/* ------------------------------------------------------------- controls */
+
+document.getElementById('next').addEventListener('click', event => { event.stopPropagation(); go(at + 1); });
+document.getElementById('prev').addEventListener('click', event => { event.stopPropagation(); go(at - 1); });
+// A click on the stage moves on; its left third goes back.
+document.getElementById('stage').addEventListener('click', event => {
+  if (!slides.length || event.target.closest('a')) return;
+  const box = event.currentTarget.getBoundingClientRect();
+  go(event.clientX < box.left + box.width / 3 ? at - 1 : at + 1);
+});
+document.getElementById('play').addEventListener('click', event => { event.stopPropagation(); setPlaying(!document.body.classList.contains('playing')); });
+document.addEventListener('keydown', event => {
+  if (!document.getElementById('sheet').hidden) {
+    if (event.key === 'Escape') closeSheet();
+    return;
+  }
+  if (['ArrowRight', ' ', 'PageDown', 'Enter'].includes(event.key)) { event.preventDefault(); go(at + 1); }
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(event.key)) { event.preventDefault(); go(at - 1); }
+  else if (event.key === 'Home') go(0);
+  else if (event.key === 'End') go(slides.length - 1);
+  else if (event.key.toLowerCase() === 'p') setPlaying(!document.body.classList.contains('playing'));
+  else if (event.key.toLowerCase() === 's') openSheet();
+  else if (event.key === 'Escape') location.href = '/stats.html';
+});
+addEventListener('resize', fit);
+fit();
+
+function message(title, text) {
+  // On the page itself, not in the scaled slide, so it wraps to the screen.
+  document.querySelector('.viewport').innerHTML = '';
+  document.body.insertAdjacentHTML('beforeend', `<div class="message"><div><h2>${title}</h2><p>${text}</p></div></div>`);
+  document.querySelectorAll('.nav, #play, #share').forEach(el => { el.hidden = true; });
+}
+
+/* Pull the hue out of the real cover when there is one; otherwise the id's. */
+async function takeColors(albumId) {
+  document.documentElement.style.setProperty('--hue', hueOf(albumId || period));
+  const hue = await coverHue(albumId);
+  if (hue !== null) document.documentElement.style.setProperty('--hue', hue);
+}
+
+/* A viewer's recap from its link. Returns false when it showed why not. */
+async function startFromLink() {
+  // Back goes to the dashboard and Play is for showing it on stream: neither
+  // means anything on a viewer's phone.
+  document.getElementById('back').hidden = true;
+  document.getElementById('play').hidden = true;
+  const robots = document.createElement('meta');
+  robots.name = 'robots';
+  robots.content = 'noindex';
+  document.head.append(robots);
+  const [token, login, sig] = link;
+  if (!token || !login || !sig) {
+    message('This link is not complete.', 'Ask the streamer for your link again: type <b>!recap</b> in their chat.');
+    return false;
+  }
+  let response;
+  try {
+    // In a header, not the address, so the link stays out of request logs.
+    response = await fetch('/api/recap', { headers: { 'X-Recap-Link': [token, login, sig].map(encodeURIComponent).join('/') } });
+  } catch {
+    message('No connection.', 'Check your internet and try again.');
+    return false;
+  }
+  const body = await response.json().catch(() => null);
+  // Cloudflare's free plan has a daily limit. The page still loads (it's a
+  // static file), so it can say what happened and when to come back.
+  if (response.status === 503 || response.status === 429 || (!body && !response.ok)) {
+    const reset = new Date(body?.resetAt || Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1));
+    const when = reset.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    message('Too many recaps were opened today.', `Recap links run on Cloudflare's free plan, and today's limit was reached. It resets at ${escapeHtml(when)} your time. Try again then.`);
+    return false;
+  }
+  if (response.status === 404) {
+    message(body?.error === 'not-here' ? 'No recap for you on this link.' : 'This link has expired.',
+      body?.error === 'not-here' ? 'Only people who queued a song that year get one. Type <b>!recap</b> in chat for your own link.' : 'Recap links last 14 days. Your streamer still has your recap on their computer.');
+    return false;
+  }
+  data = body.viewer.recap;
+  period = data.period || body.meta.period;
+  useAlbums(body.viewer.albums);
+  return true;
+}
+
+async function start() {
+  if (link) {
+    if (!(await startFromLink())) return;
+    document.title = `${data.name}'s ${data.label} · Queueify`;
+    await takeColors(data.topAlbums?.[0]?.albumId || data.covers?.[0]);
+    build(viewerSlides(data));
+    return;
+  }
+  if (!/^\d{4}(-\d{2})?$/.test(period)) return message('No recap picked.', 'Open one from the <a href="/stats.html">stats page</a>.');
+  const url = who ? `/api/recaps/${period}/viewer/${encodeURIComponent(who)}` : `/api/recaps/${period}`;
+  try {
+    const response = await fetch(url);
+    if (response.status === 423) {
+      const { unlocksAt } = await response.json();
+      const day = new Date(unlocksAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      return message('Not yet.', `This recap opens on ${escapeHtml(day)}, once ${period.length === 4 ? 'the year' : 'the month'} is over. Queueify tells you in chat when it's ready.`);
+    }
+    if (response.status === 404) {
+      return message(who ? 'Nothing from them here.' : 'No recap for that.',
+        Number(period.slice(0, 4)) < 2027 ? 'Recaps start with January 2027.' : who ? 'They did not request anything in that time.' : 'Nothing was requested in that time.');
+    }
+    data = await response.json();
+    if (data.error) throw new Error(data.error);
+  } catch (err) {
+    return message('The recap could not be loaded.', escapeHtml(err.message));
+  }
+  document.title = who ? `${data.name}'s ${data.label} · Queueify` : `${data.label} recap · Queueify`;
+  // The streamer has seen a recap, theirs or a viewer's: every "it's ready"
+  // reminder stops, in chat, the terminal and the dashboard.
+  fetch('/api/recap-notices/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ how: 'opened' }) }).catch(() => {});
+  await takeColors(who ? (data.topAlbums?.[0]?.albumId || data.covers?.[0]) : data.albumId);
+  build(who ? viewerSlides(data) : channelSlides(data));
+  if (params.get('play') === '1') setPlaying(true);
+}
+
+start();
+</script>
+</body>
+</html>

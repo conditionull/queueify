@@ -7,7 +7,7 @@
   ],
   "order": 85,
   "model": {
-    "version": 10,
+    "version": 11,
     "label": "Blocky",
     "canvas": {
       "width": 640,
@@ -185,7 +185,8 @@
         "shadow": 2,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "#1f3f08"
+        "shadowColor": "#1f3f08",
+        "countdown": false
       },
       {
         "type": "next",
@@ -268,7 +269,9 @@
         "blur": 0,
         "borderMode": "gradient",
         "borderTo": "#28007f",
-        "bevel": 0
+        "bevel": 0,
+        "slant": 0,
+        "cut": null
       },
       {
         "id": "c1",
@@ -293,7 +296,9 @@
         "blur": 0,
         "borderMode": "solid",
         "borderTo": "var(--album-vibrant)",
-        "bevel": 3
+        "bevel": 3,
+        "slant": 0,
+        "cut": null
       },
       {
         "id": "c2",
@@ -318,7 +323,9 @@
         "blur": 0,
         "borderMode": "solid",
         "borderTo": "var(--album-vibrant)",
-        "bevel": 0
+        "bevel": 0,
+        "slant": 0,
+        "cut": null
       },
       {
         "id": "c3",
@@ -343,7 +350,9 @@
         "blur": 0,
         "borderMode": "solid",
         "borderTo": "var(--album-vibrant)",
-        "bevel": 2
+        "bevel": 2,
+        "slant": 0,
+        "cut": null
       }
     ],
     "labels": [
@@ -373,7 +382,8 @@
         "shadow": 0,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "rgba(0,0,0,0.55)"
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "showFor": 0
       }
     ],
     "properties": {
@@ -389,6 +399,7 @@
         "pauseDuration": 7
       },
       "transition": "pop",
+      "transitionSpeed": 1,
       "perks": true,
       "milestone": {
         "enabled": true,

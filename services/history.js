@@ -78,17 +78,23 @@ function truncateInput(input) {
 }
 
 /**
- * The fields worth keeping from a Spotify track.
- *
- * Takes the *raw* API object, not `formatTrack`'s output: that joins the
- * artists into one string, and counting "top artist" off `"Daft Punk, Pharrell
- * Williams"` invents an artist who does not exist.
+ * What the log keeps about a song: the details the stats and recaps read.
+ * The same shape services/catalog.js fills in for a line that has only an id.
  *
  * Fields are picked rather than the object stored whole - a raw track is 4-6KB,
  * almost all of it `available_markets`. No cover URL either: Spotify's image
  * URLs rotate, so a stored one is a fact that stops being true.
  */
 function summarizeTrack(track) {
+    return trackDetails(track);
+}
+
+/**
+ * Takes the *raw* API object, not `formatTrack`'s output: that joins the
+ * artists into one string, and counting "top artist" off `"Daft Punk, Pharrell
+ * Williams"` invents an artist who does not exist.
+ */
+function trackDetails(track) {
     if (!track?.id) return undefined;
 
     return {
@@ -101,15 +107,16 @@ function summarizeTrack(track) {
         })),
         albumId: track.album?.id ?? null,
         albumName: track.album?.name ?? null,
+        // Where the song sits on its record: openers, closers and deep cuts.
+        trackNumber: track.track_number ?? null,
+        albumTracks: track.album?.total_tracks ?? null,
+        albumType: track.album?.album_type ?? null,
         // Kept exactly as Spotify gives it - the precision varies between
         // "2002", "2002-08" and "2002-08-26", so it is parsed leniently on the
         // way out rather than flattened on the way in.
         releaseDate: track.album?.release_date ?? null,
         durationMs: track.duration_ms,
-        explicit: Boolean(track.explicit),
-        // As of the moment of the request. It drifts on Spotify's side, which
-        // is fine: what is recorded is what was true when it was asked for.
-        popularity: track.popularity ?? null
+        explicit: Boolean(track.explicit)
     };
 }
 
@@ -132,6 +139,9 @@ function summarizeRequester(requester = {}, fallbackUsername) {
         login: login ? String(login).trim().toLowerCase() : null,
         display: requester.userName ?? fallbackUsername ?? null,
         sub: requester.sub ?? null,
+        // 1, 2 or 3 where Twitch said; null where it did not (a chat badge
+        // only says sub or not on channels without tier badges).
+        tier: requester.subTier ?? null,
         mod: requester.mod ?? null
     };
 }
@@ -170,6 +180,92 @@ function recordPlay({ track, queuedBy, queuedAt }) {
         queuedBy: queuedBy ? String(queuedBy).trim().toLowerCase() : null,
         // The timestamp, not the wait. The wait is this event's `t` minus this.
         queuedAt
+    });
+}
+
+/**
+ * A song coming on, whoever chose it - the streamer's own music too.
+ *
+ * `play` stays requests only (analytics.js counts it as such). This is the
+ * record of what the stream actually heard: the recaps derive minutes, real
+ * skips and "chat built your playlist" from it.
+ *
+ * No end time and no length played. Both are derived when the log is read,
+ * from the next song's start (and the stream's end), so there is nothing to
+ * keep in step and a crash cannot leave a song that never ended.
+ *
+ * `startedAt` is when Queueify noticed it, and `progressMs` how far in it was
+ * then, which is not 0 for a song already playing when the bot started.
+ */
+function recordHeard({ track, startedAt, progressMs, queuedBy, context, shuffle, previous }) {
+    return appendEvent({
+        type: 'heard',
+        trackId: track.id,
+        startedAt,
+        progressMs: Number.isFinite(progressMs) ? progressMs : null,
+        // How far the song before this one had got the last time Queueify
+        // looked, and when that was. The gap to this song's start is time it
+        // went on playing unseen, or sat paused - the log cannot tell which,
+        // so it keeps both numbers rather than a guess.
+        previous: previous?.trackId ? {
+            trackId: previous.trackId,
+            progressMs: Number.isFinite(previous.progressMs) ? previous.progressMs : null,
+            seenAt: previous.seenAt ?? null
+        } : null,
+        queuedBy: queuedBy ? String(queuedBy).trim().toLowerCase() : null,
+        // What it played from: a playlist, an album, an artist, or null for a
+        // queue with nothing behind it.
+        context: context?.uri ? { type: context.type ?? null, uri: context.uri } : null,
+        shuffle: typeof shuffle === 'boolean' ? shuffle : null,
+        track: track.album ? summarizeTrack(track) : {
+            id: track.id,
+            name: track.name,
+            durationMs: track.durationMs ?? null
+        }
+    });
+}
+
+/**
+ * The stream going live or ending, from Twitch.
+ *
+ * Streams used to be guessed from gaps of three hours between requests, which
+ * cannot see a stream with no requests in it, or tell a long break from a new
+ * stream. `startedAt` is Twitch's own, so the online seen at boot and the one
+ * EventSub sends for the same broadcast match.
+ */
+function recordStream({ state, startedAt = null, kind = null }) {
+    return appendEvent({
+        type: 'stream',
+        state,
+        startedAt,
+        kind
+    });
+}
+
+/** How many were watching, sampled every few minutes while live. */
+function recordViewers({ count, startedAt }) {
+    return appendEvent({ type: 'viewers', count, startedAt: startedAt ?? null });
+}
+
+/** Somebody asking what is playing - !np and its aliases. */
+function recordAsk({ trackId, by }) {
+    return appendEvent({
+        type: 'ask',
+        trackId: trackId ?? null,
+        by: by ? String(by).trim().toLowerCase() : null
+    });
+}
+
+/**
+ * A viewer changing their widget effect with !fx or the picker, for the recap.
+ * `effect` is null when they went back to the streamer's.
+ */
+function recordEffect({ userId, login, effect, colors }) {
+    return appendEvent({
+        type: 'effect',
+        user: { id: userId ? String(userId) : null, login: login ? String(login).trim().toLowerCase() : null },
+        effect: effect || null,
+        colors: colors || null
     });
 }
 
@@ -231,9 +327,15 @@ module.exports = {
     recordRequest,
     recordPlay,
     recordSkip,
+    recordHeard,
+    recordStream,
+    recordViewers,
+    recordAsk,
+    recordEffect,
     readEvents,
     flush,
     summarizeTrack,
+    trackDetails,
     HISTORY_FILE,
     SCHEMA_VERSION
 };

@@ -116,6 +116,20 @@ let changingSong = false;
 const SONG_OUT_MS = 240;
 const SONG_IN_MS = 640;
 
+/**
+ * How long the way out and the way in take for this theme. A theme with a
+ * speed, or a slower animation, writes them into its stylesheet - see
+ * paced() in services/themeStore.js - and the rest use the usual ones.
+ */
+function songTiming() {
+    const widget = document.querySelector(".widget");
+    const read = (name, fallback) => {
+        const value = widget ? parseFloat(getComputedStyle(widget).getPropertyValue(name)) : NaN;
+        return Number.isFinite(value) && value > 0 ? value : fallback;
+    };
+    return { out: read("--qf-out-ms", SONG_OUT_MS), in: read("--qf-in-ms", SONG_IN_MS) };
+}
+
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Viewer rewards: the effect a viewer's song starts with, and the milestone
@@ -218,14 +232,20 @@ function playPerk(perk) {
 
     // A milestone takes the widget over for a few seconds. The effect bursts
     // out of its number - or, if it moves the widget's own parts, waits for
-    // the widget to be back.
+    // the widget to be back. The requester's name waits for it too, rather
+    // than growing out from under it with a moment left to be read.
+    holdReveal();
     const title = document.querySelector(".title");
+    const panel = panelOf(widget);
     const shown = QueueifyFx.milestone({ number: perk.milestone, name: perk.name }, {
         target: widget,
+        inset: panel && panel.inset,
+        radius: panel && panel.radius,
         colors,
         font: title ? getComputedStyle(title).fontFamily : "",
         seconds: (themeProperties.milestone || {}).seconds
     });
+    shown.done.then(() => releaseReveal(400));
 
     if (QueueifyFx.groupOf(perk.effect) === "widget") shown.done.then(() => play(null));
     else setTimeout(() => play(shown.origin), 160);
@@ -398,10 +418,13 @@ async function updateSong() {
 
     if (animate) {
         changingSong = true;
+        // The panel closes for the song change, so it cannot still be grown
+        // round the last requester's name.
+        stopReveal();
         widget.classList.remove("song-in");
         widget.classList.toggle("dir-prev", direction === "prev");
         widget.classList.add("song-out");
-        await Promise.all([wait(SONG_OUT_MS), preloadCover(song)]);
+        await Promise.all([wait(songTiming().out), preloadCover(song)]);
     }
 
     if (song.isPlaying && song.trackId) {
@@ -410,7 +433,7 @@ async function updateSong() {
     }
 
     // After the song change has landed, so the burst comes out of the new art.
-    maybePlayPerk(song, animate ? SONG_IN_MS - 200 : 0);
+    maybePlayPerk(song, animate ? songTiming().in - 200 : 0);
 
     currentSong = song;
 
@@ -459,7 +482,8 @@ async function updateSong() {
         return;
     }
 
-    if (!isPlaying || !ready) {
+    const appearing = !isPlaying || !ready;
+    if (appearing) {
         isPlaying = true;
         showWidget();
     }
@@ -522,8 +546,12 @@ async function updateSong() {
         setTimeout(() => {
             widget.classList.remove("song-in", "dir-prev");
             changingSong = false;
-        }, SONG_IN_MS);
+        }, songTiming().in);
     }
+
+    // Once the song has landed or the widget has faded in, so the panel is
+    // seen to grow for the name rather than arriving grown.
+    maybeReveal(song, animate ? songTiming().in + 150 : appearing ? 700 : 250);
 
     requestAnimationFrame(() => {
 
@@ -656,6 +684,77 @@ async function updateSong() {
 }
 
 
+
+/**
+ * A requester label that only shows for a few seconds as a viewer's song
+ * starts: the theme hides it until the widget has `revealing`, and grows the
+ * panel round it while it does (see labelRules() and revealRules() in
+ * services/themeStore.js).
+ *
+ * Once per song, and only near its start: the name can take a few seconds to
+ * be worked out, but a widget reloaded halfway through a song - a scene
+ * switch - should not announce it again.
+ */
+const REVEAL_WITHIN_MS = 30000;
+let revealedFor = null;
+let revealTimer = null;
+
+/**
+ * The panel, when the theme draws it in from the widget's edge (see
+ * panelRules() in services/themeStore.js): where it is, and how round.
+ */
+function panelOf(widget) {
+    const panel = getComputedStyle(widget, "::before");
+    if (!panel.content || panel.content === "none" || panel.content === "normal") return null;
+    const inset = [panel.top, panel.right, panel.bottom, panel.left].map(value => parseFloat(value) || 0);
+    return inset.some(Boolean) ? { inset, radius: panel.borderRadius } : null;
+}
+
+// While a milestone has the widget, the requester's name waits.
+let revealHeld = false;
+let revealWaiting = null;
+
+function holdReveal() {
+    revealHeld = true;
+    // One already on its way, or showing, comes back once the widget is free.
+    if (currentSong && revealedFor === currentSong.trackId) revealWaiting = currentSong.trackId;
+    stopReveal();
+}
+
+function releaseReveal(delay) {
+    revealHeld = false;
+    if (revealWaiting && currentSong && currentSong.trackId === revealWaiting) {
+        revealedFor = null;
+        maybeReveal(currentSong, delay);
+    }
+    revealWaiting = null;
+}
+
+function stopReveal() {
+    clearTimeout(revealTimer);
+    document.querySelector(".widget").classList.remove("revealing");
+}
+
+function maybeReveal(song, delay) {
+    const label = document.querySelector(".qlabel[data-show-for]");
+    if (!label || !song.isPlaying || !song.trackId || !song.requester) return;
+    if (revealedFor === song.trackId) return;
+
+    revealedFor = song.trackId;
+    if ((song.progressMs || 0) > REVEAL_WITHIN_MS) return;
+
+    const seconds = Number(label.dataset.showFor) || 5;
+    clearTimeout(revealTimer);
+    revealTimer = setTimeout(() => {
+        if (revealHeld) {
+            revealWaiting = song.trackId;
+            return;
+        }
+        const widget = document.querySelector(".widget");
+        widget.classList.add("revealing");
+        revealTimer = setTimeout(() => widget.classList.remove("revealing"), seconds * 1000);
+    }, delay);
+}
 
 /**
  * Whether this theme shows anything from the queue - an Up next row, a label
@@ -847,7 +946,11 @@ function updateProgress() {
     progressMs = Math.min(Math.max(progressMs, 0), currentSong.durationMs);
 
     setText(".elapsed", clock(progressMs, currentSong.durationMs));
-    setText(".duration", clock(currentSong.durationMs));
+    // Worked out from where Spotify last said the song was, like the elapsed
+    // time, so a skip forward or back in the song shows at the next check.
+    setText(".duration", document.querySelector(".duration-wrapper[data-countdown]")
+        ? "-" + clock(currentSong.durationMs - progressMs, currentSong.durationMs)
+        : clock(currentSong.durationMs));
 
     if (!themeProperties.showProgress) {
         const knob = document.querySelector(".progress-knob");

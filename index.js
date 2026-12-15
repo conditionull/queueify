@@ -57,6 +57,8 @@ const cooldowns = new Map();
 
 // Set once chat is connected. See services/fxReminder.js.
 let fxReminder = null;
+// Set once chat is connected. See services/recapNotices.js.
+let recapNotices = null;
 
 // Built after ensureSetup(), since setup may be what writes these env values.
 function createClient() {
@@ -291,6 +293,9 @@ async function main() {
 
   await client.connect();
   fxReminder = require('./services/fxReminder').start(client);
+  recapNotices = require('./services/recapNotices').start(client);
+  require('./services/tokenCheck').start();
+  require('./services/recapLinks').start(state);
   require('./services/requestAnnouncer').start(client);
   const eventSub = startEventSub(client);
 
@@ -337,6 +342,9 @@ async function handleMessage(client, channel, tags, message, self) {
   const broadcaster = process.env.TWITCH_BROADCASTER_USERNAME?.toLowerCase();
   const username = tags.username.toLowerCase();
   const isMod = tags.mod || username === broadcaster;
+
+  // The streamer answering "yes" to the bot saying a recap is ready.
+  if (username === broadcaster && recapNotices?.noteChat(username, message)) return;
 
   if (!message.startsWith('!')) return;
 

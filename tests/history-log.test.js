@@ -88,7 +88,6 @@ test('keeps the fields worth keeping and drops the bulk', async () => {
     assert.strictEqual(event.track.isrc, 'GBAAA0200788');
     assert.strictEqual(event.track.releaseDate, '2002-08-26');
     assert.strictEqual(event.track.durationMs, 307879);
-    assert.strictEqual(event.track.popularity, 76);
     assert.strictEqual(event.track.albumId, '0LtOwyZoScZjFqSwFWfqKA');
 
     // The bulk, and the cover URL that would stop being true.
@@ -220,4 +219,59 @@ test('a write failure is swallowed rather than thrown at the caller', async () =
 
     process.env.QUEUEIFY_HISTORY_FILE = historyFile;
     delete require.cache[historyPath];
+});
+
+test('keeps where the song sits on its record', async () => {
+    reset();
+    const placed = { ...rawTrack, track_number: 5, album: { ...rawTrack.album, total_tracks: 10, album_type: 'album' } };
+    await history.recordRequest({ outcome: 'ok', source: 'chat', username: 'Nyx', track: placed });
+
+    const { track } = JSON.parse(lines()[0]);
+    assert.strictEqual(track.trackNumber, 5);
+    assert.strictEqual(track.albumTracks, 10);
+    assert.strictEqual(track.albumType, 'album');
+});
+
+test('records the sub tier when Twitch gave one, and null when not', async () => {
+    reset();
+    await history.recordRequest({
+        outcome: 'ok', source: 'redeem', username: 'nyx', track: rawTrack,
+        requester: { userId: '1', userLogin: 'nyx', userName: 'Nyx', sub: true, subTier: 2 }
+    });
+    await history.recordRequest({ outcome: 'ok', source: 'chat', username: 'kay', track: rawTrack });
+
+    const [tiered, unknown] = lines().map(line => JSON.parse(line).user);
+    assert.strictEqual(tiered.tier, 2);
+    assert.strictEqual(unknown.tier, null);
+});
+
+test('records a song heard with what it played from, requested or not', async () => {
+    reset();
+    await history.recordHeard({
+        track: { id: 'abc', name: 'Own Song', durationMs: 200000 },
+        startedAt: '2027-01-04T20:00:00.000Z',
+        progressMs: 1200,
+        queuedBy: null,
+        context: { type: 'playlist', uri: 'spotify:playlist:xyz', href: 'dropped' },
+        shuffle: true
+    });
+    await history.recordHeard({
+        track: { id: 'def', name: 'Bare', durationMs: 100 },
+        startedAt: '2027-01-04T20:03:20.000Z',
+        queuedBy: 'Nyx'
+    });
+
+    const [own, bare] = lines().map(line => JSON.parse(line));
+    assert.strictEqual(own.type, 'heard');
+    assert.deepStrictEqual(own.context, { type: 'playlist', uri: 'spotify:playlist:xyz' });
+    assert.strictEqual(own.shuffle, true);
+    assert.strictEqual(own.queuedBy, null);
+    assert.strictEqual(own.progressMs, 1200);
+    // Without the album details it still says what it was; the rest is
+    // looked up when shown (services/catalog.js).
+    assert.deepStrictEqual(own.track, { id: 'abc', name: 'Own Song', durationMs: 200000 });
+    assert.deepStrictEqual(bare.track, { id: 'def', name: 'Bare', durationMs: 100 });
+    assert.strictEqual(bare.queuedBy, 'nyx');
+    assert.strictEqual(bare.context, null);
+    assert.strictEqual(bare.shuffle, null);
 });

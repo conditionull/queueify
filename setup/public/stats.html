@@ -6,263 +6,300 @@
 <title>Queueify Stats</title>
 <link rel="stylesheet" href="docus.css">
 <script src="docus.js"></script>
+<script src="recap-art.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap">
 <style>
-  /* The page's own names for things, pointed at the docs site's palette in
-     docus.css - light and dark both come from there. */
   :root {
-    --bg: var(--ui-bg);
-    --surface: var(--ui-bg);
-    --surface-2: var(--ui-bg-elevated);
-    --line: var(--ui-border-muted);
-    --line-soft: var(--ui-border);
     --text: var(--ui-text);
+    --strong: var(--ui-text-highlighted);
     --muted: var(--ui-text-muted);
     --faint: var(--ui-text-dimmed);
-    --accent: var(--ui-primary-strong);
-    --accent-soft: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-    --green: var(--ui-primary-strong);
-    --amber: var(--ui-warning-text);
-    --red: var(--ui-error);
-    --radius: 8px;
-    /* The second color in a split, beside the green: the docs site's blue */
-    --series-2: var(--ui-info);
+    --line: var(--ui-border);
+    --raised: var(--ui-bg-elevated);
+    /* The two series on the stream chart. Checked for color blindness
+       against both backgrounds: green and violet, never green and red. */
+    --queued: #1db954;
+    --away: #8b7cf6;
+    /* The recaps' type and color: --hue comes from the top album's cover. */
+    --display: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --hue: 280;
+    --accent: hsl(var(--hue) 90% 72%);
   }
+  :root.light { --queued: #16a34a; --away: #6d5bd0; --accent: hsl(var(--hue) 70% 38%); }
 
   * { box-sizing: border-box; }
-
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 14px/1.5 var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-  }
-
+  body { margin: 0; background: var(--ui-bg); color: var(--text); font: 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
   a { color: var(--ui-primary); text-decoration: none; font-weight: 500; }
   a:hover { text-decoration: underline; }
+  button { font: inherit; color: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
 
-  /* ------------------------------------------------------------ layout */
+  .wrap { max-width: 1040px; }
 
-  .inner { max-width: 1020px; }
+  /* ------------------------------------------------------------ header */
 
-  /* The groups stay under the header while the page scrolls, so moving
-     between them never means going back to the top. The fade underneath is
-     what lets a card pass behind them without a hard edge. */
-  .pillbar {
-    position: sticky; top: 64px; z-index: 10;
-    display: flex; align-items: center; gap: 12px;
-    /* The top padding is solid page, so once stuck the tabs sit a little
-       below the header instead of against its border. The margin takes the
-       same amount back, so nothing moves before you scroll. */
-    padding: 14px 0 20px; margin-top: -22px;
-    background: linear-gradient(var(--bg) 75%, transparent);
+  /* The top of the page is a recap slide laid on its side: always night,
+     whatever the dashboard's mode, with the record's light turning behind. */
+  .hero {
+    position: relative; overflow: hidden; isolation: isolate; border-radius: 22px; padding: 26px 30px 30px;
+    background: radial-gradient(120% 90% at 100% 0%, hsl(var(--hue) 45% 16%), #0c0a10 60%); color: #ece8f4;
+    --strong: #fff; --muted: rgb(236 232 244 / .68); --faint: rgb(236 232 244 / .45); --line: rgb(255 255 255 / .12);
+    --accent: hsl(var(--hue) 90% 74%);
   }
-  .pills { display: flex; }
-
-  .bar-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-
-  /* Each tab's page opens the way a docs page does */
-  .page-head {
-    padding-bottom: 28px; margin-bottom: 28px;
-    border-bottom: 1px solid var(--line-soft);
+  .hero .sheen {
+    position: absolute; z-index: -1; width: 900px; height: 900px; right: -420px; top: -520px; border-radius: 50%;
+    background: conic-gradient(#ff5fcf, #ff9a5f, #f6ff6b, #5fffb0, #5fcfff, #7a5fff, #ff5fcf);
+    -webkit-mask: radial-gradient(closest-side, transparent 56%, #000 63%, #000 71%, transparent 79%);
+    mask: radial-gradient(closest-side, transparent 56%, #000 63%, #000 71%, transparent 79%);
+    filter: blur(28px) saturate(1.1); opacity: .55; animation: turn 80s linear infinite;
   }
-  .page-head::before {
-    content: 'Stats'; display: block; margin-bottom: 8px;
-    font-size: 14px; font-weight: 600; color: var(--ui-primary);
+  @keyframes turn { to { rotate: 360deg; } }
+  .hero .grain { position: absolute; inset: 0; z-index: -1; opacity: .18; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 40px; align-items: end; margin-top: 28px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+  .head h1 { margin: 0; font: 800 22px/1 var(--display); font-stretch: 80%; letter-spacing: -.01em; color: var(--accent); }
+  .hero .d-tabs { background: rgb(255 255 255 / .07); border-radius: 99px; padding: 3px; gap: 2px; border: 0; }
+  .hero .d-tabs button { border-radius: 99px; color: var(--muted); border: 0; padding: 6px 14px; }
+  .hero .d-tabs button.active { background: #fff; color: #0c0a10; }
+  .sentence {
+    margin: 0; max-width: 18ch;
+    font: 800 54px/.98 var(--display); font-stretch: 78%; letter-spacing: -.025em; color: var(--strong);
+    text-wrap: balance;
   }
-  .page-head h1 {
-    margin: 0; font-size: 36px; line-height: 1.2; font-weight: 700;
-    letter-spacing: -.01em; color: var(--ui-text-highlighted);
+  .sentence .soft { display: block; margin-top: 12px; font: 500 18px/1.35 var(--display); letter-spacing: 0; color: var(--muted); }
+
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 30px 0 0; border-top: 1px solid var(--line); }
+  .facts div { padding: 14px 16px 0 0; }
+  .facts dt { font-size: 13px; color: var(--muted); }
+  .facts dd { margin: 2px 0 0; font: 800 38px/1 var(--display); font-stretch: 80%; letter-spacing: -.02em; color: var(--strong); }
+  .facts dd small { font: 500 14px var(--display); color: var(--muted); margin-left: 5px; letter-spacing: 0; }
+  .hero .facts dd { color: var(--accent); }
+
+  /* The period's top album, its record turning out of the sleeve. */
+  .hero-album { width: 170px; display: grid; gap: 10px; margin-right: 64px; }
+  .hero-album small { color: var(--muted); font-size: 12px; }
+  .hero-album b { display: block; color: var(--strong); font: 700 15px/1.2 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  section.block { margin-top: 48px; }
+  section.block > h2 { margin: 0 0 4px; font: 800 30px/1.05 var(--display); font-stretch: 80%; letter-spacing: -.02em; color: var(--strong); }
+  section.block > .sub { margin: 0 0 16px; color: var(--muted); max-width: 70ch; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 48px; }
+
+  /* ------------------------------------------------------------ the strip */
+
+  .legend { display: flex; gap: 18px; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .strip { position: relative; }
+  .strip svg { display: block; width: 100%; height: 168px; overflow: visible; }
+  .strip .base { stroke: var(--line); stroke-width: 1; }
+  .strip .q { fill: var(--queued); }
+  .strip .a { fill: var(--away); }
+  .strip .hit { fill: transparent; cursor: default; }
+  /* The bars sit on top of the hover areas, so they must not take the pointer. */
+  .strip g { pointer-events: none; }
+  .strip g.on path { filter: brightness(1.25); }
+  .strip .axis { fill: var(--faint); font-size: 11px; }
+  .tip {
+    position: absolute; pointer-events: none; z-index: 5; min-width: 170px;
+    background: var(--ui-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .25); font-size: 13px; opacity: 0; transition: opacity .1s;
   }
-  .page-head p { margin: 14px 0 0; color: var(--muted); font-size: 18px; line-height: 1.55; max-width: 62ch; }
+  .tip.show { opacity: 1; }
+  .tip b { display: block; color: var(--strong); margin-bottom: 2px; }
+  .tip span { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+  .tip span em { font-style: normal; color: var(--strong); }
+  details.table { margin-top: 10px; color: var(--muted); font-size: 13px; }
+  details.table summary { cursor: pointer; width: fit-content; }
+  details.table table { margin-top: 8px; border-collapse: collapse; width: 100%; }
+  details.table th, details.table td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  details.table th:first-child, details.table td:first-child { text-align: left; }
 
-  /* A soft gray button, as Nuxt UI draws its neutral one */
-  .ghost {
-    font: inherit; font-size: 14px; font-weight: 500; line-height: 20px;
-    background: var(--surface-2); border: 0;
-    color: var(--text); border-radius: 6px;
-    padding: 6px 12px; cursor: pointer; flex: none;
-    transition: background .15s;
+  /* ------------------------------------------------------------ recaps */
+
+  .shelf { display: flex; align-items: flex-end; gap: 14px; overflow-x: auto; padding: 4px 2px 12px; scroll-snap-type: x proximity; }
+  /* A cover and the record behind it, as on the recaps. Album art stays
+     whole - square, uncropped, nothing over it - so the record only ever
+     sits behind. */
+  .pressing { position: relative; isolation: isolate; aspect-ratio: 1; --peek: 22%; }
+  .pressing img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 4px; box-shadow: 0 14px 34px rgb(0 0 0 / .4); background: var(--raised); }
+  .pressing .vinyl {
+    position: absolute; inset: 4%; border-radius: 50%; translate: var(--peek) 0;
+    background:
+      radial-gradient(circle, rgb(0 0 0 / .9) 0 2%, hsl(var(--lh, var(--hue)) 70% 62%) 2.4% 17%, transparent 17.4%),
+      conic-gradient(from 30deg, transparent 0 10%, rgb(255 255 255 / .16) 14%, transparent 20% 60%, rgb(255 255 255 / .1) 65%, transparent 72%),
+      repeating-radial-gradient(circle, #050506 0 1.1%, #17151b 1.4% 1.9%);
+    transition: translate .45s cubic-bezier(.2, .8, .2, 1); animation: spin 7s linear infinite;
   }
-  .ghost:hover { background: var(--ui-bg-accented); color: var(--ui-text-highlighted); }
-  .ghost:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+  @keyframes spin { to { rotate: 1turn; } }
+  .hero-album .pressing { --peek: 36%; }
 
-  /* ------------------------------------------------------------- cards */
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    margin-bottom: 16px;
-    overflow: hidden;
+  .sleeve {
+    flex: 0 0 150px; scroll-snap-align: start; color: inherit; text-decoration: none; font-weight: 400;
+    display: grid; gap: 10px; padding-right: 40px;
   }
-  /* Title over subtitle, always. Side by side, one card's note would fit and
-     its neighbor's would wrap, and the two headers - and every list row under
-     them - would stop lining up across the row. */
-  .card > header {
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--line-soft);
-    display: flex; flex-direction: column; gap: 2px;
+  .sleeve:hover { text-decoration: none; }
+  .sleeve:hover .vinyl, .sleeve:focus-visible .vinyl { --peek: 40%; }
+  .sleeve.year { flex-basis: 196px; }
+  .sleeve b { color: var(--strong); font: 700 17px/1.15 var(--display); }
+  .sleeve.year b { font-size: 21px; font-stretch: 85%; }
+  .sleeve small { color: var(--muted); display: block; }
+  /* A recap still running: a sealed sleeve. */
+  .sleeve.sealed { cursor: default; }
+  .seal-face {
+    position: relative; z-index: 1; height: 100%; border-radius: 4px; display: grid; place-items: center;
+    background: repeating-linear-gradient(135deg, var(--raised) 0 10px, color-mix(in srgb, var(--raised) 70%, var(--ui-bg)) 10px 20px);
+    border: 1px dashed var(--line);
   }
-  .card > header h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ui-text-highlighted); }
-  .card > header .sub { color: var(--faint); font-size: 13px; }
-  .card > .body { padding: 16px 18px; }
+  .seal-face svg { width: 30%; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; }
+  .empty-shelf { padding: 18px 20px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); max-width: 60ch; }
 
-  /* Every card in a row is as tall as the tallest, so the row ends on one
-     line. Cards used to keep their own heights, which left a short card with a
-     hole under it beside a long one - so the views put cards of a kind
-     together instead: lists with lists, and the one-liners in a card of their
-     own (.facts). */
-  .grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 16px; align-items: stretch; margin-bottom: 16px;
+  /* ------------------------------------------------------------ people */
+
+  .people { list-style: none; margin: 0; padding: 0; }
+  .people li + li { border-top: 1px solid var(--line); }
+  .person {
+    width: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+    padding: 9px 6px; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 6px;
   }
-  .grid .card { margin-bottom: 0; }
-  /* Two up rather than three */
-  .grid.pair { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
-  /* Three lists across, or one above the other - never two and a stray,
-     which is the hole all over again */
-  .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (max-width: 1180px) { .grid.three { grid-template-columns: minmax(0, 1fr); } }
+  .person:hover { background: var(--raised); }
+  .ticket { font: 700 13px var(--display); font-variant-numeric: tabular-nums; color: var(--accent); }
+  .person .who { color: var(--strong); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .person .meta { color: var(--muted); font-size: 13px; }
+  .tag { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 99px; font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .tag.back { background: color-mix(in srgb, var(--away) 18%, transparent); color: var(--away); }
+  .more { margin-top: 8px; background: none; border: 0; color: var(--ui-primary); cursor: pointer; padding: 6px; font-weight: 500; }
 
-  /* The far ends: six one-line facts as one card with a ruled grid inside,
-     instead of six small cards that never wrap evenly. Three, two or one
-     across, all of which divide six. */
-  .facts {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1px; background: var(--line-soft);
+  /* ------------------------------------------------------------ songs */
+
+  .songs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .song { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+  .song img.cover { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; background: var(--raised); }
+  .song .t { color: var(--strong); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .song .a { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .song .n { color: var(--strong); font: 800 22px var(--display); font-stretch: 80%; font-variant-numeric: tabular-nums; }
+  /* Ranked lists: the place in big type, the cover with its record behind. */
+  .ranked { counter-reset: place; gap: 12px; }
+  .ranked .song { grid-template-columns: 30px 56px minmax(0, 1fr) auto; gap: 14px; }
+  .ranked .song::before { counter-increment: place; content: counter(place); font: 800 26px/1 var(--display); font-stretch: 80%; color: var(--accent); text-align: right; }
+  .ranked .pressing { width: 46px; --peek: 22%; }
+  .ranked .pressing img { box-shadow: 0 6px 14px rgb(0 0 0 / .35); }
+  .ranked .t { font: 700 16px/1.2 var(--display); }
+  .song .n small { color: var(--muted); font-weight: 400; }
+
+  /* ------------------------------------------------------------ bars */
+
+  .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .bars .label { color: var(--strong); }
+  .bars .label a { font-weight: 400; font-size: 13px; margin-left: 6px; }
+  .bars .value { font-variant-numeric: tabular-nums; color: var(--strong); font-weight: 600; }
+  .bars .track { grid-column: 1 / -1; height: 8px; }
+  .bars .fill { height: 100%; border-radius: 0 4px 4px 0; background: var(--away); min-width: 3px; }
+
+  .decades svg { display: block; width: 100%; height: 150px; overflow: visible; }
+  .decades path { fill: var(--queued); }
+  .decades text { fill: var(--muted); font-size: 12px; }
+  .decades text.v { fill: var(--strong); font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* Countries as passport stamps, as on the recaps. */
+  .stamps { display: flex; flex-wrap: wrap; gap: 10px; }
+  .stamp {
+    width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; padding: 8px;
+    border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); color: var(--accent);
+    font: 700 13px/1.1 var(--display); rotate: var(--r, 0deg);
   }
-  .facts .fact { background: var(--surface); padding: 16px 18px; }
-  .fact .fact-k { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--ui-primary); }
-  .facts-foot {
-    padding: 14px 18px; border-top: 1px solid var(--line-soft);
-    font-size: 14px; color: var(--muted);
+  .stamp b { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chip { padding: 4px 10px; border-radius: 99px; background: var(--raised); font-size: 13px; }
+  .chip b { font-weight: 600; color: var(--strong); margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+  .placement { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+  .placement div { border-top: 2px solid var(--line); padding-top: 8px; }
+  .placement b { display: block; font: 800 30px/1.1 var(--display); font-stretch: 80%; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .placement div { position: relative; }
+  .placement .label { display: block; color: var(--muted); font-size: 13px; }
+  .placement .num { display: flex; align-items: center; gap: 8px; }
+  .placement .num b { display: inline; }
+  /* What a number means: a small ? beside it, with the answer on hover, on
+     keyboard focus, or on a tap (a tap focuses the button). */
+  .what { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0;
+    border-radius: 50%; border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); background: transparent; color: var(--muted);
+    font: 700 10px/1 var(--display); cursor: help; transition: color .15s, border-color .15s, background .15s; }
+  .what:hover, .what:focus-visible, .what[aria-expanded="true"] { color: var(--strong); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .what:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .what-tip { position: absolute; bottom: calc(100% - 2px); left: 0; z-index: 6; width: max-content; max-width: 230px;
+    padding: 9px 11px; border-radius: 10px; background: var(--ui-bg); border: 1px solid var(--line);
+    box-shadow: 0 10px 28px rgb(0 0 0 / .3); color: var(--strong); font-size: 13px; line-height: 1.45;
+    opacity: 0; translate: 0 4px; pointer-events: none; transition: opacity .15s, translate .15s; }
+  .what-tip small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .placement div:last-child .what-tip, .placement div:nth-child(2n) .what-tip { left: auto; right: 0; }
+  .placement div:has(.what:hover) .what-tip, .placement div:has(.what:focus-visible) .what-tip,
+  .placement div:has(.what[aria-expanded="true"]) .what-tip { opacity: 1; translate: 0 0; }
+  @media (prefers-reduced-motion: reduce) { .what-tip { transition: none; translate: 0 0; } }
+
+  .note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .quiet { color: var(--muted); padding: 24px 0; }
+
+  /* ------------------------------------------------------------ drawer */
+
+  .drawer-bg { position: fixed; inset: 0; background: rgb(0 0 0 / .45); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); z-index: 41;
+    background: var(--ui-bg); border-left: 1px solid var(--line); overflow-y: auto;
+    transform: translateX(100%); transition: transform .25s cubic-bezier(.2, .7, .2, 1);
+    padding: 22px 24px 48px;
   }
-  .facts-foot strong { color: var(--ui-text-highlighted); font-weight: 600; }
-  @media (max-width: 1100px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 560px) { .facts { grid-template-columns: minmax(0, 1fr); } }
-
-  /* --------------------------------------------------------- stat tiles */
-
-  .tiles {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 12px; margin-bottom: 22px;
+  body.drawer-open .drawer { transform: none; }
+  body.drawer-open .drawer-bg { opacity: 1; pointer-events: auto; }
+  .drawer .close { position: absolute; top: 14px; right: 14px; }
+  .drawer h2 { margin: 10px 0 0; font: 800 42px/1 var(--display); font-stretch: 78%; color: var(--strong); letter-spacing: -.02em; }
+  .drawer h3 { font-family: var(--display); }
+  .drawer .aka { color: var(--muted); font-size: 13px; }
+  .drawer h3 { margin: 26px 0 10px; font-size: 14px; color: var(--strong); }
+  .stub {
+    display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px 6px 10px; border-radius: 6px;
+    background: var(--raised); color: var(--muted); font-size: 13px;
+    -webkit-mask: radial-gradient(circle 6px at 0 50%, transparent 98%, #000) , radial-gradient(circle 6px at 100% 50%, transparent 98%, #000);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
   }
-  .tile {
-    background: var(--surface); border: 1px solid var(--line);
-    border-radius: var(--radius); padding: 15px 16px;
+  .stub b { color: var(--accent); font: 800 17px var(--display); font-variant-numeric: tabular-nums; }
+  .months svg { width: 100%; height: 70px; display: block; overflow: visible; }
+  .months rect { fill: var(--queued); }
+  .months text { fill: var(--faint); font-size: 10px; }
+  .persona { padding: 12px 14px; border-radius: 8px; background: var(--raised); margin-bottom: 8px; }
+  .persona b { color: var(--accent); display: block; font: 800 20px var(--display); font-stretch: 85%; }
+  .persona span { color: var(--muted); font-size: 13px; }
+  .recap-links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 6px;
+    background: var(--ui-primary-strong); color: var(--ui-on-primary); font-weight: 600; font-size: 13px; border: 0; cursor: pointer;
   }
-  .tile .n {
-    font-size: 28px; font-weight: 700; letter-spacing: -.02em; color: var(--ui-text-highlighted);
-    font-variant-numeric: tabular-nums; line-height: 1.15;
-  }
-  .tile .k { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
-  .tile .s { font-size: 11.5px; color: var(--faint); margin-top: 5px; }
+  .btn.ghost { background: var(--raised); color: var(--strong); font-weight: 500; }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); }
 
-  /* --------------------------------------------------------- bar charts */
-
-  .bars { display: flex; flex-direction: column; gap: 9px; }
-  .bar { display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto; align-items: center; gap: 12px; }
-  .bar .lbl { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar .track { background: var(--surface-2); border-radius: 999px; height: 8px; overflow: hidden; }
-  /* display:block matters: a bare span is inline, and an inline element
-     ignores the width and height this is drawn with entirely. */
-  .bar .fill {
-    display: block; height: 100%; border-radius: 999px;
-    background: var(--ui-primary-strong);
-  }
-  .bar .val { font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; min-width: 2.5em; text-align: right; }
-
-  /* Hour-of-day: 24 columns, so it reads as a shape rather than a list. */
-  .hours { display: flex; align-items: flex-end; gap: 3px; height: 108px; }
-  .hours .h { flex: 1; background: var(--surface-2); border-radius: 3px 3px 0 0; position: relative; min-height: 2px; }
-  .hours .h.on { background: var(--ui-primary-strong); }
-  .hour-axis { display: flex; justify-content: space-between; margin-top: 7px; font-size: 11px; color: var(--faint); }
-
-  .split { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
-  .split span { display: block; height: 100%; }
-  .legend { display: flex; gap: 16px; margin-top: 11px; font-size: 12.5px; color: var(--muted); }
-  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
-
-  /* ------------------------------------------------------------- lists */
-
-  .rank { display: flex; flex-direction: column; }
-  .rank .row {
-    display: grid; grid-template-columns: 22px 1fr auto;
-    align-items: baseline; gap: 11px;
-    padding: 8px 0; border-bottom: 1px solid var(--line-soft);
-  }
-  .rank .row:last-child { border-bottom: none; }
-  .rank .i { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .rank .name { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rank .name small { color: var(--faint); display: block; font-size: 11.5px; }
-  .rank .v { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th {
-    text-align: left; font-size: 11px; text-transform: uppercase;
-    letter-spacing: .06em; color: var(--faint); font-weight: 600;
-    padding: 0 10px 9px 0; border-bottom: 1px solid var(--line);
-  }
-  td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
-  tr:last-child td { border-bottom: none; }
-  td.num { font-variant-numeric: tabular-nums; color: var(--muted); }
-  .table-wrap { overflow-x: auto; }
-
-  .fact { font-size: 13.5px; }
-  .fact strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
-  .fact span { color: var(--muted); }
-  .fact em { display: block; color: var(--faint); font-style: normal; font-size: 12px; margin-top: 5px; }
-
-  .empty { color: var(--muted); font-size: 13.5px; }
-  .empty strong { color: var(--text); display: block; margin-bottom: 5px; font-size: 15px; }
-
-  .view { display: none; }
-  .view.active { display: block; }
+  :focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
 
   @media (max-width: 860px) {
-    .page-head h1 { font-size: 30px; }
-    .page-head p { font-size: 16px; }
-    /* The pills need the width once the Refresh button stops fitting beside
-       them, so they take the row and it drops underneath. */
-    .pillbar { position: static; margin-top: 0; flex-wrap: wrap; }
-    .pills { width: 100%; overflow-x: auto; }
-    .pills button { flex: 1; }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .placement { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sentence { font-size: 38px; }
+    .hero-grid { grid-template-columns: minmax(0, 1fr); }
+    .hero-album { display: none; }
   }
-
-
-  /* ------------------------------------------------------------- frame */
-
-  /* The page sits in the frame from docus.css. Its title rule runs out to the
-     rails, and the panels under it do too, one straight after another, so the
-     page reads as one ruled table under its title instead of cards floating
-     in the middle. Each panel's text keeps the page's gutter, so it lines up
-     with the title above it. */
-  .inner { max-width: none; }
-  .page-head {
-    margin: 0 calc(-1 * var(--d-gutter));
-    padding-inline: var(--d-gutter);
-    border-bottom-color: var(--line);
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
   }
-  .view > .card, #view > .card {
-    margin: 0 calc(-1 * var(--d-gutter));
-    border-width: 0 0 1px; border-radius: 0;
-  }
-  .card > header { padding-inline: var(--d-gutter); background: color-mix(in srgb, var(--ui-bg-elevated) 35%, transparent); }
-  .card > .body { padding-inline: var(--d-gutter); }
-
-  .tiles, .grid {
-    gap: 1px; margin: 0 calc(-1 * var(--d-gutter));
-    background: var(--line); border-bottom: 1px solid var(--line);
-  }
-  .tile { border: 0; border-radius: 0; padding: 18px var(--d-gutter); }
-  .grid .card { border: 0; border-radius: 0; }
-  /* Every panel takes the page's gutter, so whichever panel a row wraps to
-     the left edge, its text lines up with the title */
-  .grid .card > header, .grid .card > .body { padding-inline: var(--d-gutter); }
-  .facts .fact { padding-inline: var(--d-gutter); }
-  .facts-foot { padding-inline: var(--d-gutter); }
-
+  .d-aside-foot { line-height: 1.5; }
+  .d-aside-foot code { font-size: 12px; }
+  .d-aside-foot .backup { display: inline-block; margin-top: 10px; padding: 7px 14px; border-radius: 99px; font-weight: 600;
+    color: var(--ui-text); background: var(--ui-bg-elevated, rgb(255 255 255 / .08)); border: 1px solid var(--ui-border, rgb(255 255 255 / .12)); text-decoration: none; }
+  .d-aside-foot .backup:hover { border-color: var(--ui-text-dimmed); }
+  .d-aside-foot .backup:focus-visible { outline: 2px solid var(--ui-primary, #1db954); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -271,463 +308,428 @@
 <div class="d-shell">
   <aside class="d-aside">
     <q-nav active="stats"></q-nav>
-    <div class="d-aside-foot" id="since">Counted from the request log.</div>
+    <div class="d-aside-foot">
+      Counted from <code>queue-history.jsonl</code> on this computer. It's the only copy of your
+      stats and recaps, so keep it when you reinstall or move.
+      <a class="backup" href="/api/stats/backup" download>Back up your stats</a>
+    </div>
   </aside>
 
   <main class="d-main">
-    <div class="inner">
-      <div class="pillbar">
-        <nav class="pills d-tabs">
-          <button class="active" data-view="overview">Overview</button>
-          <button data-view="people">People</button>
-          <button data-view="music">Music</button>
-          <button data-view="streams">Streams</button>
-        </nav>
-        <div class="bar-actions">
-          <button class="ghost" onclick="refresh()">Refresh</button>
+    <div class="wrap">
+      <div class="hero">
+        <div class="sheen" aria-hidden="true"></div><div class="grain" aria-hidden="true"></div>
+        <div class="head">
+          <h1>Stats</h1>
+          <nav class="d-tabs" id="ranges" aria-label="Time range">
+            <button data-range="stream">Last stream</button>
+            <button data-range="month" class="active">This month</button>
+            <button data-range="year">This year</button>
+            <button data-range="all">All time</button>
+          </nav>
         </div>
+        <div class="hero-grid">
+          <p class="sentence" id="sentence" aria-live="polite">&nbsp;</p>
+          <div class="hero-album" id="hero-album"></div>
+        </div>
+        <dl class="facts" id="facts"></dl>
       </div>
 
-      <div class="view active" id="view-overview"></div>
-      <div class="view" id="view-people"></div>
-      <div class="view" id="view-music"></div>
-      <div class="view" id="view-streams"></div>
+      <div id="body"></div>
     </div>
   </main>
 </div>
 
+<div class="drawer-bg" id="drawer-bg"></div>
+<aside class="drawer" id="drawer" aria-label="Requester" aria-hidden="true">
+  <button class="btn ghost close" id="drawer-close">Close</button>
+  <div id="drawer-body"></div>
+</aside>
+
+<div class="tip" id="tip" role="status"></div>
 <script>
-/**
- * Queueify's stats page.
- *
- * Read-only: it counts up the request log and shows it. There is nothing to
- * save here, so there is no savebar and no unsaved-changes guard, which is the
- * one way this page departs from admin.html.
- */
+document.addEventListener('click', event => {
+  const button = event.target.closest('.what');
+  document.querySelectorAll('.what[aria-expanded="true"]').forEach(open => { if (open !== button) open.setAttribute('aria-expanded', 'false'); });
+  if (button) button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') document.querySelectorAll('.what[aria-expanded="true"]').forEach(open => open.setAttribute('aria-expanded', 'false'));
+});
+</script>
 
+<script>
+const { escapeHtml, plural, coverImg, fillCovers, rejection, hueOf, coverHue } = window.RecapArt;
+
+/* A cover with its record behind it, the record in the cover's color. */
+const pressing = (albumId, small = true) =>
+  `<div class="pressing" style="--lh:${hueOf(albumId || 'none')}"><span class="vinyl"></span>${coverImg(albumId, { small, alt: '' })}</div>`;
+
+/* The page takes the color of the period's top album, as its recap does. */
+let colorFor = null;
+async function takeColor(albumId) {
+  colorFor = albumId;
+  document.documentElement.style.setProperty('--hue', hueOf(albumId || range));
+  const hue = await coverHue(albumId);
+  if (hue !== null && colorFor === albumId) document.documentElement.style.setProperty('--hue', hue);
+}
 const $ = id => document.getElementById(id);
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, c => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-  ));
+let range = new URLSearchParams(location.search).get('range') || 'month';
+let current = null;
+let recaps = null;
+let peopleShown = 12;
+
+let regionNames = null;
+try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* old browser: codes */ }
+const countryName = code => { try { return regionNames?.of(code) || code; } catch { return code; } };
+
+const RANGE_WORDS = { stream: 'last stream', month: 'this month', year: 'this year', all: 'so far' };
+
+function waitText(ms) {
+  if (!Number.isFinite(ms)) return '–';
+  const minutes = Math.round(ms / 60000);
+  return minutes < 1 ? 'under a minute' : `${minutes} min`;
 }
 
-async function api(path) {
-  const res = await fetch(path);
-  if (!res.ok) throw new Error(`${path} answered ${res.status}`);
-  return res.json();
+/* ------------------------------------------------------------ top */
+
+function renderTop(data) {
+  const t = data.totals;
+  const when = range === 'stream' ? (data.streams.at(-1)?.live ? 'this stream' : 'last stream') : RANGE_WORDS[range];
+  if (!t.songs) {
+    $('sentence').innerHTML = `Nothing requested ${escapeHtml(when)} yet. <span class="soft">Songs show up here as chat asks for them.</span>`;
+  } else {
+    const fresh = t.newPeople === 0 || range === 'all' ? '' : t.newPeople === t.people ? ` <span class="soft">All of them were new.</span>`
+      : ` <span class="soft">${fmt(t.newPeople)} of them ${t.newPeople === 1 ? 'was' : 'were'} new.</span>`;
+    $('sentence').innerHTML = `${plural(t.songs, 'song')} from ${plural(t.people, 'person', 'people')} ${escapeHtml(when)}.${fresh}`;
+  }
+
+  const top = data.topAlbums?.[0];
+  $('hero-album').innerHTML = top ? `${pressing(top.albumId, false)}
+    <div><small>Most requested album</small><b>${escapeHtml(top.name)}</b><small>${escapeHtml(top.artists)} · ${plural(top.count, 'request')}</small></div>` : '';
+  takeColor(top?.albumId || null);
+
+  const minutesLabel = t.minutesEstimated ? "Chat's music, about" : "Chat's music on air";
+  $('facts').innerHTML = [
+    [minutesLabel, `${fmt(t.chatMinutes)}<small>min</small>`],
+    ['Typical wait to play', data.waits.medianMs === null ? '–' : `${waitText(data.waits.medianMs)}`],
+    ['Turned away', fmt(t.turnedAway)],
+    [range === 'stream' ? 'Streams' : 'Streams', fmt(t.streams)]
+  ].map(([label, value]) => `<div><dt>${label}</dt><dd class="num">${value}</dd></div>`).join('');
 }
 
-/* ----------------------------------------------------------- formatting */
+/* ------------------------------------------------------------ stream strip */
 
-function number(value) {
-  return Number(value || 0).toLocaleString();
+function stripSvg(streams) {
+  const W = 1000, H = 168, mid = 116, gap = 2;
+  const maxQ = Math.max(1, ...streams.map(s => s.queued));
+  const maxA = Math.max(1, ...streams.map(s => s.turnedAway));
+  const scale = Math.max(maxQ, maxA * 1.6);
+  const slot = W / Math.max(streams.length, 1);
+  const bar = Math.min(24, Math.max(2, slot - gap));
+  const up = v => (v / scale) * (mid - 14);
+  const down = v => (v / scale) * (H - mid - 8);
+  const r = Math.min(4, bar / 2);
+
+  const roundTop = (x, y, w, h) => h <= 0 ? '' :
+    `M${x},${y + h}V${y + Math.min(r, h)}Q${x},${y} ${x + Math.min(r, w / 2)},${y}H${x + w - Math.min(r, w / 2)}Q${x + w},${y} ${x + w},${y + Math.min(r, h)}V${y + h}Z`;
+  const roundBottom = (x, y, w, h) => h <= 0 ? '' :
+    `M${x},${y}V${y + h - Math.min(r, h)}Q${x},${y + h} ${x + Math.min(r, w / 2)},${y + h}H${x + w - Math.min(r, w / 2)}Q${x + w},${y + h} ${x + w},${y + h - Math.min(r, h)}V${y}Z`;
+
+  let marks = '';
+  streams.forEach((s, i) => {
+    const x = i * slot + (slot - bar) / 2;
+    const hq = up(s.queued), ha = down(s.turnedAway);
+    marks += `<rect class="hit" data-i="${i}" x="${i * slot}" y="0" width="${slot}" height="${H - 18}"></rect>` +
+      `<g><path class="q" d="${roundTop(x, mid - 1 - hq, bar, hq)}"/><path class="a" d="${roundBottom(x, mid + 1, bar, ha)}"/></g>`;
+  });
+
+  // Month names under the first stream of each month, when the strip is long.
+  let axis = '';
+  if (streams.length > 14) {
+    let last = null;
+    streams.forEach((s, i) => {
+      const d = new Date(s.start);
+      const key = d.getFullYear() * 12 + d.getMonth();
+      if (key !== last) { axis += `<text class="axis" x="${i * slot + 2}" y="${H - 2}">${MONTHS[d.getMonth()]}</text>`; last = key; }
+    });
+  } else {
+    streams.forEach((s, i) => {
+      const d = new Date(s.start);
+      axis += `<text class="axis" x="${i * slot + slot / 2}" y="${H - 2}" text-anchor="middle">${d.getDate()} ${MONTHS[d.getMonth()]}</text>`;
+    });
+  }
+
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Songs queued and turned away in each stream">
+    <line class="base" x1="0" x2="${W}" y1="${mid}" y2="${mid}"/>${marks}</svg>
+    <svg viewBox="0 0 ${W} 20" preserveAspectRatio="none" style="height:20px;margin-top:-20px" aria-hidden="true">${axis.replace(new RegExp(`y="${H - 2}"`, 'g'), 'y="14"')}</svg>`;
 }
 
-function percent(ratio) {
-  return `${Math.round((ratio || 0) * 100)}%`;
+function streamDate(s) {
+  const d = new Date(s.start);
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) +
+    (s.live ? ', live now' : '');
 }
 
-/** Long spans read as hours; a single stream's worth reads as minutes. */
-function duration(ms) {
-  const totalMinutes = Math.round((ms || 0) / 60000);
-  if (totalMinutes < 60) return `${totalMinutes} min`;
-
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours < 48) return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
-
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
-}
-
-function trackTime(ms) {
-  const seconds = Math.round((ms || 0) / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
-function date(iso) {
-  if (!iso) return '-';
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-function dateTime(iso) {
-  if (!iso) return '-';
-  return new Date(iso).toLocaleString(undefined, {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+function wireStrip(root, streams) {
+  const tip = $('tip');
+  root.querySelectorAll('.hit').forEach(hit => {
+    const s = streams[Number(hit.dataset.i)];
+    hit.addEventListener('mouseenter', () => {
+      hit.nextElementSibling.classList.add('on');
+      tip.innerHTML = `<b>${escapeHtml(streamDate(s))}</b>
+        <span>Queued <em>${fmt(s.queued)}</em></span>
+        <span>Turned away <em>${fmt(s.turnedAway)}</em></span>
+        <span>People <em>${fmt(s.people)}</em></span>
+        ${s.minutes ? `<span>Music on air <em>${fmt(s.minutes)} min</em></span>` : ''}`;
+      tip.classList.add('show');
+    });
+    hit.addEventListener('mousemove', event => {
+      const box = root.getBoundingClientRect();
+      let x = event.clientX - box.left + 14;
+      if (x + 190 > box.width) x -= 210;
+      tip.style.left = (box.left + window.scrollX + x) + 'px';
+      tip.style.top = (box.top + window.scrollY + 10) + 'px';
+    });
+    hit.addEventListener('mouseleave', () => { hit.nextElementSibling.classList.remove('on'); tip.classList.remove('show'); });
   });
 }
 
-// The outcome names are the ones the log stores, which are the same ones the
-// chat messages are keyed on. This is the only place they become English.
-const REJECTION_LABELS = {
-  cooldown: 'Asked again too soon',
-  queueClosed: 'Queue was closed',
-  recentlyRequested: 'Song was just played',
-  tooLong: 'Song was too long',
-  explicit: 'Explicit songs are off',
-  blockedArtist: 'Artist is blocked',
-  blockedSong: 'Song is blocked',
-  alreadyQueued: 'Song was already in the queue',
-  invalidUrl: 'Not a Spotify link',
-  notFound: 'No such song',
-  addFailed: 'Spotify refused it',
-  syncFailed: 'Could not reach Spotify',
-  subOnly: 'Not a sub',
-  subOnlyUnconfirmed: 'Sub could not be confirmed',
-  requestPending: 'Already had one in flight'
-};
-
-function rejectionLabel(outcome) {
-  return REJECTION_LABELS[outcome] || outcome;
-}
-
-/* -------------------------------------------------------------- pieces */
-
-function card(title, sub, bodyHtml) {
-  return `<section class="card">
-    <header><h2>${escapeHtml(title)}</h2>${sub ? `<span class="sub">${escapeHtml(sub)}</span>` : ''}</header>
-    <div class="body">${bodyHtml}</div>
+function streamBlock(data) {
+  const streams = data.streams.filter(s => s.queued || s.turnedAway || s.minutes);
+  if (!streams.length) return '';
+  const rows = streams.map(s => `<tr><td>${escapeHtml(streamDate(s))}</td><td>${fmt(s.queued)}</td><td>${fmt(s.turnedAway)}</td><td>${fmt(s.people)}</td></tr>`).join('');
+  const title = streams.length === 1 ? 'The stream' : `${streams.length} streams`;
+  return `<section class="block" id="streams">
+    <h2>${title}</h2>
+    <p class="sub">Queued above the line, turned away below it.</p>
+    <div class="legend"><span><i style="background:var(--queued)"></i>Queued</span><span><i style="background:var(--away)"></i>Turned away</span></div>
+    <div class="strip">${stripSvg(streams)}</div>
+    <details class="table"><summary>Show as a table</summary>
+      <table><thead><tr><th>Stream</th><th>Queued</th><th>Turned away</th><th>People</th></tr></thead><tbody>${rows}</tbody></table>
+    </details>
   </section>`;
 }
 
-function tile(n, k, s) {
-  return `<div class="tile">
-    <div class="n">${escapeHtml(n)}</div>
-    <div class="k">${escapeHtml(k)}</div>
-    ${s ? `<div class="s">${escapeHtml(s)}</div>` : ''}
-  </div>`;
+/* ------------------------------------------------------------ recaps shelf */
+
+function recapShelf() {
+  if (!recaps) return '';
+  const cards = [...recaps.years, ...recaps.months];
+  const opensOn = at => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // Still running: sealed, with when it opens and nothing about what's in it.
+  const sealed = (recaps.upcoming || []).map(card => `
+        <div class="sleeve sealed ${card.kind}" title="Opens ${escapeHtml(opensOn(card.unlocksAt))}, once ${card.kind === 'year' ? 'the year' : 'the month'} is over">
+          <div class="pressing"><div class="seal-face"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+          <div><b>${escapeHtml(card.kind === 'year' ? `${card.label} recap` : card.label)}</b>
+            <small>Opens ${escapeHtml(opensOn(card.unlocksAt))}</small></div>
+        </div>`).join('');
+  const body = cards.length || sealed
+    ? `<div class="shelf">${sealed}${cards.map(card => `
+        <a class="sleeve ${card.kind}" href="/recap.html?period=${card.period}">
+          ${pressing(card.albumId, false)}
+          <div><b>${escapeHtml(card.kind === 'year' ? `${card.label} recap` : card.label)}</b>
+            <small>${plural(card.songs, 'song')}, ${plural(card.people, 'person', 'people')}</small></div>
+        </a>`).join('')}</div>`
+    : `<div class="empty-shelf">Recaps start with January ${recaps.firstYear}. Each month gets one once it's over, and so does the year, for you and for everyone who requested.</div>`;
+  return `<section class="block" id="recaps"><h2>Recaps</h2><p class="sub">Every month and year, played back like a record, once it's over. Open one to step through it, or to show it on stream.</p>${body}</section>`;
 }
 
-/** A ranked list. `rows` are already in order; this only draws them. */
-function rankList(rows, name, value, sub) {
-  if (!rows || !rows.length) return '<p class="empty">Nothing yet.</p>';
+/* ------------------------------------------------------------ people & songs */
 
-  return `<div class="rank">${rows.map((row, index) => `
-    <div class="row">
-      <span class="i">${index + 1}</span>
-      <span class="name">${escapeHtml(name(row))}${sub && sub(row) ? `<small>${escapeHtml(sub(row))}</small>` : ''}</span>
-      <span class="v">${escapeHtml(value(row))}</span>
-    </div>`).join('')}</div>`;
-}
-
-/** Horizontal bars, scaled against the biggest one rather than the total. */
-function barList(rows, label, value) {
-  if (!rows || !rows.length) return '<p class="empty">Nothing yet.</p>';
-
-  const max = Math.max(...rows.map(value), 1);
-
-  return `<div class="bars">${rows.map(row => `
-    <div class="bar">
-      <span class="lbl">${escapeHtml(label(row))}</span>
-      <span class="track"><span class="fill" style="width:${(value(row) / max) * 100}%"></span></span>
-      <span class="val">${number(value(row))}</span>
-    </div>`).join('')}</div>`;
-}
-
-/** One cell of the far-ends card: what it is, then the track. */
-function fact(label, track, note) {
-  const k = `<span class="fact-k">${escapeHtml(label)}</span>`;
-  if (!track) return `<div class="fact">${k}<span>Nothing yet.</span></div>`;
-
-  return `<div class="fact">${k}
-    <strong>${escapeHtml(track.name)}</strong>
-    <span>${escapeHtml(track.artists || '')}</span>
-    ${note ? `<em>${escapeHtml(note(track))}</em>` : ''}
-  </div>`;
-}
-
-function nothingYet(what) {
-  return `<div class="card"><div class="body"><p class="empty">
-    <strong>Nothing to count yet.</strong>
-    ${escapeHtml(what)} Queueify starts keeping a record the first time somebody
-    requests a song, so come back after a stream.
-  </p></div></div>`;
-}
-
-/* --------------------------------------------------------------- views */
-
-async function renderOverview() {
-  const data = await api('/api/stats/overview');
-
-  $('since').textContent = data.since
-    ? `Counted since ${date(data.since)}.`
-    : 'Counted from the request log.';
-
-  if (data.empty) {
-    $('view-overview').innerHTML = head('Overview', 'Every song request since Queueify started keeping count.')
-      + nothingYet('');
-    return;
-  }
-
-  const t = data.totals;
-  const sources = data.sources.chat + data.sources.redeem;
-  const busiest = data.hours.indexOf(Math.max(...data.hours));
-  const peak = Math.max(...data.hours, 1);
-
-  const tiles = `<div class="tiles">
-    ${tile(number(t.accepted), 'Songs queued', `${percent(data.acceptanceRate)} of requests got in`)}
-    ${tile(duration(data.queuedMs), 'Of music', 'Total length of everything queued')}
-    ${tile(number(t.viewers), 'People', `${number(t.artists)} different artists`)}
-    ${tile(number(t.sessions), 'Streams', t.sessions ? `Counted by gaps of 3h or more` : '')}
-  </div>`;
-
-  const whereFrom = card('Where requests come from', `${number(sources)} in total`, `
-    <div class="split">
-      <span style="width:${(data.sources.chat / Math.max(sources, 1)) * 100}%;background:var(--accent)"></span>
-      <span style="width:${(data.sources.redeem / Math.max(sources, 1)) * 100}%;background:var(--series-2)"></span>
-    </div>
-    <div class="legend">
-      <span><i style="background:var(--accent)"></i>Chat &middot; ${number(data.sources.chat)}</span>
-      <span><i style="background:var(--series-2)"></i>Channel points &middot; ${number(data.sources.redeem)}</span>
-    </div>`);
-
-  // The most useful card on the page: it says which setting is turning people
-  // away, so a number that looks wrong can actually be acted on. Worth naming
-  // plainly for that reason - this is the one somebody comes here to check.
-  const turnedAway = card(
-    'Why requests get turned away',
-    `${number(t.rejected)} of ${number(t.requests)} never made the queue`,
-    data.rejections.length
-      ? barList(data.rejections, row => rejectionLabel(row.outcome), row => row.count)
-      : '<p class="empty">Every request so far has made it into the queue.</p>');
-
-  const when = card('When people request', `Busiest around ${busiest}:00`, `
-    <div class="hours">
-      ${data.hours.map((count, hour) => `
-        <span class="h ${count ? 'on' : ''}" style="height:${(count / peak) * 100}%"
-              title="${hour}:00 - ${number(count)} requests"></span>`).join('')}
-    </div>
-    <div class="hour-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>`);
-
-  const flavor = card('The shape of it', '', `
-    <div class="bars">
-      ${data.obscurity !== null ? `
-      <div class="bar">
-        <span class="lbl">Obscurity</span>
-        <span class="track"><span class="fill" style="width:${100 - data.obscurity}%"></span></span>
-        <span class="val">${Math.round(100 - data.obscurity)}</span>
-      </div>` : ''}
-      <div class="bar">
-        <span class="lbl">Explicit</span>
-        <span class="track"><span class="fill" style="width:${(data.explicitRatio || 0) * 100}%"></span></span>
-        <span class="val">${percent(data.explicitRatio)}</span>
-      </div>
-    </div>
-    ${data.decades.length ? `<div style="margin-top:16px">${
-      barList(data.decades, row => `${row.decade}s`, row => row.count)
-    }</div>` : ''}`);
-
-  $('view-overview').innerHTML =
-    head('Overview', 'Every song request since Queueify started keeping count.')
-    + tiles
-    + `<div class="grid">${whereFrom}${turnedAway}</div>`
-    + `<div class="grid">${when}${flavor}</div>`;
-}
-
-// Both People and Music come from the one leaderboards call, so it is fetched
-// once and the two views read from it rather than asking twice.
-let boards = null;
-
-async function loadBoards() {
-  if (!boards) boards = await api('/api/stats/leaderboards');
-  return boards;
-}
-
-async function renderPeople() {
-  const data = await loadBoards();
-  const title = head('People', 'Who asks for what, and whose taste looks like whose.');
-
-  if (data.empty) {
-    $('view-people').innerHTML = title + nothingYet('');
-    return;
-  }
-
-  const requesters = card('Top requesters', 'By songs that got queued',
-    rankList(data.topRequesters,
-      row => row.name,
-      row => number(row.accepted),
-      row => (row.aliases.length ? `also seen as ${row.aliases.join(', ')}` : '')));
-
-  const signatures = card('Signature songs', 'The one that is most theirs',
-    rankList(data.signatures,
-      row => row.viewer,
-      row => `${number(row.count)}x`,
-      row => `${row.name}${row.exclusive ? ' - nobody else asks for it' : ''}`));
-
-  const twins = card('Closest listening twins', 'By the artists they share',
-    rankList(data.twins,
-      row => `${row.a} & ${row.b}`,
-      row => percent(row.overlap),
-      row => `${number(row.shared)} artists in common`));
-
-  const streaks = card('Longest streaks', 'Streams in a row with a request',
-    rankList(data.streaks,
-      row => row.name,
-      row => number(row.longest),
-      row => (row.current ? `still going - ${number(row.current)}` : 'ended')));
-
-  // The three lists with a row per viewer run to about the same length, so
-  // they share a row. Twins has a row per pair, which is usually far fewer,
-  // and stretched beside the others it was mostly empty box - it gets a row
-  // of its own instead.
-  $('view-people').innerHTML = title
-    + `<div class="grid three">${requesters}${signatures}${streaks}</div>`
-    + twins;
-}
-
-async function renderMusic() {
-  const data = await loadBoards();
-  const title = head('Music', 'What actually gets played, and the far ends of it.');
-
-  if (data.empty) {
-    $('view-music').innerHTML = title + nothingYet('');
-    return;
-  }
-
-  const tracks = card('Most requested songs', 'Remasters counted as one',
-    rankList(data.topTracks,
-      row => row.name,
-      row => number(row.count),
-      row => row.artists));
-
-  const artistBoard = card('Most requested artists', 'A collaboration counts for both',
-    rankList(data.topArtists,
-      row => row.name,
-      row => number(row.count),
-      row => `${number(row.tracks)} ${row.tracks === 1 ? 'track' : 'tracks'}`));
-
-  const skipped = card('Most skipped', 'Cut short before it finished',
-    rankList(data.mostSkipped,
-      row => row.name,
-      row => number(row.count),
-      row => row.artists));
-
-  // Spotify scores every track 0-100 for how much the world is listening to it
-  // right now. These two are the ends of that, and neither title says so on its
-  // own, so the header spells it out.
-  const popularity = track => `Spotify popularity ${track.popularity} out of 100`;
-
-  const e = data.extremes;
-  const facts = `<section class="card">
-    <header><h2>The far ends</h2><span class="sub">The extremes of everything that got queued</span></header>
-    <div class="facts">
-      ${fact('Longest song', e.longest, track => trackTime(track.durationMs))}
-      ${fact('Shortest song', e.shortest, track => trackTime(track.durationMs))}
-      ${fact('Deepest cut', e.obscurest, popularity)}
-      ${fact('Biggest crowd-pleaser', e.mainstream, popularity)}
-      ${fact('Oldest', e.oldest, track => track.releaseDate)}
-      ${fact('Newest', e.newest, track => track.releaseDate)}
-    </div>
-    <footer class="facts-foot"><strong>${number(data.oneHitWonders)}</strong>
-      ${data.oneHitWonders === 1 ? 'artist has' : 'artists have'} been asked for exactly once, ever.</footer>
+function peopleBlock(data) {
+  if (!data.people.length) return '';
+  const shown = data.people.slice(0, peopleShown);
+  return `<section class="block" id="people">
+    <h2>${plural(data.people.length, 'person', 'people')} requested</h2>
+    <p class="sub">The number is their ticket: the order they first found the queue in. Pick anyone to see their songs.</p>
+    <ul class="people">${shown.map(p => `
+      <li><button class="person" data-key="${escapeHtml(p.key)}">
+        <span class="ticket">#${String(p.ticket ?? '').padStart(3, '0')}</span>
+        <span><span class="who">${escapeHtml(p.name)}</span>${p.isNew && data.totals.newPeople < data.totals.people ? '<span class="tag">New</span>' : p.returning ? '<span class="tag back">Back</span>' : ''}</span>
+        <span class="meta num">${plural(p.songs, 'song')}${range !== 'stream' ? `, ${plural(p.streams, 'stream')}` : ''}</span>
+      </button></li>`).join('')}</ul>
+    ${data.people.length > shown.length ? `<button class="more" id="more-people">Show all ${fmt(data.people.length)}</button>` : ''}
   </section>`;
-
-  // Grouped by shape, not by subject: the ranked lists in one row, stretched
-  // to the same height, and the one-liners together in a card of their own.
-  // Mixed together, a ten-row list next to three-line cards left a hole.
-  const lists = [tracks, artistBoard, data.mostSkipped.length ? skipped : ''].join('');
-  $('view-music').innerHTML = title
-    + `<div class="grid ${data.mostSkipped.length ? 'three' : 'pair'}">${lists}</div>`
-    + facts;
 }
 
-async function renderStreams() {
-  const { sessions } = await api('/api/stats/sessions');
+function songsBlock(data) {
+  const repeat = data.onRepeat.length ? `<section class="block"><h2>On repeat</h2>
+    <p class="sub">Songs chat asked for more than once.</p>
+    <ul class="songs ranked">${data.onRepeat.map(s => `<li class="song">${pressing(s.albumId)}
+      <div><div class="t">${escapeHtml(s.name)}</div><div class="a">${escapeHtml(s.artists)}</div></div>
+      <div class="n" title="${escapeHtml(s.people.join(', '))}">${fmt(s.count)}<small>×</small></div></li>`).join('')}</ul></section>` : '';
+  const artists = data.topArtists.length ? `<section class="block"><h2>Artists</h2>
+    <ul class="songs ranked">${data.topArtists.slice(0, 6).map(a => `<li class="song">${pressing(a.albumId)}
+      <div><div class="t">${escapeHtml(a.name)}</div></div><div class="n">${fmt(a.count)}</div></li>`).join('')}</ul></section>` : '';
+  return repeat + artists;
+}
 
-  if (!sessions.length) {
-    $('view-streams').innerHTML = head('Streams', 'One row per stream, newest first.') + nothingYet('');
+function turnedAwayBlock(data) {
+  if (!data.turnedAway.length) return '';
+  const max = Math.max(...data.turnedAway.map(r => r.count));
+  return `<section class="block" id="away"><h2>Turned away</h2>
+    <p class="sub">Why requests did not go in. Most of these are settings working as meant; the links go to the setting behind each one.</p>
+    <ul class="bars">${data.turnedAway.map(r => {
+      const { label, setting } = rejection(r.outcome);
+      return `<li><span class="label">${escapeHtml(label)}${setting ? `<a href="/admin.html">${escapeHtml(setting)}</a>` : ''}</span>
+        <span class="value">${fmt(r.count)}</span>
+        <span class="track"><span class="fill" style="display:block;width:${(r.count / max) * 100}%"></span></span></li>`;
+    }).join('')}</ul></section>`;
+}
+
+function musicBlock(data) {
+  const m = data.music;
+  if (!data.totals.songs) return '';
+  const decades = m.decades.filter(d => d.count);
+  let decadeSvg = '';
+  if (decades.length > 1) {
+    const W = 600, H = 150, base = 124;
+    const max = Math.max(...decades.map(d => d.count));
+    const slot = W / decades.length;
+    const bar = Math.min(24, slot - 2);
+    const top = Math.max(...decades.map(d => d.count));
+    decadeSvg = `<div class="decades"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Songs by the decade they came out">${decades.map((d, i) => {
+      const h = Math.max(2, (d.count / max) * (base - 22));
+      const x = i * slot + (slot - bar) / 2;
+      const r = Math.min(4, h);
+      return `<path d="M${x},${base}V${base - h + r}Q${x},${base - h} ${x + r},${base - h}H${x + bar - r}Q${x + bar},${base - h} ${x + bar},${base - h + r}V${base}Z"><title>${d.decade}s: ${d.count}</title></path>` +
+        (d.count === top ? `<text class="v" x="${x + bar / 2}" y="${base - h - 6}" text-anchor="middle">${fmt(d.count)}</text>` : '') +
+        `<text x="${x + bar / 2}" y="${base + 18}" text-anchor="middle">${String(d.decade).slice(2)}s</text>`;
+    }).join('')}</svg></div>`;
+  }
+  // Names, not flags: Windows draws a flag as its two letters.
+  const countries = m.countries.slice(0, 12).map((c, i) => `<span class="stamp" style="--r:${((i * 37) % 13) - 6}deg">${escapeHtml(countryName(c.code))}<b>${fmt(c.count)}</b></span>`).join('');
+  const p = m.placement;
+  const pct = (n, of) => of ? `${Math.round(n / of * 100)}%` : '–';
+  // Under 20 songs a share is noise: one song swings it by 5 points or more.
+  const placement = p.known >= 20 ? `<p class="sub" style="margin-top:22px">The kind of tracks chat picked.</p><div class="placement">
+      ${[
+        [pct(p.openers, p.known), 'were opening tracks', 'The first track on its album.', true],
+        [pct(p.closers, p.known), 'were closing tracks', 'The last track on its album.', true],
+        [pct(p.deepCuts, p.known), 'were deep cuts', 'From the second half of an album, but not the last track.', true],
+        [pct(p.singles, p.singlesKnown), 'were singles', 'Released on its own as a single, not as part of an album.', false]
+      ].map(([value, label, means, albumsOnly], i) => `<div><span class="num"><b>${value}</b><button type="button" class="what" aria-label="What does ${label.replace('were ', '')} mean?" aria-describedby="what-${i}" aria-expanded="false">?</button></span><span class="label">${label}</span><span class="what-tip" role="tooltip" id="what-${i}">${means}${albumsOnly ? '<small>Only albums with 4 or more songs count.</small>' : ''}</span></div>`).join('')}
+    </div>` : '';
+  const fresh = m.freshest && m.freshest.days <= 14
+    ? `<p class="note">Freshest: ${escapeHtml(m.freshest.name)} by ${escapeHtml(m.freshest.artists)}, asked for ${m.freshest.days === 0 ? 'the day it came out' : plural(m.freshest.days, 'day') + ' after it came out'}.</p>` : '';
+  return `<section class="block" id="music"><h2>The music</h2>
+    ${decadeSvg ? `<p class="sub">When chat's songs came out.</p>${decadeSvg}` : ''}
+    ${countries ? `<p class="sub" style="margin-top:22px">Where they were recorded, from each song's registration code.</p><div class="stamps">${countries}</div>` : ''}
+    ${placement}${fresh}
+  </section>`;
+}
+
+/* ------------------------------------------------------------ the page */
+
+function render(data) {
+  current = data;
+  renderTop(data);
+  if (data.empty) {
+    $('body').innerHTML = recapShelf() + `<p class="quiet">No requests yet. Once chat starts asking for songs, this page fills in by itself.</p>`;
     return;
   }
+  $('body').innerHTML = streamBlock(data) + recapShelf() +
+    `<div class="cols"><div>${peopleBlock(data)}</div><div>${songsBlock(data)}</div></div>` +
+    `<div class="cols"><div>${musicBlock(data)}</div><div>${turnedAwayBlock(data)}</div></div>`;
 
-  const rows = sessions.map(session => `<tr>
-    <td>${escapeHtml(dateTime(session.startedAt))}</td>
-    <td class="num">${escapeHtml(duration(session.durationMs))}</td>
-    <td class="num">${number(session.accepted)}</td>
-    <td class="num">${number(session.rejected)}</td>
-    <td class="num">${number(session.viewers)}</td>
-    <td>${session.firstTrack
-      ? `${escapeHtml(session.firstTrack.name || '-')}<br><span style="color:var(--faint);font-size:12px">${escapeHtml(session.firstTrack.artists || '')}</span>`
-      : '-'}</td>
-    <td>${session.topRequester ? escapeHtml(session.topRequester.name) : '-'}</td>
-  </tr>`).join('');
+  const strip = document.querySelector('.strip');
+  if (strip) wireStrip(strip, data.streams.filter(s => s.queued || s.turnedAway || s.minutes));
+  $('more-people')?.addEventListener('click', () => { peopleShown = Infinity; render(current); });
+  document.querySelectorAll('.person').forEach(button => button.addEventListener('click', () => openPerson(button.dataset.key)));
 
-  $('view-streams').innerHTML =
-    head('Streams', 'One row per stream, newest first. A gap of three hours or more starts a new one.')
-    + card('Every stream', `${number(sessions.length)} counted`, `<div class="table-wrap"><table>
-        <thead><tr>
-          <th>Started</th><th>Length</th><th>Queued</th><th>Bounced</th>
-          <th>People</th><th>First song</th><th>Top requester</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>`);
+  fillCovers();
 }
 
-function head(title, description) {
-  return `<div class="page-head">
-    <h1>${escapeHtml(title)}</h1>
-    <p>${escapeHtml(description)}</p>
-  </div>`;
-}
-
-/* -------------------------------------------------------------- routing */
-
-const VIEWS = {
-  overview: renderOverview,
-  people: renderPeople,
-  music: renderMusic,
-  streams: renderStreams
-};
-
-let currentView = 'overview';
-
-async function show(name, { force = false } = {}) {
-  if (!VIEWS[name]) name = 'overview';
-
-  const changed = name !== currentView;
-  currentView = name;
-
-  for (const other of Object.keys(VIEWS)) {
-    $('view-' + other).classList.toggle('active', other === name);
-  }
-  for (const button of document.querySelectorAll('.pills button[data-view]')) {
-    button.classList.toggle('active', button.dataset.view === name);
-  }
-
-  if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
-
-  // Historical data, so a view is drawn once and then left alone until the
-  // Refresh button asks for it again.
-  const host = $('view-' + name);
-  if (!force && !changed && host.innerHTML) return;
-  if (!force && host.innerHTML) return;
-
-  host.innerHTML = '<div class="card"><div class="body"><p class="empty">Counting…</p></div></div>';
-
+async function load() {
+  document.querySelectorAll('#ranges button').forEach(b => b.classList.toggle('active', b.dataset.range === range));
   try {
-    await VIEWS[name]();
+    const [stats, list] = await Promise.all([
+      fetch('/api/insights?range=' + range).then(r => r.json()),
+      recaps ? Promise.resolve(recaps) : fetch('/api/recaps').then(r => r.json()).catch(() => null)
+    ]);
+    recaps = list;
+    if (stats.error) throw new Error(stats.error);
+    render(stats);
   } catch (err) {
-    host.innerHTML = `<div class="card"><div class="body"><p class="empty">
-      <strong>Could not read the request log.</strong>${escapeHtml(err.message)}
-    </p></div></div>`;
+    $('sentence').textContent = 'The request log could not be read.';
+    $('body').innerHTML = `<p class="quiet">${escapeHtml(err.message)}</p>`;
   }
 }
 
-function refresh() {
-  // People and Music share one response, so a refresh has to drop it or they
-  // would redraw the numbers they already had.
-  boards = null;
-  show(currentView, { force: true });
+/* ------------------------------------------------------------ one person */
+
+function monthsSvg(months) {
+  const W = 400, H = 70, base = 52;
+  const max = Math.max(1, ...months.map(m => m.songs));
+  const slot = W / months.length, bar = Math.min(20, slot - 4);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Songs each month for the last year">${months.map((m, i) => {
+    const h = m.songs ? Math.max(3, (m.songs / max) * (base - 6)) : 0;
+    const x = i * slot + (slot - bar) / 2;
+    const month = MONTHS[Number(m.month.slice(5)) - 1];
+    return (h ? `<rect x="${x}" y="${base - h}" width="${bar}" height="${h}" rx="3"><title>${month}: ${m.songs}</title></rect>` : '') +
+      `<text x="${x + bar / 2}" y="${H - 2}" text-anchor="middle">${month[0]}</text>`;
+  }).join('')}</svg>`;
 }
 
-for (const button of document.querySelectorAll('.pills button[data-view]')) {
-  button.addEventListener('click', () => show(button.dataset.view));
+async function openPerson(key) {
+  document.body.classList.add('drawer-open');
+  $('drawer').setAttribute('aria-hidden', 'false');
+  $('drawer-body').innerHTML = '<p class="quiet">Loading…</p>';
+  try {
+    const v = await fetch('/api/insights/viewer/' + encodeURIComponent(key)).then(r => r.json());
+    if (v.error) throw new Error(v.error);
+    const since = new Date(v.firstAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const years = recaps ? recaps.years.map(y => y.period) : [];
+    const recapLinks = years.map(y => `<a class="btn" href="/recap.html?period=${y}&who=${encodeURIComponent(v.key)}">Their ${y} recap</a>`).join('');
+    $('drawer-body').innerHTML = `
+      <span class="stub">Ticket <b>#${String(v.ticket).padStart(3, '0')}</b></span>
+      <h2>${escapeHtml(v.name)}</h2>
+      ${v.names.length > 1 ? `<div class="aka">Also seen as ${escapeHtml(v.names.slice(0, -1).join(', '))}</div>` : ''}
+      <dl class="facts" style="grid-template-columns:repeat(2,1fr)">
+        <div><dt>Songs</dt><dd class="num">${fmt(v.songs)}</dd></div>
+        <div><dt>Streams</dt><dd class="num">${fmt(v.streams)}</dd></div>
+      </dl>
+      <p class="note">First request ${escapeHtml(since)}${v.firstSong ? `: ${escapeHtml(v.firstSong.name)} by ${escapeHtml(v.firstSong.artists)}` : ''}.</p>
+      ${recapLinks ? `<div class="recap-links" style="margin-top:14px">${recapLinks}</div>` : ''}
+      <h3>The last 12 months</h3><div class="months">${monthsSvg(v.months)}</div>
+      ${v.personas.length ? `<h3>What sets them apart</h3>${v.personas.slice(0, 3).map(p => `<div class="persona"><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.receipt.replace(/^Your /, 'Their ').replace(/^You /, 'They ').replace(/\byour\b/g, 'their').replace(/\byou\b/g, 'they'))}</span></div>`).join('')}` : ''}
+      ${v.topArtists.length ? `<h3>Their artists</h3><div class="chips">${v.topArtists.map(a => `<span class="chip">${escapeHtml(a.name)}<b>${fmt(a.count)}</b></span>`).join('')}</div>` : ''}
+      ${v.brought.filter(b => b.followers.length).length ? `<h3>Artists they brought here</h3><ul class="bars">${v.brought.filter(b => b.followers.length).map(b =>
+        `<li><span class="label">${escapeHtml(b.name)}</span><span class="value" title="${escapeHtml(b.followers.join(', '))}">${plural(b.followers.length, 'person', 'people')} followed</span></li>`).join('')}</ul>` : ''}
+      <h3>Recent requests</h3>
+      <ul class="songs">${v.recent.slice(0, 12).map(s => `<li class="song">${coverImg(s.albumId, { small: true, alt: '' })}
+        <div><div class="t">${escapeHtml(s.name)}</div><div class="a">${escapeHtml(s.artists)}</div></div>
+        <div class="a">${new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div></li>`).join('')}</ul>
+      ${v.turnedAway.length ? `<p class="note">Turned away ${plural(v.turnedAway.reduce((s, r) => s + r.count, 0), 'time')}.</p>` : ''}`;
+    fillCovers($('drawer-body'));
+  } catch (err) {
+    $('drawer-body').innerHTML = `<p class="quiet">${escapeHtml(err.message)}</p>`;
+  }
 }
 
-window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+function closePerson() {
+  document.body.classList.remove('drawer-open');
+  $('drawer').setAttribute('aria-hidden', 'true');
+}
 
-show(location.hash.slice(1) || 'overview');
+$('drawer-close').addEventListener('click', closePerson);
+$('drawer-bg').addEventListener('click', closePerson);
+document.addEventListener('keydown', event => { if (event.key === 'Escape') closePerson(); });
+
+$('ranges').addEventListener('click', event => {
+  const button = event.target.closest('button[data-range]');
+  if (!button || button.dataset.range === range) return;
+  range = button.dataset.range;
+  peopleShown = 12;
+  history.replaceState(null, '', '?range=' + range);
+  load();
+});
+
+load();
 </script>
-<script src="/tooltips.js"></script>
 </body>
 </html>

@@ -11,6 +11,7 @@
         "pauseDuration": 7
     },
     "transition": "none",
+    "transitionSpeed": 1,
     "perks": true,
     "milestone": {
         "enabled": true,

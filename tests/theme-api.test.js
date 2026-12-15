@@ -100,7 +100,7 @@ test('activating a theme points the live widget at it', async () => {
     await withServer(async ({ base, readWidgetConfig }) => {
         await put(base, 'neon', await defaults(base));
 
-        const res = await fetch(`${base}/api/themes/neon/activate`, { method: 'POST' });
+        const res = await fetch(`${base}/api/themes/neon/activate`, { method: 'POST', headers: { Origin: base } });
         assert.strictEqual(res.status, 200);
         assert.strictEqual(readWidgetConfig().theme, 'neon');
     });
@@ -109,9 +109,9 @@ test('activating a theme points the live widget at it', async () => {
 test('deleting the live theme falls back instead of leaving a dead pointer', async () => {
     await withServer(async ({ base, readWidgetConfig, themesDir }) => {
         await put(base, 'neon', await defaults(base));
-        await fetch(`${base}/api/themes/neon/activate`, { method: 'POST' });
+        await fetch(`${base}/api/themes/neon/activate`, { method: 'POST', headers: { Origin: base } });
 
-        const res = await fetch(`${base}/api/themes/neon`, { method: 'DELETE' });
+        const res = await fetch(`${base}/api/themes/neon`, { method: 'DELETE', headers: { Origin: base } });
         assert.strictEqual(res.status, 200);
         assert.strictEqual((await res.json()).switchedTo, 'default');
         assert.strictEqual(readWidgetConfig().theme, 'default');
@@ -125,7 +125,7 @@ test('built-in themes cannot be edited or deleted over the API', async () => {
         assert.strictEqual(save.status, 400);
         assert.strictEqual((await save.json()).code, 'not_editable');
 
-        const remove = await fetch(`${base}/api/themes/default`, { method: 'DELETE' });
+        const remove = await fetch(`${base}/api/themes/default`, { method: 'DELETE', headers: { Origin: base } });
         assert.strictEqual(remove.status, 400);
 
         const open = await fetch(`${base}/api/themes/default`);

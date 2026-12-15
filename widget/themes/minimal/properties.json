@@ -11,6 +11,7 @@
         "pauseDuration": 7
     },
     "transition": "slide",
+    "transitionSpeed": 1,
     "perks": true,
     "milestone": {
         "enabled": true,

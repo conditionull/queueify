@@ -587,6 +587,12 @@ const state = {
     // Say in chat whose song it is when a request starts playing - see
     // services/requestAnnouncer.js.
     announceRequests: settings.announceRequests ?? true,
+    // Add roughly how long until it plays to the message when a song is
+    // queued - see services/queueSong.js. Off unless asked for.
+    sayWaitTime: settings.sayWaitTime ?? false,
+    // Each viewer's yearly recap at a link for 14 days - see
+    // services/recapLinks.js.
+    recapLinks: settings.recapLinks ?? true,
     cooldownSeconds: settings.cooldownSeconds ?? DEFAULT_COOLDOWN_SECONDS,
     repeatBlockSeconds: settings.repeatBlockSeconds ?? DEFAULT_REPEAT_BLOCK_SECONDS,
     maxSongLength: settings.maxSongLength ?? DEFAULT_MAX_SONG_LENGTH,
@@ -651,6 +657,8 @@ const state = {
             subOnly: this.subOnly,
             subOnlySuffix: this.subOnlySuffix,
             announceRequests: this.announceRequests,
+            sayWaitTime: this.sayWaitTime,
+            recapLinks: this.recapLinks,
             spotifyRewardId: this.spotifyRewardId,
             broadcasterId: this.broadcasterId,
             previousSpotifyRewardId: this.previousSpotifyRewardId,

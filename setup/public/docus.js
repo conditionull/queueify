@@ -112,8 +112,51 @@
                   '<a class="d-icon-btn" href="' + GITHUB + '" target="_blank" rel="noopener noreferrer" title="Queueify on GitHub" aria-label="Queueify on GitHub">' +
                     GITHUB_MARK + '</a>' +
                 '</header>';
+            recapRibbon(this);
         }
     });
+
+    /*
+     * A finished recap the streamer has not opened, under the header on every
+     * page. Opening it or dismissing it also stops the reminders in chat.
+     */
+    function recapRibbon(header) {
+        fetch('/api/recap-notices').then(r => r.json()).then(({ ready }) => {
+            if (!ready || !ready.length) return;
+            const names = ready.map(r => r.label);
+            const text = names.length === 1 ? 'Your ' + names[0] + ' recap is ready.'
+                : 'Your ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' recaps are ready.';
+            // The recap's display face, on pages that don't load it already.
+            if (!document.querySelector('link[href*="Bricolage+Grotesque"]')) {
+                const face = document.createElement('link');
+                face.rel = 'stylesheet';
+                face.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap';
+                document.head.append(face);
+            }
+            const ribbon = document.createElement('div');
+            ribbon.className = 'd-ribbon';
+            ribbon.setAttribute('role', 'status');
+            const words = document.createElement('span');
+            words.className = 'd-ribbon-words';
+            words.textContent = text;
+            const open = document.createElement('a');
+            open.className = 'd-ribbon-open';
+            // The year when there is one: it's the bigger of the two.
+            const first = ready.find(r => r.kind === 'year') || ready[0];
+            open.href = '/recap.html?period=' + encodeURIComponent(first.period);
+            open.textContent = 'Open it';
+            const dismiss = document.createElement('button');
+            dismiss.type = 'button';
+            dismiss.className = 'd-ribbon-dismiss';
+            dismiss.textContent = 'Dismiss';
+            dismiss.addEventListener('click', () => {
+                ribbon.remove();
+                fetch('/api/recap-notices/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+            });
+            ribbon.append(words, open, dismiss);
+            header.after(ribbon);
+        }).catch(() => { /* no ribbon: the reminders in chat still come */ });
+    }
 
     /*
      * On the dashboard (`views`), every item is a button the page script wires

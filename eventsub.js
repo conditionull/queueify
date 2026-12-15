@@ -5,6 +5,7 @@ const refundRedeem = require('./services/refundRedeem');
 const perks = require('./services/perks');
 const { fetchTwitch } = require('./services/twitchAuth');
 const { syncRewardPromptQuietly } = require('./services/subOnly');
+const streamLog = require('./services/streamLog');
 
 const USERNAME = process.env.TWITCH_BROADCASTER_USERNAME;
 const REWARD_NAME = process.env.SPOTIFY_REWARD_NAME || 'Spotify Queue';
@@ -56,21 +57,47 @@ async function findReward(broadcasterId, rewardName, knownId) {
         || (rewards.length === 1 ? rewards[0] : undefined);
 }
 
-async function createSubscription(sessionId, broadcasterId, rewardId) {
+const REDEMPTION = 'channel.channel_points_custom_reward_redemption.add';
+// Going live and ending, for the history log (services/streamLog.js). Twitch
+// needs no scope for either.
+const STREAM_EVENTS = ['stream.online', 'stream.offline'];
+
+/** Resolves to false when Twitch already had it (409), true when created. */
+async function createSubscription(sessionId, type, condition) {
     const res = await fetchTwitch('https://api.twitch.tv/helix/eventsub/subscriptions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-            type: 'channel.channel_points_custom_reward_redemption.add',
+            type,
             version: '1',
-            condition: { broadcaster_user_id: broadcasterId, reward_id: rewardId },
+            condition,
             transport: { method: 'websocket', session_id: sessionId }
         })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok && res.status !== 409) throw new Error(JSON.stringify(data, null, 2));
-    if (res.status === 409) return;
-    console.log('EventSub ready.');
+    return res.status !== 409;
+}
+
+/**
+ * Stream start and end. Never allowed to stop redemptions: a failure here is
+ * a gap in the stats, said once in the console.
+ */
+async function watchStream(sessionId, broadcasterId) {
+    for (const type of STREAM_EVENTS) {
+        try {
+            await createSubscription(sessionId, type, { broadcaster_user_id: broadcasterId });
+        } catch (err) {
+            console.warn(`Could not watch for ${type}:`, err.message);
+        }
+    }
+
+    try {
+        await streamLog.checkLive(broadcasterId, twitchGet);
+    } catch (err) {
+        console.warn('Could not check whether the stream is live:', err.message);
+    }
+    streamLog.keepChecking(broadcasterId, twitchGet);
 }
 
 module.exports = function startEventSub(client) {
@@ -141,6 +168,12 @@ module.exports = function startEventSub(client) {
 
         if (socketGeneration !== generation) return;
 
+        // First, and whether or not there is a reward: chat-only channels have
+        // streams too, and it gives the socket its subscription inside the 10
+        // seconds Twitch allows before closing an unused one.
+        await watchStream(sessionId, broadcasterId);
+        if (socketGeneration !== generation) return;
+
         let changed = false;
         if (state.broadcasterId !== broadcasterId) {
             state.broadcasterId = broadcasterId;
@@ -171,12 +204,19 @@ module.exports = function startEventSub(client) {
         // description edited since: put the note on or take it off to match.
         // Not waited on - it must not hold up taking redemptions.
         syncRewardPromptQuietly({ state });
-        await createSubscription(sessionId, broadcasterId, reward.id);
+        const created = await createSubscription(sessionId, REDEMPTION, {
+            broadcaster_user_id: broadcasterId,
+            reward_id: reward.id
+        });
+        if (created) console.log('EventSub ready.');
     }
 
     async function handleNotification(msg) {
         const event = msg.payload.event;
-        if (msg.metadata.subscription_type !== 'channel.channel_points_custom_reward_redemption.add') return;
+        const type = msg.metadata.subscription_type;
+        if (type === 'stream.online') return streamLog.noteOnline({ startedAt: event.started_at, kind: event.type ?? null });
+        if (type === 'stream.offline') return streamLog.noteOffline();
+        if (type !== REDEMPTION) return;
         console.log('Redemption:', event.user_name, event.user_input);
 
         if (event.reward.id === state.spotifyRewardId) {
@@ -297,6 +337,7 @@ module.exports = function startEventSub(client) {
     return {
         stop() {
             stopped = true;
+            streamLog.stopChecking();
             if (reconnectTimer) clearTimeout(reconnectTimer);
             clearKeepalive();
             for (const socket of sockets) socket.close();

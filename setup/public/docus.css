@@ -318,3 +318,26 @@ body:has(.d-shell) .d-header {
   .d-lead { font-size: 16px; }
   .d-hide-narrow { display: none !important; }
 }
+
+/* A finished recap nobody has opened yet, under the header. Set in the
+   recap's own display face, so it reads as the recap announcing itself. */
+.d-ribbon {
+  --ribbon-face: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 18px;
+  padding: 14px 24px; color: #fff;
+  background: linear-gradient(90deg, #6d3bd8, #b33fae 55%, #d8653b);
+}
+.d-ribbon-words { font: 800 24px/1.05 var(--ribbon-face); font-stretch: 80%; letter-spacing: -.02em; text-wrap: balance; text-align: center; }
+.d-ribbon-open {
+  font: 700 15px/1 var(--ribbon-face); color: #1a0f24; background: #fff; text-decoration: none;
+  padding: 9px 18px; border-radius: 99px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+}
+.d-ribbon-open:hover { background: #f3ecff; }
+.d-ribbon-open:focus-visible, .d-ribbon-dismiss:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.d-ribbon-dismiss { border: 0; background: none; color: rgb(255 255 255 / .82); font: 600 14px/1 var(--ribbon-face); padding: 8px 6px; cursor: pointer; }
+.d-ribbon-dismiss:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) {
+  .d-ribbon { padding: 12px 16px; }
+  .d-ribbon-words { font-size: 19px; flex-basis: 100%; }
+}
+

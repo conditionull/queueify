@@ -74,7 +74,8 @@ async function loadWidgetConfig() {
         const contents = await fsPromises.readFile(CONFIG_FILE, "utf8");
         widgetConfig = JSON.parse(contents);
     } catch (err) {
-        console.error("Failed to load widget config:", err.message);
+        // No file yet is a fresh install: the default theme until one is picked.
+        if (err.code !== "ENOENT") console.error("Failed to load widget config:", err.message);
         widgetConfig = {};
     }
 

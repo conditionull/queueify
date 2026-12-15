@@ -74,7 +74,20 @@ const THEMES_DIR = process.env.QUEUEIFY_THEMES_DIR || path.join(__dirname, '..',
 // either gets the order the widget always drew - see defaultStack() - and no
 // inset, and nothing is emitted for either until they change, so it generates
 // the same stylesheet byte for byte.
-const MODEL_VERSION = 10;
+//
+// 11 let a card lean: `slant`, in degrees, which is what slanted edges and the
+// stripes beside them are drawn with, and cut its corners off: `cut`, one
+// length per corner, null until used, like `corners`. It let a requester
+// label show for a few seconds as a song starts and then tuck away:
+// `showFor`, in seconds, where 0 is all song long. And it let the song's length
+// count down what is left of it instead: `countdown` on the duration part.
+// And the song change got a speed, `transitionSpeed`: 1 is each animation's
+// own pace, 2 twice as fast. It falls back to 1.
+// Each falls back to off and
+// nothing is emitted while it is, so a version 10 theme generates the same
+// stylesheet. The Glitch and Island song changes came with it, options a
+// saved theme cannot have yet.
+const MODEL_VERSION = 11;
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,30}$/;
 
 // The modules the widget runtime knows how to fill. They are always present in
@@ -200,7 +213,11 @@ function iconCatalog() {
 const CANVAS_LIMITS = { width: [120, 1920], height: [30, 1080] };
 
 // The song-change animations a theme can pick from. See transitionRules().
-const TRANSITIONS = ['none', 'slide', 'fade', 'flip', 'pop', 'wipe'];
+const TRANSITIONS = ['none', 'slide', 'fade', 'flip', 'pop', 'wipe', 'glitch',
+    'island', 'island-bloom', 'island-bounce', 'island-slide'];
+
+// The ones that move the panel as well as the parts. See islandRules().
+const ISLAND_TRANSITIONS = TRANSITIONS.filter(name => name.startsWith('island'));
 
 // A theme's ambience, and the colors it can be in: the same names as
 // widget/public/effects.js and services/perks.js.
@@ -362,6 +379,22 @@ function corners(value, max) {
     if (!parsed.every(Number.isFinite)) return null;
 
     return parsed.map(corner => Math.round(Math.min(Math.max(corner, 0), max)));
+}
+
+/** Four corner cuts, or null when there are none to make. */
+function cutCorners(value) {
+    const cut = corners(value, 200);
+    return cut && cut.some(Boolean) ? cut : null;
+}
+
+/**
+ * The outline of a card with its corners cut off, for clip-path. A border is
+ * cut along with the card, so an outlined cut card is two cards: the outline
+ * color, and the fill on top of it a little smaller.
+ */
+function cutPolygon([tl, tr, br, bl]) {
+    return `polygon(${tl}px 0, calc(100% - ${tr}px) 0, 100% ${tr}px, 100% calc(100% - ${br}px), ` +
+        `calc(100% - ${br}px) 100%, ${bl}px 100%, 0 calc(100% - ${bl}px), 0 ${tl}px)`;
 }
 
 /** The `border-radius` value for anything with a radius and optional corners. */
@@ -548,6 +581,7 @@ function defaultModel(label = 'New theme') {
             // A new theme starts with one. An old one without the setting
             // gets none - normalizeModel keys that on the setting, not on this.
             transition: 'slide',
+            transitionSpeed: 1,
             // The same: new themes play perks, older ones stay as they were.
             perks: true,
             milestone: { enabled: true, seconds: 4 },
@@ -633,7 +667,9 @@ function defaultCard() {
         borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
         shadow: 0, blur: 0,
         borderMode: 'solid', borderTo: 'var(--album-vibrant)',
-        bevel: 0
+        bevel: 0,
+        slant: 0,
+        cut: null
     };
 }
 
@@ -686,7 +722,13 @@ function normalizeCards(raw, canvas) {
             borderTo: color(item.borderTo, fallback.borderTo),
             // A raised edge - light along the top and left, shade along the
             // bottom and right - for buttons that look pressable.
-            bevel: Math.round(number(item.bevel, fallback.bevel, 0, 8))
+            bevel: Math.round(number(item.bevel, fallback.bevel, 0, 8)),
+            // Leaning right like "/" when positive, like a backslash when
+            // negative. The box stays where it is; only its sides lean.
+            slant: Math.round(number(item.slant, fallback.slant, -40, 40)),
+            // Corners cut off square, clockwise from the top left as in CSS.
+            // Null, like `corners`, until one is set.
+            cut: cutCorners(item.cut)
         });
     }
 
@@ -749,7 +791,8 @@ function defaultLabel(text = 'Your text') {
         letterSpacing: 0, align: 'left', opacity: 0.9,
         uppercase: false, italic: false, glow: 0, glowColor: 'var(--album-vibrant)',
         outline: 0, outlineColor: '#000000',
-        shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)'
+        shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)',
+        showFor: 0
     };
 }
 
@@ -785,7 +828,10 @@ function normalizeLabels(raw, canvas) {
             y: Math.round(number(item.y, fallback.y, -canvas.height, canvas.height * 2)),
             w: Math.round(number(item.w, fallback.w, 4, canvas.width * 2)),
             h: Math.round(number(item.h, fallback.h, 2, canvas.height * 2)),
-            ...textSettings(item, fallback)
+            ...textSettings(item, fallback),
+            // Seconds a requester label shows for as their song starts, before
+            // it tucks away. 0 is all song long, the way labels always were.
+            showFor: Math.round(number(item.showFor, fallback.showFor, 0, 30))
         });
     }
 
@@ -945,6 +991,12 @@ function normalizeModel(input, { label } = {}) {
             };
         }
 
+        if (type === 'duration') {
+            // What is left of the song, -2:15, counting down, instead of
+            // how long it is.
+            return { ...common, ...textSettings(module, fallback), countdown: Boolean(module.countdown) };
+        }
+
         return { ...common, ...textSettings(module, fallback) };
     });
 
@@ -966,6 +1018,8 @@ function normalizeModel(input, { label } = {}) {
         },
         // How the art and text change over to the next song. See transitionRules().
         transition: pick(propsIn.transition, TRANSITIONS, 'none'),
+        // How fast it runs: 1 is the animation's own pace, 2 twice as fast.
+        transitionSpeed: Math.round(number(propsIn.transitionSpeed, 1, 0.4, 2.5) * 100) / 100,
         // Whether the theme celebrates viewers' requests: their tier's
         // effect, a sub's own pick, and the milestone takeover. Drawn by
         // widget/public/effects.js, over the theme, so none of this - nor the
@@ -1393,7 +1447,9 @@ function cardRules(cards) {
     position: absolute;
 ${box(card)}
     z-index: ${card.layer === 'front' ? 2 : 0};
-    border-radius: ${radiusCss(card)};${card.shadow ? `
+    border-radius: ${radiusCss(card)};${card.slant ? `
+    transform: skewX(${-card.slant}deg);` : ''}${card.cut ? `
+    clip-path: ${cutPolygon(card.cut)};` : ''}${card.shadow ? `
     box-shadow: 0 ${Math.round(card.shadow / 2)}px ${card.shadow}px rgba(0, 0, 0, .38);` : ''}${card.blur ? `
     -webkit-backdrop-filter: blur(${card.blur}px);
     backdrop-filter: blur(${card.blur}px);` : ''}
@@ -1498,7 +1554,7 @@ function fxMarkup(art) {
  */
 function labelMarkup(labels) {
     return labels.map(label => `
-        <div class="qlabel qlabel-${label.id}" data-text="${escapeHtml(label.text)}">
+        <div class="qlabel qlabel-${label.id}" data-text="${escapeHtml(label.text)}"${briefly(label) ? ` data-show-for="${label.showFor}"` : ''}>
             <span class="qlabel-text">${escapeHtml(label.text)}</span>
         </div>`).join('');
 }
@@ -1914,14 +1970,26 @@ ${stagger}
 `;
 }
 
+/** A requester label that shows as the song starts, then tucks away. */
+function briefly(label) {
+    return Boolean(label.showFor) && !label.hidden && label.text.includes('{requester}');
+}
+
 /**
  * Labels: text of your own, styled like any other text part.
  *
  * One that asks for {requester} is emptied by app.js when nobody requested
  * the song, and fades out rather than leaving "Requested by" hanging.
+ *
+ * One that only shows for a while is out of sight until app.js puts
+ * `revealing` on the widget, as a viewer's song starts. It drops in a beat
+ * after the panel starts to grow for it, and goes first on the way out, so it
+ * is never drawn outside the panel. See revealRules().
  */
 function labelRules(labels) {
     if (!labels.length) return '';
+
+    const brief = labels.filter(briefly).map(label => '.qlabel-' + label.id);
 
     return `
 
@@ -1935,7 +2003,20 @@ function labelRules(labels) {
     opacity: 0;
 }
 
-${labels.map(label => textRules('.qlabel-' + label.id, label)).join('\n\n')}
+${labels.map(label => textRules('.qlabel-' + label.id, label)).join('\n\n')}${brief.length ? `
+
+${brief.join(',\n')} {
+    transition: opacity .2s ease, translate .3s cubic-bezier(.4, 0, 1, 1);
+}
+
+${brief.map(selector => '.widget:not(.revealing) ' + selector).join(',\n')} {
+    opacity: 0;
+    translate: 0 -10px;
+}
+
+${brief.map(selector => '.widget.revealing ' + selector).join(',\n')} {
+    transition: opacity .3s ease .14s, translate .55s cubic-bezier(.2, .9, .3, 1.15) .1s;
+}` : ''}
 `;
 }
 
@@ -2057,7 +2138,7 @@ function generateCss(model) {
     transform: translateY(20px);
     pointer-events: none;
 }
-${panelRules(canvas)}
+${panelRules(canvas)}${revealRules(model)}
 ${veilRules(canvas)}
 /* Album art / Canvas video */
 
@@ -2191,8 +2272,11 @@ function transitionRules(model) {
 
     const art = moduleOf(model, 'art');
     const spin = art.spin ? `queueify-spin ${art.spin}s linear infinite, ` : '';
-    const out = '.18s cubic-bezier(.4, 0, 1, 1)';
-    const inn = style === 'pop' ? '.5s cubic-bezier(.34, 1.56, .64, 1)' : '.46s cubic-bezier(.16, 1, .3, 1)';
+    const out = style === 'glitch' ? '.2s linear' : '.18s cubic-bezier(.4, 0, 1, 1)';
+    const inn = {
+        pop: '.5s cubic-bezier(.34, 1.56, .64, 1)',
+        glitch: '.42s linear'
+    }[style] || '.46s cubic-bezier(.16, 1, .3, 1)';
 
     // Each style's out and in, for the art and for the text.
     const frames = {
@@ -2214,6 +2298,36 @@ function transitionRules(model) {
         pop: {
             art: ['to { opacity: 0; scale: .86; }', 'from { opacity: 0; scale: .78; }'],
             text: ['to { opacity: 0; scale: .94; }', 'from { opacity: 0; scale: .9; }']
+        },
+        // The islands: the parts go while the panel itself moves - see
+        // islandRules(). Coming back, they wait out the first part of it, so
+        // the island has opened before the song shows in it. No blur,
+        // tempting as it is: a moving filter is what makes OBS stutter.
+        island: {
+            art: ['to { opacity: 0; scale: .8; }', 'from, 30% { opacity: 0; scale: .85; }'],
+            text: ['to { opacity: 0; scale: .94; }', 'from, 30% { opacity: 0; scale: .95; }']
+        },
+        // Drawn up into the top, where the camera would be, and out again.
+        'island-bloom': {
+            art: ['to { opacity: 0; scale: .7; translate: 0 -16px; }', 'from, 30% { opacity: 0; scale: .8; translate: 0 -12px; }'],
+            text: ['to { opacity: 0; scale: .94; translate: 0 -10px; }', 'from, 30% { opacity: 0; scale: .95; translate: 0 -8px; }']
+        },
+        // Squashed like it was tapped, then wobbling back. The panel never closes.
+        'island-bounce': {
+            art: ['to { opacity: 0; scale: .85; }', 'from, 20% { opacity: 0; scale: .85; }'],
+            text: ['to { opacity: 0; translate: 0 -6px; }', 'from, 20% { opacity: 0; translate: 0 8px; }']
+        },
+        // The right end slides in to the left until only a black ball is
+        // left, then slides back out to the right. The words ride the edge.
+        'island-slide': {
+            art: ['to { opacity: 0; }', 'from { opacity: 0; }'],
+            text: ['to { opacity: 0; translate: -48px 0; }', 'from { opacity: 0; translate: -56px 0; }']
+        },
+        // Torn into slices that jump about, then pulled back together. The
+        // sides are clipped well wide, so a glow or shadow is not cut off.
+        glitch: {
+            art: [glitchOut(10), glitchIn(8)],
+            text: [glitchOut(7), glitchIn(6)]
         },
         // Clipped a little outside the box, so a shadow is not cut off.
         wipe: {
@@ -2249,7 +2363,7 @@ function transitionRules(model) {
         `@property --album-${name} { syntax: '<color>'; inherits: true; initial-value: ${initial}; }`).join('\n');
     const blend = album.map(([name]) => `--album-${name} .5s ease`).join(', ');
 
-    return `
+    const css = `
 
 /* Changing songs: ${style} */
 
@@ -2275,8 +2389,180 @@ ${colors}
 .widget.song-in .canvas { animation: ${spin}qf-art-in ${inn} both; }
 .widget.song-in .title-wrapper { animation: qf-text-in ${inn} .05s both; }
 .widget.song-in .artist-wrapper { animation: qf-text-in ${inn} .1s both; }
-${back}`;
+${back}${ISLAND_TRANSITIONS.includes(style) ? islandRules(model.canvas, style) : ''}`;
+
+    return paced(css, style, model.properties.transitionSpeed);
 }
+
+// What app.js allows for the way out and the way in, at an animation's own
+// pace. It waits out the first before putting the next song in.
+const SONG_OUT_MS = 240;
+const SONG_IN_MS = 640;
+
+// An animation's own pace, against the rest: Slide on the island is one long
+// sweep, and would look rushed at the speed of the others.
+const PACE = { 'island-slide': 1.75 };
+
+/**
+ * Every song-change animation in `css` run at the theme's speed, and the
+ * timings app.js and the editor wait on written down beside them. The spin
+ * on the art is its own speed and is left alone: only the qf- animations
+ * are paced.
+ */
+function paced(css, style, speed = 1) {
+    const k = (PACE[style] || 1) / (speed || 1);
+    // At the usual pace nothing changes, so a theme saved before there was a
+    // speed writes the same stylesheet, and app.js uses its own timings.
+    if (k === 1) return css;
+    const time = seconds => `${String(Math.round(seconds * k * 1000) / 1000).replace(/^0\./, '.')}s`;
+    const timed = css.replace(/(qf-[\w-]+) ([\d.]+)s ((?:[^,;()]|\([^)]*\))*?)(?: ([\d.]+)s)? both/g,
+        (whole, name, duration, ease, delay) =>
+            `${name} ${time(Number(duration))} ${ease}${delay ? ' ' + time(Number(delay)) : ''} both`);
+    return `${timed}
+.widget { --qf-out-ms: ${Math.round(SONG_OUT_MS * k)}; --qf-in-ms: ${Math.round(SONG_IN_MS * k)}; }
+`;
+}
+
+/** The Glitch way out: slices of the part, jumping side to side, then gone. */
+function glitchOut(jump) {
+    return `0% { clip-path: inset(-40px); translate: 0 0; }
+    20% { clip-path: inset(12% -40px 58% -40px); translate: ${-jump}px 0; }
+    40% { clip-path: inset(64% -40px 6% -40px); translate: ${jump}px 0; }
+    60% { clip-path: inset(30% -40px 44% -40px); translate: ${-Math.round(jump / 2)}px 0; opacity: .8; }
+    80% { clip-path: inset(72% -40px 2% -40px); translate: ${Math.round(jump / 2)}px 0; opacity: .6; }
+    100% { clip-path: inset(50% -40px 50% -40px); translate: 0 0; opacity: 0; }`;
+}
+
+/** The Glitch way in: slices that jump about and settle into the whole part. */
+function glitchIn(jump) {
+    return `0% { clip-path: inset(50% -40px 50% -40px); translate: ${jump}px 0; opacity: 0; }
+    15% { clip-path: inset(20% -40px 52% -40px); translate: ${-jump}px 0; opacity: 1; }
+    30% { clip-path: inset(58% -40px 10% -40px); translate: ${Math.round(jump * .7)}px 0; }
+    45% { clip-path: inset(6% -40px 70% -40px); translate: ${-Math.round(jump / 2)}px 0; }
+    60% { clip-path: inset(0 -40px 34% -40px); translate: ${Math.round(jump / 3)}px 0; }
+    75% { clip-path: inset(40% -40px 0 -40px); translate: -2px 0; }
+    100% { clip-path: inset(-40px); translate: 0 0; opacity: 1; }`;
+}
+
+/**
+ * The panel itself, for the Island song changes. Each moves round the middle
+ * of the panel, not of the canvas: a panel drawn in from the edge, with room
+ * left under it for the requester, sits higher than the canvas's middle.
+ *
+ * - island: pinches into a small pill in the middle and opens back out past
+ *   its size, then settles, the way the iPhone's Dynamic Island does
+ * - island-bloom: draws up into a pill at the top, where the camera would
+ *   be, and blooms back down out of it
+ * - island-bounce: squashes as if it was tapped and wobbles back. It never
+ *   closes, only the song inside it changes
+ * - island-slide: its right end slides in to the left until only a ball the
+ *   island's height is left, then slides back out to the right
+ *
+ * Clipped rather than scaled where it closes, so the corners stay round all
+ * the way and nothing inside is squashed. The split is a path with the same
+ * steps at both ends, which is what lets the browser move between them.
+ *
+ * It has to land inside the widget's own timing (SONG_OUT_MS and SONG_IN_MS
+ * in widget/public/app.js), or the pill is still showing when it lets go.
+ */
+function islandRules(canvas, style = 'island') {
+    const { width: W, height: H } = canvas;
+    const [T, R, B, L] = canvas.inset || [0, 0, 0, 0];
+    const w = W - L - R;
+    const h = H - T - B;
+    const cx = L + w / 2;
+    const cy = T + h / 2;
+    const radius = Math.min(Math.max(canvas.radius || 0, 0), h / 2, w / 2);
+    const px = value => Math.round(value * 10) / 10 + 'px';
+    const open = `inset(${[T, R, B, L].map(px).join(' ')} round ${px(radius)})`;
+    const middle = `${px(cx)} ${px(cy)}`;
+
+    // Two movements at once, which is what keeps it from feeling stiff: its
+    // shape (clip-path) opens on a smooth spring, and its body (scale,
+    // translate, opacity) squashes and settles on a looser one, like jelly.
+    // Each runs start to finish in one stretch: keyframes part of the way are
+    // eased on their own, and the island stalled at every one.
+    // With no shape of its own, it keeps the panel's: clip-path has nothing
+    // to move between from none, and would jump halfway through.
+    const motion = ({ shape = `clip-path: ${open};`, away, from = away, origin = middle, body = SOFT_SPRING, out = '.22s',
+        outEase = 'cubic-bezier(.32, .72, 0, 1)', shapeEase = SPRING }) => `
+@keyframes qf-island-out { to { ${shape} ${away} } }
+@keyframes qf-island-shape { from { ${shape} } to { clip-path: ${open}; } }
+@keyframes qf-island-body { from { ${from} } to { scale: 1; translate: 0 0; opacity: 1; } }
+.widget.song-out,
+.widget.song-in { transform-origin: ${origin}; }
+.widget.song-out { animation: qf-island-out ${out} ${outEase} both; }
+.widget.song-in { animation: qf-island-shape .62s cubic-bezier(.2, .9, .3, 1.15) both, qf-island-body .62s cubic-bezier(.2, .9, .3, 1.15) both; }
+.widget.song-in { animation: qf-island-shape .62s ${shapeEase} both, qf-island-body .62s ${body} both; }
+`;
+
+    if (style === 'island-bloom') {
+        // A drop from the top, filling out as it falls.
+        const top = `inset(${px(T)} ${px(W - cx - 50)} ${px(H - T - 30)} ${px(cx - 50)} round 999px)`;
+        return motion({ shape: `clip-path: ${top};`, away: 'scale: .92 .8;', origin: `${px(cx)} ${px(T)}` });
+    }
+
+    if (style === 'island-bounce') {
+        // Squashed flat, then sprung back. Never wider than the room either
+        // side of the panel, or the canvas edge would cut it off.
+        const wide = Math.min(1.06, 1 + (2 * Math.min(L, R)) / Math.max(w, 1) * 0.95);
+        return motion({ away: `scale: ${Math.round(wide * 1000) / 1000} .78;`, body: BOUNCY_SPRING });
+    }
+
+    if (style === 'island-slide') {
+        // A ball as tall as the island, at its left end: what is left once
+        // the right end has slid all the way in. Nothing grows or shrinks -
+        // only that edge moves, in and back out, on plain easing so it reads
+        // as one smooth slide.
+        const ball = `inset(${px(T)} ${px(W - L - h)} ${px(B)} ${px(L)} round 999px)`;
+        return motion({
+            shape: `clip-path: ${ball};`,
+            away: 'scale: 1;',
+            origin: `${px(L)} ${px(cy)}`,
+            out: '.24s',
+            outEase: 'cubic-bezier(.45, 0, .55, 1)',
+            shapeEase: 'cubic-bezier(.25, 1, .5, 1)',
+            body: 'linear'
+        }) + `
+/* Only a black ball at the turn: the time and the bar go too. */
+@keyframes qf-slide-hide { to { opacity: 0; } }
+@keyframes qf-slide-show { from, 25% { opacity: 0; } }
+.widget.song-out .progress-container,
+.widget.song-out .elapsed-wrapper,
+.widget.song-out .duration-wrapper { animation: qf-slide-hide .2s ease both; }
+.widget.song-in .progress-container,
+.widget.song-in .elapsed-wrapper,
+.widget.song-in .duration-wrapper { animation: qf-slide-show .5s ease both; }
+`;
+    }
+
+    // Squeeze: drawn into a little pill in the middle, then blown back up.
+    const pill = `inset(${px(cy - 16)} ${px(W - cx - 56)} ${px(H - cy - 16)} ${px(cx - 56)} round 999px)`;
+    return motion({ shape: `clip-path: ${pill};`, away: 'scale: .94 .86;' });
+}
+
+/**
+ * A spring as an easing curve: a damped spring's position sampled over the
+ * animation, for linear(). Damping under 1 overshoots its mark and settles
+ * back, the way the iPhone's animations do. A browser too old for linear()
+ * drops that declaration and keeps the cubic-bezier written above it.
+ */
+function springEasing(damping) {
+    const omega = 6.4 / damping;
+    const ringing = omega * Math.sqrt(1 - damping * damping);
+    const points = [];
+    for (let step = 0; step <= 40; step += 1) {
+        const t = step / 40;
+        const decay = Math.exp(-damping * omega * t);
+        const x = 1 - decay * (Math.cos(ringing * t) + (damping * omega / ringing) * Math.sin(ringing * t));
+        points.push(step === 40 ? 1 : Math.round(x * 1000) / 1000);
+    }
+    return `linear(${points.join(', ')})`;
+}
+
+const SPRING = springEasing(0.72);
+const SOFT_SPRING = springEasing(0.5);
+const BOUNCY_SPRING = springEasing(0.3);
 
 /**
  * The panel, when it is drawn in from the edge of the canvas.
@@ -2306,6 +2592,50 @@ function panelRules(canvas) {
     border: ${canvas.borderWidth}px solid ${canvas.borderColor};
     border-radius: ${radiusCss(canvas)};
     pointer-events: none;
+}
+`;
+}
+
+/**
+ * How far the panel's bottom edge drops while a brief requester label shows.
+ *
+ * Only when there is a panel drawn in from the edge, and the label hangs below
+ * it: then the panel grows down round the label, the way the iPhone's island
+ * grows for a notification, and draws back up when it goes. It stops 12px
+ * under the label. Null when nothing grows.
+ */
+function revealDrop(model) {
+    const { canvas } = model;
+    if (canvas.hidden || !(canvas.inset || []).some(Boolean)) return null;
+
+    const panelBottom = canvas.height - canvas.inset[2];
+    const below = (model.labels || []).filter(briefly).map(label => label.y + label.h).filter(bottom => bottom > panelBottom);
+    if (!below.length) return null;
+
+    return Math.max(0, Math.min(canvas.inset[2], canvas.height - Math.max(...below) - 12));
+}
+
+/**
+ * The panel growing for a brief requester label. Its bottom edge moves rather
+ * than the panel being scaled, so the corners stay round and a border stays
+ * the width it is. Grows with a little overshoot, and draws back without one.
+ */
+function revealRules(model) {
+    const bottom = revealDrop(model);
+    if (bottom === null) return '';
+
+    return `
+
+/* The panel grows down for who requested the song, then draws back up */
+
+.widget::before {
+    transition: bottom .45s cubic-bezier(.32, .72, 0, 1) .12s;
+}
+
+.widget.revealing::before {
+    bottom: ${bottom}px;
+    transition: bottom .55s cubic-bezier(.3, 1.35, .5, 1);
+    transition: bottom .6s ${SOFT_SPRING};
 }
 `;
 }
@@ -2405,7 +2735,7 @@ function generateHtml(name, model) {
             <div class="elapsed"></div>
         </div>
 
-        <div class="duration-wrapper">
+        <div class="duration-wrapper"${model && moduleOf(model, 'duration').countdown ? ' data-countdown="1"' : ''}>
             <div class="duration"></div>
         </div>${iconMarkup(model ? model.icons || [] : [])}${model ? extraMarkup(model) : ''}
     </div>
@@ -2446,8 +2776,10 @@ function previewHtml(model) {
  */
 const PRESETS_DIR = process.env.QUEUEIFY_PRESETS_DIR || path.join(__dirname, 'presets');
 
-function readPreset(id) {
+function readPreset(id, choices) {
     const raw = JSON.parse(fs.readFileSync(path.join(PRESETS_DIR, id + '.json'), 'utf8'));
+    const options = presetOptions(raw.options);
+    const model = normalizeModel(raw.model, { label: raw.label });
 
     return {
         id,
@@ -2455,8 +2787,119 @@ function readPreset(id) {
         description: plainText(raw.description, '', 200),
         tags: Array.isArray(raw.tags) ? raw.tags.map(tag => plainText(tag, '', 20)).filter(Boolean).slice(0, 4) : [],
         order: number(raw.order, 1000, -1e6, 1e6),
-        model: normalizeModel(raw.model, { label: raw.label })
+        // What the picker offers, without the changes behind each - those
+        // stay here, and the model comes back already made.
+        options: options.map(({ id: key, label, hint, type, value, choices: list }) =>
+            ({ id: key, label, hint, type, value, ...(list ? { choices: list.map(({ value: v, label: l }) => ({ value: v, label: l })) } : {}) })),
+        model: choices ? normalizeModel(chooseOptions(model, options, choices), { label: raw.label }) : model
     };
+}
+
+/**
+ * A premade's options: choices the picker shows under it, such as which way
+ * it animates or whether it shows the time. Each choice is a set of changes
+ * to the premade, and the premade as saved is every option at its default.
+ *
+ * - `choice`: one of several, each with its own changes
+ * - `toggle`: on or off, with changes for `on`, `off`, or both
+ *
+ * A change names what it changes the way the model does - `canvas`,
+ * `properties`, a part under `modules` by its type, a card, label, or icon by
+ * its id - and sets a value, or adds to one with `{ "add": n }`. Adding is
+ * what lets two options both change the same size: turning the time off and
+ * the requester off each take their own height away, whichever is chosen.
+ */
+const OPTION_LIMIT = 6;
+
+function presetOptions(raw) {
+    if (!Array.isArray(raw)) return [];
+
+    return raw.slice(0, OPTION_LIMIT).flatMap(item => {
+        if (!item || typeof item !== 'object' || !/^[a-z][a-z0-9-]{0,30}$/.test(item.id || '')) return [];
+        const label = plainText(item.label, '', 60);
+        const hint = plainText(item.hint, '', 160);
+        if (!label) return [];
+
+        if (item.type === 'toggle') {
+            return [{ id: item.id, label, hint, type: 'toggle', value: item.default !== false, on: item.on || {}, off: item.off || {} }];
+        }
+
+        if (item.type === 'choice' && Array.isArray(item.choices)) {
+            const choices = item.choices
+                .filter(choice => choice && typeof choice.value === 'string' && plainText(choice.label, '', 30))
+                .map(choice => ({ value: choice.value, label: plainText(choice.label, '', 30), changes: choice.changes || {} }));
+            if (!choices.length) return [];
+            const value = choices.some(choice => choice.value === item.default) ? item.default : choices[0].value;
+            return [{ id: item.id, label, hint, type: 'choice', value, choices }];
+        }
+
+        return [];
+    });
+}
+
+/** A premade's model with its options as chosen. Anything not chosen stays at its default. */
+function chooseOptions(model, options, chosen = {}) {
+    let next = JSON.parse(JSON.stringify(model));
+
+    for (const option of options) {
+        const picked = Object.prototype.hasOwnProperty.call(chosen, option.id) ? chosen[option.id] : option.value;
+        if (option.type === 'toggle') {
+            next = applyChanges(next, picked === false ? option.off : option.on);
+        } else {
+            const choice = option.choices.find(entry => entry.value === picked) || option.choices.find(entry => entry.value === option.value);
+            next = applyChanges(next, choice.changes);
+        }
+    }
+
+    return next;
+}
+
+function applyChanges(model, changes) {
+    for (const [key, value] of Object.entries(changes || {})) {
+        if (key === 'modules') {
+            for (const [type, change] of Object.entries(value || {})) {
+                const at = model.modules.findIndex(module => module.type === type);
+                if (at !== -1) model.modules[at] = changed(model.modules[at], change);
+            }
+        } else if (key === 'cards' || key === 'labels' || key === 'icons') {
+            for (const [id, change] of Object.entries(value || {})) {
+                const at = (model[key] || []).findIndex(item => item.id === id);
+                if (at !== -1) model[key][at] = changed(model[key][at], change);
+            }
+        } else {
+            model[key] = changed(model[key], value);
+        }
+    }
+    return model;
+}
+
+function changed(current, change) {
+    if (!change || typeof change !== 'object' || Array.isArray(change)) return change;
+
+    if (Object.keys(change).length === 1 && 'add' in change) {
+        return Array.isArray(change.add)
+            ? (Array.isArray(current) ? current : []).map((value, at) => Number(value) + Number(change.add[at] || 0))
+            : Number(current || 0) + Number(change.add);
+    }
+
+    const next = current && typeof current === 'object' && !Array.isArray(current) ? { ...current } : {};
+    for (const [key, value] of Object.entries(change)) next[key] = changed(next[key], value);
+    return next;
+}
+
+/** One premade, with its options as chosen. */
+function presetWithOptions(id, choices) {
+    if (typeof id !== 'string' || !NAME_PATTERN.test(id)) {
+        throw new ThemeError(`There is no premade theme called "${id}".`, 'not_found');
+    }
+
+    let preset;
+    try {
+        preset = readPreset(id, choices && typeof choices === 'object' ? choices : {});
+    } catch {
+        throw new ThemeError(`There is no premade theme called "${id}".`, 'not_found');
+    }
+    return preset;
 }
 
 function listPresets() {
@@ -2701,12 +3144,14 @@ module.exports = {
     PRESETS_DIR,
     listPresets,
     presetModel,
+    presetWithOptions,
     MODULE_TYPES,
     TIME_TYPES,
     TEXT_TYPES,
     MODEL_VERSION,
     CARD_LIMIT,
     TRANSITIONS,
+    ISLAND_TRANSITIONS,
     AMBIENCES,
     LABEL_LIMIT,
     NEXT_LIMIT,

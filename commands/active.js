@@ -2,6 +2,7 @@ const { getCurrentTrack } = require('../spotify');
 const { sayMessage } = require('../services/messages');
 const { syncWithQueue } = require('../services/syncQueue');
 const { sameTrack } = require('../core/sameTrack');
+const history = require('../services/history');
 
 /**
  * Who asked for the song that is playing, if anyone did.
@@ -25,7 +26,7 @@ module.exports = {
     name: 'active',
     aliases: ['nowqueued', 'np', 'current', 'playing', 'now', 'song'],
 
-    async execute({ client, channel, state }) {
+    async execute({ client, channel, state, username }) {
         // How often this may be run is handled centrally before it gets here -
         // see services/commandCooldowns.js.
 
@@ -48,6 +49,13 @@ module.exports = {
         }
 
         const queuedBy = synced ? requesterOf(state, currentTrack) : null;
+        // Which songs had chat asking what they were, for the recaps. Never
+        // worth the answer: a log that cannot be written is skipped.
+        try {
+            history.recordAsk?.({ trackId: currentTrack.id, by: username });
+        } catch (err) {
+            console.warn('Could not log the !np:', err.message);
+        }
 
         sayMessage(client, channel, queuedBy ? 'playback.currentSongQueuedBy' : 'playback.currentSong', {
             name: currentTrack.name,

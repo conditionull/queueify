@@ -51,7 +51,8 @@ const said = [];
 
 const stub = (file, exports) => { require.cache[file] = { id: file, filename: file, loaded: true, exports }; };
 stub(spotifyPath, spotify);
-stub(historyPath, { recordPlay: play => plays.push(play) });
+const heard = [];
+stub(historyPath, { recordPlay: play => plays.push(play), recordHeard: song => heard.push(song) });
 stub(messagesPath, { sayMessage: (client, channel, key, values) => said.push({ key, values }) });
 
 const { syncWithQueue, placeRequest, takeTurn } = require('../services/syncQueue');
@@ -641,6 +642,22 @@ test('each request is logged as played exactly once', async () => {
     await playFor(state, 2 * 180000 + 60000);
 
     assert.deepStrictEqual(plays.map(play => play.queuedBy), ['ada', 'ben']);
+});
+
+test('every song that comes on is logged as heard once, requested or not', async () => {
+    fake = new FakeSpotify({ playlist: [song('p1'), song('p2')] });
+    const state = boot();
+    heard.length = 0;
+
+    await request(state, 'ada', song('A'));
+    fake.startNext();
+    await playFor(state, 4 * 180000);
+
+    // The request, then the playlist carrying on: a stats page that only saw
+    // requests could never say how much of the stream chat chose.
+    const names = heard.map(song => [song.track.id, song.queuedBy ?? null]);
+    assert.deepStrictEqual(names.slice(0, 3), [['A', 'ada'], ['p1', null], ['p2', null]]);
+    assert.strictEqual(new Set(heard.map(song => `${song.track.id}:${song.startedAt}`)).size, heard.length);
 });
 
 test('reads that overlap share one answer instead of racing', () => {

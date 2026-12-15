@@ -462,6 +462,7 @@ function pickColorsOf(id) {
 function setPick(id, login, effect, colors = null) {
     if (!id) return false;
     const all = readPicks();
+    const before = all[String(id)] ? `${all[String(id)].effect}:${all[String(id)].colors || ''}` : null;
 
     if (effect) {
         all[String(id)] = {
@@ -477,6 +478,17 @@ function setPick(id, login, effect, colors = null) {
     }
 
     savePicks();
+
+    // Counted for the recap only when it really changed: sending the same
+    // !fx twice is not a change.
+    const after = all[String(id)] ? `${all[String(id)].effect}:${all[String(id)].colors || ''}` : null;
+    if (after !== before) {
+        try {
+            require('./history').recordEffect({ userId: id, login, effect: effect || null, colors: all[String(id)]?.colors || null });
+        } catch (err) {
+            console.warn('Could not log the effect change:', err.message);
+        }
+    }
     return true;
 }
 

@@ -66,6 +66,16 @@ const QUEUE_FIELDS = {
         label: 'Announce requests as they play',
         type: 'boolean',
         hint: 'Says the song and who queued it in chat when it starts'
+    },
+    sayWaitTime: {
+        label: 'Say when a queued song will play',
+        type: 'boolean',
+        hint: 'Adds "plays in about 9 min" to the message when a song is queued'
+    },
+    recapLinks: {
+        label: 'Share viewer recaps as links',
+        type: 'boolean',
+        hint: 'When the year is over, each viewer gets a link to their recap for 14 days with !recap'
     }
 };
 

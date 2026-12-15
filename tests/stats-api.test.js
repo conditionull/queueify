@@ -11,6 +11,8 @@ process.env.QUEUEIFY_WIDGET_URL = 'http://127.0.0.1:9';
 const MODULES = [
     path.join(__dirname, '..', 'services', 'history.js'),
     path.join(__dirname, '..', 'services', 'analytics.js'),
+    path.join(__dirname, '..', 'services', 'insights.js'),
+    path.join(__dirname, '..', 'services', 'recapNotices.js'),
     path.join(__dirname, '..', 'services', 'widgetLayout.js'),
     path.join(__dirname, '..', 'setup', 'server.js')
 ];
@@ -164,4 +166,29 @@ test('the request log is not reachable under a forged Host', async () => {
 
         assert.strictEqual(status, 403);
     });
+});
+
+test('opening any recap stops every reminder: chat, terminal, and dashboard', async () => {
+    const real = Date.now;
+    const offset = Date.parse('2028-01-02T20:00:00') - real();
+    Date.now = () => real() + offset;
+    const request = (t, id) => ({ v: 1, t, type: 'request', outcome: 'ok', source: 'chat', user: { id: 'ada', login: 'ada', display: 'ada' }, track: { id, name: id, artists: [{ id: 'a', name: 'A' }], durationMs: 180000, albumId: 'al' } });
+    try {
+        await withServer([request('2027-12-03T20:00:00', 's1')], async base => {
+            delete require.cache[require.resolve('../services/recapNotices')];
+            const notices = require('../services/recapNotices');
+            const before = await (await fetch(`${base}/api/recap-notices`)).json();
+            assert.deepStrictEqual(before.ready.map(r => r.period).sort(), ['2027', '2027-12']);
+            // The streamer opens only December.
+            await fetch(`${base}/api/recap-notices/seen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ how: 'opened' }) });
+            const after = await (await fetch(`${base}/api/recap-notices`)).json();
+            assert.deepStrictEqual(after.ready, [], 'the dashboard banner is gone');
+            const said = [], printed = [];
+            const n = notices.createRecapNotices({ say: text => said.push(text), log: text => printed.push(text), isLive: () => true, liveSince: () => Date.now() - 3600e3, broadcaster: () => 'streamer' });
+            n.tick();
+            assert.deepStrictEqual([said, printed], [[], []], 'chat and the terminal stay quiet');
+        });
+    } finally {
+        Date.now = real;
+    }
 });

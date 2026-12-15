@@ -1,6 +1,6 @@
-const { addToQueue, getTrackId, getTrack, getUserQueue } = require("../spotify.js");
+const { addToQueue, getTrackId, getTrack, getUserQueue, getCurrentTrack } = require("../spotify.js");
 const { syncWithQueue, placeRequest, takeTurn } = require("./syncQueue.js")
-const { sayMessage } = require('./messages');
+const { sayMessage, isReworded } = require('./messages');
 const refundRedeem = require('./refundRedeem');
 const history = require('./history');
 const perks = require('./perks');
@@ -265,8 +265,10 @@ async function queueSongInternal({
 
     setTimeout(async () => {
         if (status === "ok") {
+            let aheadMs = null;
             try {
                 const where = await placeRequest(state, queueBefore, result.track).catch(() => ({ copiesAhead: null }));
+                aheadMs = where.aheadMs ?? null;
 
                 // Counted before it is logged, so the count and the log agree.
                 state.addPendingTrack(result.track, username, { ...perks.accept(requester, username), ...where });
@@ -275,9 +277,17 @@ async function queueSongInternal({
             }
             // The link's id, which is what getRecentRequest is asked with above.
             state.rememberRecentRequest(username, trackId);
-            sayMessage(client, channel, 'queue.added', {
+
+            // Roughly when it plays: the songs ahead of it, plus what is left
+            // of the one on now. Only when the streamer switched it on, and a
+            // reworded `added` is their own wording, so it is kept as it is.
+            const wanted = state.sayWaitTime === true && !isReworded('queue.added');
+            const minutes = wanted ? await minutesUntil(aheadMs) : null;
+            const withWait = minutes !== null;
+            sayMessage(client, channel, withWait ? 'queue.addedWithWait' : 'queue.added', {
                 username,
-                count: state.pendingQueue.length
+                count: state.pendingQueue.length,
+                ...(withWait ? { minutes } : {})
             });
 
             // Logged here rather than next to addToQueue above, so a request
@@ -374,6 +384,28 @@ async function queueSong(args) {
     } finally {
         activeQueueRequests.delete(cooldownKey);
     }
+}
+
+/**
+ * Whole minutes until a request plays, at least 1, or null when the queue
+ * ahead of it is unknown. Paused, the song on now has as long left as it
+ * had when it stopped.
+ */
+async function minutesUntil(aheadMs) {
+    if (!Number.isFinite(aheadMs)) return null;
+
+    let leftMs = 0;
+    try {
+        const current = await getCurrentTrack();
+        if (current && Number.isFinite(current.durationMs) && Number.isFinite(current.progressMs)) {
+            const since = current.isPlaying && Number.isFinite(current.fetchedAt) ? Date.now() - current.fetchedAt : 0;
+            leftMs = Math.max(0, current.durationMs - current.progressMs - since);
+        }
+    } catch {
+        // Without the song on now the wait is a little short, not wrong.
+    }
+
+    return Math.max(1, Math.round((aheadMs + leftMs) / 60000));
 }
 
 module.exports = queueSong;

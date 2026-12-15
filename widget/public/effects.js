@@ -2942,6 +2942,17 @@
         const doc = layer.ownerDocument;
         const target = options.target || null;
         const box = boxOn(layer, target);
+        // A panel drawn in from the widget's edge, as [top, right, bottom,
+        // left] in the widget's own pixels: the takeover covers the panel,
+        // not the clear room round it.
+        const inset = Array.isArray(options.inset) && target && target.offsetWidth ? options.inset : null;
+        if (inset) {
+            const k = box.w / target.offsetWidth;
+            box.x += inset[3] * k;
+            box.y += inset[0] * k;
+            box.w = Math.max(1, box.w - (inset[1] + inset[3]) * k);
+            box.h = Math.max(1, box.h - (inset[0] + inset[2]) * k);
+        }
         const seconds = clamp(Number(options.seconds) || 4, 1.5, 15);
         const number = Number(parts && parts.number) || 0;
         const who = (parts && parts.name) || 'Someone';
@@ -2954,7 +2965,7 @@
         card.style.top = box.y + 'px';
         card.style.width = box.w + 'px';
         card.style.height = box.h + 'px';
-        card.style.borderRadius = target ? getComputedStyle(target).borderRadius : '16px';
+        card.style.borderRadius = options.radius || (target ? getComputedStyle(target).borderRadius : '16px');
         card.style.setProperty('--qfx-hold', seconds + 's');
 
         // Side by side on a wide widget, stacked on a tall one.

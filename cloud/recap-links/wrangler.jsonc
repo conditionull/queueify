@@ -1,0 +1,15 @@
+{
+  // The recap links service. See README.md for setting it up once.
+  "name": "queueify-recaps",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-14",
+  "assets": { "directory": "./public" },
+  // One gate per channel and year (src/channel.mjs). Free plan: SQLite-backed only.
+  // STORAGE: one gate for every channel's stored bytes, under the free plan's 1 GB.
+  "durable_objects": { "bindings": [{ "name": "CHANNELS", "class_name": "Channel" }, { "name": "STORAGE", "class_name": "Storage" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Channel"] }, { "tag": "v2", "new_sqlite_classes": ["Storage"] }],
+  "kv_namespaces": [
+    // Replace with the id `npx wrangler kv namespace create RECAPS` prints.
+    { "binding": "RECAPS", "id": "51e3d53db884495c8c1485a99c3d6a19" }
+  ]
+}

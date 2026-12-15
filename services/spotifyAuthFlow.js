@@ -69,7 +69,7 @@ async function startSpotifyAuth({
     }
 
     const { redirectUri, port, path } = resolveRedirect();
-    const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const state = require('crypto').randomBytes(16).toString('hex');
 
     let settle;
     const completion = new Promise(resolve => { settle = resolve; });

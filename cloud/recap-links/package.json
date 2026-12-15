@@ -1,0 +1,15 @@
+{
+  "name": "queueify-recap-links",
+  "private": true,
+  "description": "Hosts each viewer's yearly Queueify recap at a link for 14 days. Run by the Queueify maintainer, not by streamers.",
+  "scripts": {
+    "dev": "node build.js && wrangler dev --local --port 8787",
+    "deploy": "node build.js && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  },
+  "allowScripts": {
+    "workerd@1.20261208.1": true
+  }
+}

@@ -5,6 +5,83 @@ What has changed in Queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 44.7.0
+
+### New
+
+- **Dynamic Island premade theme**
+  - As a viewer's song starts, it grows to show who requested it, then draws back up
+  - Pick how it changes songs, and whether it shows the time or the requester, in the premade
+    picker
+- **Cyberpunk premade theme**
+- **Premade themes can have options.** Pick them in the premade picker before using the theme
+- **New song changes in the theme editor.** Pick them under **Song change**
+  - **Glitch**
+  - **Island: squeeze**, **bloom**, **bounce**, and **slide**
+  - **Speed** makes any song change faster or slower
+- **Cards can lean and have their corners cut off.** Use **Slant** and **Cut corners** on a card
+- **The requester's name can show for a few seconds as their song starts.** Select **Requested
+  by**, then set **When it shows** to **As their song starts**
+- **The song length can count down.** Select it and tick **Count down** to show what's left, like
+  `-2:15`
+- **Recaps for every month and year, starting January 2027.** Open them from **Stats → Recaps**
+  - Step through with a click or the arrow keys. **Play** steps through by itself, for showing it
+    on stream
+  - Click **Share** to save a slide as a picture. On a phone, choose **Save Image** to put it in
+    Photos
+  - A monthly recap shows the month's top songs and top artists
+  - The yearly recap adds chat's top albums, its busiest hour, its request twins, the biggest
+    crowd, and more
+  - Click a cover to open its album on Spotify
+  - A recap opens once its month or year is over
+  - When one opens, Queueify tells you in chat, in the terminal, and with a banner on the
+    dashboard
+    - Type `yes` in chat, click **Dismiss**, or open the recap to stop the reminders
+    - Reword the chat lines under **Admin panel → Chat messages → Recaps**
+  - Open anyone from the **Stats** page for their own recap
+  - Viewers get their yearly recap on their phone: they type `!recap` in chat for their own link
+    - The links go up the first time Queueify runs after the year is over, and last 14 days
+    - Every recap stays on your Stats page after that
+    - Turn them off under **Admin panel → Queue → Share viewer recaps as links**
+  - Thanks to [@olticul](https://github.com/Olticul) for testing the recaps
+- **Back up your stats.** Click **Back up your stats** on the Stats page to save a copy of your
+  request log
+- **Chat can be told roughly when a song will play.** "plays in about 9 min" is added to the
+  message when a song is queued
+  - Turn it on under **Admin panel → Settings → Say when a queued song will play**
+
+### Changed
+
+- **A milestone fills a theme's panel, not the room around it**
+- **Use on stream works on a theme you haven't saved**
+- **`!q` says how many more songs there are past the first 10.** "...and 4 more after these"
+  - Change the wording in **Admin panel → Chat messages**
+- **The Stats page is new.** Pick the last stream, this month, this year, or all time
+  - Pick anyone who requested to see their songs and artists
+  - Each reason a request was turned away links to the setting behind it
+
+### Fixed
+
+- **The "Reconnect Twitch" warning goes away as soon as you reconnect.** Before, it stayed until
+  Queueify restarted
+- **A Twitch login that stops working is renewed** without a restart
+- **Updating no longer fails after `!qoff` or picking a theme.** Before, `git pull` could refuse
+  to update
+
+## 44.6.0
+
+### New
+
+- **Detached Wide premade theme.** Detached on its side, for the top or bottom of a scene
+- **Showing who requested a song is easier in the theme editor.** It has its own **Requested by**
+  row, under **Up next**
+  - Click **Add** and the line appears under the artist, in the artist's font and color
+  - Change the words around the name in **Before the name** and **After the name**
+
+### Removed
+
+- **Orbit and Orbit Wide premade themes.** Themes you already made from them still work
+
 ## 44.5.0
 
 ### New

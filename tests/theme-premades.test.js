@@ -61,18 +61,29 @@ test('every part of every premade starts inside its own canvas, switched on or n
     }
 });
 
-test('Orbit Wide is Orbit as a banner, right after it, with its art in orbit off the card\'s end', () => {
+test('Detached Wide is Detached on its side, right after it, with every tile apart', () => {
     const presets = freshStore().listPresets();
-    const at = presets.findIndex(preset => preset.id === 'orbit-wide');
+    const at = presets.findIndex(preset => preset.id === 'detached-wide');
     const { canvas, cards, modules } = presets[at].model;
-    const art = modules.find(module => module.type === 'art');
-    const [card, ring] = cards;
+    const part = type => modules.find(module => module.type === type);
+    const art = part('art');
+    const [text, bar] = cards;
 
-    assert.strictEqual(presets[at - 1].id, 'orbit');
-    assert.ok(canvas.width >= canvas.height * 2.5, 'banner-shaped');
-    assert.ok(art.x < card.x + card.w && art.x + art.w > card.x + card.w, 'over the card\'s right end');
-    assert.strictEqual(ring.x + ring.w / 2, art.x + art.w / 2, 'with the orbit centered on it');
-    assert.ok(!modules.find(module => module.type === 'next').hidden, 'with Up next on');
+    assert.strictEqual(presets[at - 1].id, 'detached');
+    assert.ok(canvas.width > canvas.height * 2.5, 'wide');
+    assert.strictEqual(art.w, art.h, 'square art');
+    assert.ok(text.x > art.x + art.w && bar.x > art.x + art.w, 'the tiles are beside the art');
+    assert.ok(bar.y > text.y + text.h, 'the bar tile is under the text tile, with a gap');
+
+    const inside = (module, card) => module.x >= card.x && module.x + module.w <= card.x + card.w &&
+        module.y >= card.y && module.y + module.h <= card.y + card.h;
+    assert.ok(inside(part('title'), text) && inside(part('artist'), text), 'the song on its tile');
+    for (const type of ['progress', 'elapsed', 'duration']) assert.ok(inside(part(type), bar), `${type} on the bar tile`);
+});
+
+test('Orbit and Orbit Wide are no longer premades', () => {
+    const ids = freshStore().listPresets().map(preset => preset.id);
+    assert.ok(!ids.includes('orbit') && !ids.includes('orbit-wide'));
 });
 
 test('the premades come in their order, Default first', () => {
@@ -157,11 +168,11 @@ async function withServer(run) {
 test('the gallery gets every premade as a page it can draw, with no script in it', async () => {
     await withServer(async ({ base }) => {
         const { presets } = await (await fetch(`${base}/api/presets`)).json();
-        const orbit = presets.find(preset => preset.id === 'orbit');
+        const broadcast = presets.find(preset => preset.id === 'broadcast');
 
-        assert.ok(orbit.page.includes('<style>html, body'), 'its stylesheet written in');
-        assert.ok(!orbit.page.includes('<script'), 'nothing that would run');
-        assert.ok(orbit.page.includes('next-wrapper'), 'with its Up next row');
+        assert.ok(broadcast.page.includes('<style>html, body'), 'its stylesheet written in');
+        assert.ok(!broadcast.page.includes('<script'), 'nothing that would run');
+        assert.ok(broadcast.page.includes('next-wrapper'), 'with its Up next row');
     });
 });
 
@@ -176,4 +187,82 @@ test('the premade and queue dev tools are gone from the dashboard', async () => 
         assert.strictEqual((await send('POST', '/api/dev/queue', { links: 'https://open.spotify.com/track/x' })).status, 404);
         assert.strictEqual(fs.readFileSync(path.join(presetsDir, 'default.json'), 'utf8'), before, 'the premade is untouched');
     });
+});
+
+test('a card leans by its slant, and a card with none writes nothing new', () => {
+    const store = freshStore();
+    const base = store.defaultModel();
+    const card = slant => store.normalizeModel({ ...base, cards: [{ x: 10, y: 10, w: 40, h: 40, slant }] });
+
+    assert.match(store.generateCss(card(24)), /\.card-c0 \{[^}]*transform: skewX\(-24deg\);/);
+    assert.ok(!/skewX/.test(store.generateCss(card(0))));
+    assert.strictEqual(card(90).cards[0].slant, 40);
+    assert.strictEqual(card('no').cards[0].slant, 0);
+    // A card saved before slants existed has none.
+    assert.strictEqual(store.normalizeModel({ ...base, version: 10, cards: [{ x: 1, y: 1, w: 9, h: 9 }] }).cards[0].slant, 0);
+});
+
+test('a card can have its corners cut off, and one that is not cut writes nothing new', () => {
+    const store = freshStore();
+    const base = store.defaultModel();
+    const card = cut => store.normalizeModel({ ...base, cards: [{ x: 10, y: 10, w: 40, h: 40, cut }] });
+
+    assert.match(store.generateCss(card([0, 12, 0, 8])),
+        /clip-path: polygon\(0px 0, calc\(100% - 12px\) 0, 100% 12px, 100% calc\(100% - 0px\), calc\(100% - 0px\) 100%, 8px 100%, 0 calc\(100% - 8px\), 0 0px\);/);
+    assert.strictEqual(card([0, 0, 0, 0]).cards[0].cut, null);
+    assert.strictEqual(card('no').cards[0].cut, null);
+    assert.deepStrictEqual(card([999, -4, 3, 0]).cards[0].cut, [200, 0, 3, 0]);
+    assert.ok(!/polygon/.test(store.generateCss(card(null))));
+});
+
+test('Dynamic Island offers its options, and each combination still fits its canvas', () => {
+    const store = freshStore();
+    const preset = store.listPresets().find(entry => entry.id === 'dynamic-island');
+
+    assert.deepStrictEqual(preset.options.map(option => [option.id, option.value]), [['motion', 'island'], ['time', true], ['requester', true]]);
+    // The picker is told what it can choose, not how each choice is made.
+    assert.ok(!JSON.stringify(preset.options).includes('"changes":') && !JSON.stringify(preset.options).includes('"off":'));
+    assert.deepStrictEqual(store.presetWithOptions('dynamic-island', {}).model, preset.model);
+
+    for (const motion of ['island', 'island-bloom', 'island-bounce', 'island-slide']) {
+        for (const time of [true, false]) {
+            for (const requester of [true, false]) {
+                const { model } = store.presetWithOptions('dynamic-island', { motion, time, requester });
+                const { width, height, inset } = model.canvas;
+                const name = JSON.stringify({ motion, time, requester });
+
+                assert.strictEqual(model.properties.transition, motion, name);
+                assert.strictEqual(model.modules.find(module => module.type === 'progress').hidden, !time, name);
+                assert.strictEqual(model.labels[0].hidden, !requester, name);
+                for (const part of [...model.modules, ...model.icons, ...model.labels].filter(item => !item.hidden)) {
+                    assert.ok(part.y >= 0 && part.y + part.h <= height, `${name}: ${part.type || part.id} hangs off`);
+                }
+                // The island itself stays 6px in from the top and, without the
+                // name under it, from the bottom.
+                assert.strictEqual(inset[0], 6, name);
+                if (!requester) assert.strictEqual(inset[2], 6, name);
+                assert.ok(width === 420);
+            }
+        }
+    }
+});
+
+test('an option nobody heard of, or a premade that does not exist, is not a crash', () => {
+    const store = freshStore();
+
+    assert.strictEqual(store.presetWithOptions('dynamic-island', { motion: 'teleport', nonsense: 1 }).model.properties.transition, 'island');
+    assert.throws(() => store.presetWithOptions('../secrets', {}), /no premade theme/);
+    assert.throws(() => store.presetWithOptions('not-a-premade', {}), /no premade theme/);
+});
+
+test('the song length can count down instead, and is the plain length unless asked', () => {
+    const store = freshStore();
+    const base = store.defaultModel();
+    const withCountdown = countdown => store.normalizeModel({
+        ...base, modules: base.modules.map(module => (module.type === 'duration' ? { ...module, countdown } : module))
+    });
+
+    assert.ok(store.generateHtml('t', withCountdown(true)).includes('<div class="duration-wrapper" data-countdown="1">'));
+    assert.ok(store.generateHtml('t', withCountdown(false)).includes('<div class="duration-wrapper">'));
+    assert.strictEqual(store.normalizeModel(base).modules.find(module => module.type === 'duration').countdown, false);
 });

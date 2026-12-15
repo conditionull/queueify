@@ -17,6 +17,8 @@ const defaultMessages = {
         empty: 'No queued songs are currently pending Aware',
         item: '{{position}}. {{name}} (@{{queuedBy}})',
         itemList: '{{items}}',
+        // After the list, when it was cut short.
+        more: '...and {{count}} more after these',
         closed: '@{{username}} the queue is currently closed Sadge',
         cooldown: '@{{username}} wait {{seconds}}s before queueing again',
         invalidUrl: '@{{username}} invalid song URL, try: https://open.spotify.com/track/<id>',
@@ -25,6 +27,9 @@ const defaultMessages = {
         blockedSong: '@{{username}} that song is blocked',
         recent: '@{{username}} you queued that song recently. Try again in {{seconds}}s{{refundSuffix}}',
         added: '@{{username}} song added to queue!! DinoDance ({{count}} in queue)',
+        // Used in place of `added` when how long until it plays is known,
+        // unless `added` has been reworded - see queueSong.js.
+        addedWithWait: '@{{username}} song added to queue!! DinoDance ({{count}} in queue, plays in about {{minutes}} min)',
         tooLong: '@{{username}} song is too long, max {{maxSeconds}}s{{refundSuffix}}',
         explicit: '@{{username}} no explicit songs allowed{{refundSuffix}}',
         alreadyQueued: '@{{username}} that song is already in the queue{{refundSuffix}}',
@@ -85,6 +90,22 @@ const defaultMessages = {
         availableThemes: 'Current theme: {{current}} | Available themes: {{themes}}', unknownTheme: 'Unknown theme "{{theme}}". Available: {{themes}}',
         themeAlreadySet: 'Widget theme is already set to {{theme}}', themeChanged: 'Widget theme changed to {{theme}}',
         position: 'Position: X={{x}}, Y={{y}}'
+    },
+    recaps: {
+        // Said to the streamer while live, on up to three days, once a month
+        // or a year is over - see services/recapNotices.js.
+        ready: '@{{username}} your {{recaps}} ready DinoDance Open it from Stats in the dashboard. Type yes and I\'ll stop reminding you',
+        seen: '@{{username}} got it, no more reminders smileCat',
+        // !recap, for a viewer's own yearly recap link - see services/recapLinks.js.
+        link: '@{{username}} your {{year}} recap: {{url}} (link works for {{days}} more days)',
+        none: '@{{username}} you didn\'t queue any songs in {{year}}, so there\'s no recap for you',
+        notYet: '@{{username}} recap links come out once the year is over',
+        soon: '@{{username}} the recap links aren\'t up yet. Try again in a bit',
+        tooMany: '@{{username}} this channel has too many viewers for recap links. Your recap is still on the streamer\'s Stats page',
+        limit: '@{{username}} Cloudflare\'s free daily limit for recap links was reached, so they\'ll be up tomorrow',
+        expired: '@{{username}} the {{year}} recap links have expired. They last 14 days',
+        off: '@{{username}} recap links are turned off on this channel',
+        streamer: '@{{username}} your recap and everyone\'s are on the Stats page in the dashboard'
     },
     perks: {
         link: '@{{username}} subs can pick an effect for when their songs start: {{url}}',
@@ -154,4 +175,10 @@ watchMessages();
 
 // `defaults` is exported so the admin page can show what a message started
 // as, and warn when an edit drops a placeholder.
-module.exports = { message, sayMessage, defaults: defaultMessages };
+/** Whether a message has been changed from Queueify's own wording. */
+function isReworded(key) {
+    const active = getNestedValue(activeMessages, key);
+    return typeof active === 'string' && active !== getNestedValue(defaultMessages, key);
+}
+
+module.exports = { message, sayMessage, isReworded, defaults: defaultMessages };

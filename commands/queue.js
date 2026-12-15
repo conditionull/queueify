@@ -45,7 +45,10 @@ module.exports = {
                 return;
             }
 
+            // Ten, so a long queue is not a wall of chat messages - and the
+            // rest are counted, so nobody thinks their song fell out.
             const visibleQueue = state.pendingQueue.slice(0, 10);
+            const hidden = state.pendingQueue.length - visibleQueue.length;
 
             if (visibleQueue.length === 0) {
                 sayMessage(client, channel, 'queue.empty');
@@ -53,6 +56,7 @@ module.exports = {
             }
 
             sendQueueList(client, channel, visibleQueue);
+            if (hidden > 0) sayMessage(client, channel, 'queue.more', { count: hidden });
             return;
         }
 

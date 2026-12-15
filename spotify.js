@@ -441,7 +441,9 @@ async function fetchCurrentTrack(quiet) {
       durationMs: data.item.duration_ms,
       isPlaying: data.is_playing,
       fetchedAt,
-      palette: await getPalette(track.id, track.cover)
+      palette: await getPalette(track.id, track.cover),
+      context: data.context ? { type: data.context.type ?? null, uri: data.context.uri ?? null } : null,
+      shuffle: typeof data.shuffle_state === 'boolean' ? data.shuffle_state : null
     };
 
     currentTrackCache.value = result;
@@ -476,4 +478,66 @@ async function getUserQueue() {
   }
 }
 
-module.exports = { addToQueue, skipToNext, getCurrentTrack, getUserQueue, getTrackId, getTrack };
+// Albums asked for by the stats page and the recaps. Cover links are only
+// good for a while, so they are kept in memory and never written down.
+const albumCache = new Map();
+const ALBUM_CACHE_MS = 6 * 60 * 60 * 1000;
+const ALBUM_CACHE_MAX = 2000;
+
+/**
+ * Cover, label and year for up to any number of album ids, 20 to a call as
+ * Spotify allows. An album Spotify cannot find is left out of the answer.
+ */
+async function getAlbums(ids) {
+  const now = Date.now();
+  const wanted = [...new Set((ids || []).filter(id => typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id)))];
+  const missing = wanted.filter(id => !(albumCache.get(id)?.until > now));
+
+  for (let start = 0; start < missing.length; start += 20) {
+    const batch = missing.slice(start, start + 20);
+    const response = await fetchWithToken(`https://api.spotify.com/v1/albums?ids=${batch.join(',')}&market=from_token`);
+    const data = await response.json();
+    for (const album of data.albums || []) {
+      if (!album?.id) continue;
+      albumCache.set(album.id, {
+        until: now + ALBUM_CACHE_MS,
+        value: {
+          id: album.id,
+          name: album.name,
+          artists: (album.artists || []).map(artist => artist.name).join(', '),
+          cover: album.images?.[0]?.url || null,
+          thumb: album.images?.at(-1)?.url || album.images?.[0]?.url || null,
+          label: album.label || null,
+          year: Number(String(album.release_date || '').slice(0, 4)) || null
+        }
+      });
+    }
+  }
+  trimCache(albumCache, ALBUM_CACHE_MAX);
+
+  const out = {};
+  for (const id of wanted) {
+    const entry = albumCache.get(id);
+    if (entry) out[id] = entry.value;
+  }
+  return out;
+}
+
+/**
+ * Raw Spotify tracks by id, 100 to a call. Unknown ids come back as null.
+ * Not cached here: services/catalog.js keeps the short-lived copy.
+ */
+async function getTracks(ids) {
+  const wanted = [...new Set((ids || []).filter(id => typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id)))];
+  const out = {};
+  for (let start = 0; start < wanted.length; start += 100) {
+    const batch = wanted.slice(start, start + 100);
+    const response = await fetchWithToken(`https://api.spotify.com/v1/tracks?ids=${batch.join(',')}&market=from_token`);
+    if (!response.ok) throw new Error(`Spotify answered ${response.status}`);
+    const data = await response.json();
+    batch.forEach((id, i) => { out[id] = data.tracks?.[i] || null; });
+  }
+  return out;
+}
+
+module.exports = { addToQueue, skipToNext, getCurrentTrack, getUserQueue, getTrackId, getTrack, getAlbums, getTracks };

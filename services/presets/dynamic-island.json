@@ -1,0 +1,435 @@
+{
+  "label": "Dynamic Island",
+  "description": "A black island like the iPhone's: the art, title, and artist, the time underneath, and a waveform in the album's color. As a viewer's song starts, it grows to show who asked for it.",
+  "tags": [
+    "Slim",
+    "Animated"
+  ],
+  "order": 22,
+  "options": [
+    {
+      "id": "motion",
+      "label": "Song change",
+      "type": "choice",
+      "default": "island",
+      "hint": "How the island changes over when the song does",
+      "choices": [
+        {
+          "value": "island",
+          "label": "Squeeze",
+          "changes": {
+            "properties": {
+              "transition": "island"
+            }
+          }
+        },
+        {
+          "value": "island-bloom",
+          "label": "Bloom",
+          "changes": {
+            "properties": {
+              "transition": "island-bloom"
+            }
+          }
+        },
+        {
+          "value": "island-bounce",
+          "label": "Bounce",
+          "changes": {
+            "properties": {
+              "transition": "island-bounce"
+            }
+          }
+        },
+        {
+          "value": "island-slide",
+          "label": "Slide",
+          "changes": {
+            "properties": {
+              "transition": "island-slide"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "time",
+      "label": "Show the time",
+      "type": "toggle",
+      "default": true,
+      "hint": "The time and the bar under the song. Off, the island is a slim pill",
+      "off": {
+        "canvas": {
+          "height": {
+            "add": -28
+          }
+        },
+        "modules": {
+          "progress": {
+            "hidden": true
+          },
+          "elapsed": {
+            "hidden": true
+          },
+          "duration": {
+            "hidden": true
+          },
+          "art": {
+            "y": {
+              "add": -2
+            }
+          },
+          "title": {
+            "y": {
+              "add": -2
+            }
+          },
+          "artist": {
+            "y": {
+              "add": -2
+            }
+          }
+        },
+        "icons": {
+          "i0": {
+            "y": {
+              "add": -2
+            }
+          }
+        },
+        "labels": {
+          "l0": {
+            "y": {
+              "add": -28
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "requester",
+      "label": "Show who requested it",
+      "type": "toggle",
+      "default": true,
+      "hint": "As a viewer's song starts, the island grows to show their name, then draws back up",
+      "off": {
+        "canvas": {
+          "height": {
+            "add": -30
+          },
+          "inset": {
+            "add": [
+              0,
+              0,
+              -30,
+              0
+            ]
+          }
+        },
+        "labels": {
+          "l0": {
+            "hidden": true
+          }
+        }
+      }
+    }
+  ],
+  "model": {
+    "version": 11,
+    "label": "Dynamic Island",
+    "canvas": {
+      "width": 420,
+      "height": 158,
+      "hidden": false,
+      "locked": false,
+      "background": "#000000",
+      "backgroundMode": "solid",
+      "backgroundTo": "var(--album-vibrant)",
+      "gradientAngle": 135,
+      "radius": 44,
+      "corners": null,
+      "borderWidth": 0,
+      "borderColor": "rgba(255,255,255,0.08)",
+      "padding": 0,
+      "blur": 0,
+      "dim": 0,
+      "inset": [
+        6,
+        10,
+        36,
+        10
+      ]
+    },
+    "modules": [
+      {
+        "type": "art",
+        "hidden": false,
+        "locked": false,
+        "z": 0,
+        "x": 28,
+        "y": 24,
+        "w": 54,
+        "h": 54,
+        "radius": 13,
+        "corners": null,
+        "shadow": 0,
+        "fit": "cover",
+        "borderWidth": 0,
+        "borderColor": "rgba(255,255,255,0.28)",
+        "borderMode": "solid",
+        "borderTo": "var(--album-vibrant)",
+        "pixelate": 0,
+        "spin": 0,
+        "blur": 0
+      },
+      {
+        "type": "title",
+        "hidden": false,
+        "locked": false,
+        "z": 1,
+        "x": 94,
+        "y": 25,
+        "w": 232,
+        "h": 26,
+        "font": "inter",
+        "fontSize": 17,
+        "fontWeight": 600,
+        "color": "#ffffff",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)"
+      },
+      {
+        "type": "artist",
+        "hidden": false,
+        "locked": false,
+        "z": 2,
+        "x": 94,
+        "y": 51,
+        "w": 232,
+        "h": 22,
+        "font": "inter",
+        "fontSize": 15,
+        "fontWeight": 500,
+        "color": "rgba(255,255,255,0.56)",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)"
+      },
+      {
+        "type": "progress",
+        "hidden": false,
+        "locked": false,
+        "z": 3,
+        "x": 76,
+        "y": 97,
+        "w": 268,
+        "h": 6,
+        "radius": 999,
+        "corners": null,
+        "trackColor": "rgba(255,255,255,0.22)",
+        "fillColor": "#ffffff",
+        "style": "bar",
+        "bars": 48,
+        "barGap": 2,
+        "seed": 1,
+        "fillMode": "solid",
+        "fillTo": "var(--album-light)",
+        "waveLength": 22,
+        "lineWidth": 3,
+        "knob": 0,
+        "knobColor": "#ffffff",
+        "knobShape": "circle"
+      },
+      {
+        "type": "elapsed",
+        "hidden": false,
+        "locked": false,
+        "z": 4,
+        "x": 24,
+        "y": 90,
+        "w": 44,
+        "h": 20,
+        "font": "inter",
+        "fontSize": 13,
+        "fontWeight": 600,
+        "color": "rgba(255,255,255,0.56)",
+        "letterSpacing": 0,
+        "align": "right",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)"
+      },
+      {
+        "type": "duration",
+        "hidden": false,
+        "locked": false,
+        "z": 5,
+        "x": 352,
+        "y": 90,
+        "w": 48,
+        "h": 20,
+        "font": "inter",
+        "fontSize": 13,
+        "fontWeight": 600,
+        "color": "rgba(255,255,255,0.56)",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "countdown": true
+      },
+      {
+        "type": "next",
+        "hidden": true,
+        "locked": false,
+        "z": 6,
+        "x": 94,
+        "y": 6,
+        "w": 232,
+        "h": 20,
+        "font": "system",
+        "fontSize": 13,
+        "fontWeight": 600,
+        "color": "#ffffff",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "label": "Up next",
+        "labelColor": "var(--album-light)",
+        "count": 2,
+        "thumbs": true,
+        "requester": false,
+        "source": "queue",
+        "chipColor": "rgba(255,255,255,0.12)",
+        "chipRadius": 40
+      }
+    ],
+    "icons": [
+      {
+        "id": "i0",
+        "name": "audio-lines",
+        "hidden": false,
+        "locked": false,
+        "z": 7,
+        "x": 354,
+        "y": 35,
+        "w": 34,
+        "h": 32,
+        "color": "var(--album-vibrant)",
+        "strokeWidth": 2.2,
+        "rotate": 0,
+        "opacity": 1,
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)"
+      }
+    ],
+    "cards": [],
+    "labels": [
+      {
+        "id": "l0",
+        "text": "Requested by {requester}",
+        "hidden": false,
+        "locked": false,
+        "z": 8,
+        "x": 30,
+        "y": 122,
+        "w": 360,
+        "h": 22,
+        "font": "inter",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "#ffffff",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "showFor": 5
+      }
+    ],
+    "properties": {
+      "media": {
+        "mode": "canvas"
+      },
+      "showProgress": true,
+      "updateInterval": 5000,
+      "hideAfter": 5,
+      "scroll": {
+        "enabled": true,
+        "speed": 40,
+        "pauseDuration": 6
+      },
+      "transition": "island",
+      "transitionSpeed": 0.6,
+      "perks": true,
+      "milestone": {
+        "enabled": true,
+        "seconds": 4
+      },
+      "ambience": {
+        "style": "none",
+        "amount": 1,
+        "speed": 1,
+        "colors": "album"
+      }
+    }
+  }
+}

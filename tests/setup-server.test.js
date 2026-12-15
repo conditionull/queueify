@@ -270,6 +270,48 @@ test('setup server rejects a cross-origin request', async () => {
   });
 });
 
+test('setup server answers only its own page: not another site, another local port, or a frame', async () => {
+  await withServer(async base => {
+    const port = Number(new URL(base).port);
+    // Another program on this computer, on a different port.
+    const otherPort = await fetch(`${base}/api/stats/backup`, { headers: { Origin: `http://127.0.0.1:${port + 1}` } });
+    assert.strictEqual(otherPort.status, 403);
+    assert.strictEqual((await fetch(`${base}/api/status`, { headers: { Origin: 'null' } })).status, 403);
+    // A link or image on another site: no Origin, but the browser says it's cross-site.
+    assert.strictEqual((await fetch(`${base}/api/stats/backup`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+    assert.strictEqual((await fetch(`${base}/api/status`, { headers: { 'Sec-Fetch-Site': 'same-site' } })).status, 403);
+    // Its own page, and the page itself followed from a link, still work.
+    const own = await fetch(`${base}/api/status`, { headers: { Origin: base, 'Sec-Fetch-Site': 'same-origin' } });
+    assert.strictEqual(own.status, 200);
+    assert.strictEqual(own.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.match(own.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+    // fetch() rewrites Sec-Fetch-Mode, so a page visit from another site is made by hand.
+    const visit = path => new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path, headers: { Host: new URL(base).host, 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' } }, res => { res.resume(); resolve(res.statusCode); });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.strictEqual(await visit('/'), 200);
+    assert.strictEqual(await visit('/stats.html'), 200);
+    // Routes match whatever the case, so the rule can't go by "/api/".
+    for (const path of ['/API/stats/backup', '/Api/Stats/Backup', '/api//stats/backup', '/api/stats/backup/', '/api/stats/backup']) {
+      assert.strictEqual(await visit(path), 403, path);
+      assert.strictEqual((await fetch(`${base}${path}`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403, path);
+    }
+  });
+});
+
+test('a change with no Origin is refused unless it is JSON, which a form on another site cannot send', async () => {
+  await withServer(async base => {
+    // An old browser posting a form from another site: no Origin, no Sec-Fetch-Site.
+    for (const type of ['application/x-www-form-urlencoded', 'text/plain', 'multipart/form-data; boundary=x']) {
+      const res = await fetch(`${base}/api/themes/default`, { method: 'DELETE', headers: { 'Content-Type': type }, body: 'a=1' });
+      assert.strictEqual(res.status, 403, type);
+    }
+    assert.strictEqual((await fetch(`${base}/api/widget/rematch`, { method: 'POST' })).status, 403);
+  });
+});
+
 test('setup server rejects a request addressed to a rebound hostname', async () => {
   await withServer(async base => {
     // fetch() forbids setting Host, so make the request by hand. This is what
@@ -331,7 +373,7 @@ test('setup server rejects a line break pasted into an env value', async () => {
 
 test('migrate refuses to unlink anything without an explicit confirmation', async () => {
   await withServer(async base => {
-    const bare = await fetch(`${base}/api/migrate/twitch`, { method: 'POST' });
+    const bare = await fetch(`${base}/api/migrate/twitch`, { method: 'POST', headers: { Origin: base } });
     assert.strictEqual(bare.status, 400);
 
     const unconfirmed = await fetch(`${base}/api/migrate/twitch`, {

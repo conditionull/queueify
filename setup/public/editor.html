@@ -904,6 +904,11 @@
   .picker-note { margin: -8px 0 0; max-width: 640px; font-size: 13px; line-height: 1.5; color: var(--muted); }
   .picker-note code { font: 12px var(--font-mono); }
   .picker-facts { display: flex; gap: 32px; margin: 0; }
+  .picker-options { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-start; }
+  .picker-option { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .picker-option > span { font-size: 12.5px; color: var(--muted); }
+  .picker-option.toggle { flex-direction: row; align-items: center; gap: 8px; padding-top: 20px; }
+  .picker-option.toggle label { font-size: 13.5px; color: var(--ui-text); cursor: pointer; }
   .picker-facts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .picker-facts > div:last-child { flex: 1; }
   .picker-facts dt { font-size: 12px; color: var(--muted); }
@@ -991,6 +996,20 @@
   button.ghost.sm.stale { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-warning) 50%, transparent); }
   .place-name { flex: 1; font-size: 13px; }
   .place-hint { margin: 6px 0 0; font-size: 12px; color: var(--faint); line-height: 1.5; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .module-row.is-off .name { color: var(--muted); }
+  .requester-preview {
+    margin: 2px 0 10px; padding: 9px 11px; border-radius: 6px;
+    background: var(--ui-bg-elevated); font-size: 13px; color: var(--ui-text-highlighted);
+  }
+  .requester-chip {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--ui-primary) 18%, transparent);
+    color: var(--ui-text-highlighted); font-weight: 600; font-size: 12px;
+  }
   .place-hint code {
     background: var(--ui-bg-muted); border: 1px solid var(--border);
     border-radius: 5px; padding: 1px 5px; font-size: 11.5px; color: var(--ui-text-highlighted);
@@ -1410,6 +1429,7 @@
           <span class="picker-scale" id="showroom-scale"></span>
         </div>
         <p class="picker-desc" id="showroom-desc"></p>
+        <div class="picker-options" id="showroom-options" hidden></div>
         <p class="picker-note" id="showroom-note" hidden></p>
         <dl class="picker-facts" id="showroom-facts"></dl>
       </div>
@@ -1625,7 +1645,11 @@ function labelOf(part) {
   // Numbered from 1 by position, the way the list shows them.
   if (isCard(part.type)) return 'Card ' + (Number(part.type.slice(6)) + 1);
   // A label is called what it says, as far as that fits in a list row.
-  if (isLabel(part.type)) return part.text.length > 28 ? part.text.slice(0, 27) + '\u2026' : part.text || 'Label';
+  if (isLabel(part.type)) {
+    // Never the braces: they are how the name is stored, not what anybody typed.
+    const text = part.text.replace(/\{requester\}/g, 'viewer name');
+    return text.length > 28 ? text.slice(0, 27) + '\u2026' : text || 'Label';
+  }
   return MODULE_LABELS[part.type];
 }
 
@@ -1716,7 +1740,8 @@ function setDirty(dirty) {
 
   // Nothing to press if this theme is already the one on stream.
   $('btn-activate').hidden = live;
-  $('btn-activate').disabled = !state.name;
+  $('btn-activate').title = state.name && !dirty ? 'Show this theme on stream and reload it in OBS'
+    : 'Save this theme and show it on stream';
   updateRevertButton();
 }
 
@@ -1822,10 +1847,13 @@ function refreshCss() {
       });
       $('theme-style').textContent = css;
       renderExtras(markup);
+      syncReveal();
       clearInlineBoxes();
       syncPixelArt();
       syncIcons();
       renderProgress();
+      // The clocks too: counting down is a setting of the theme's.
+      drawProgress();
       positionOverlay();
       showScrolling();
     } catch (err) {
@@ -1916,8 +1944,11 @@ function drawProgress() {
   // The same clock the widget draws, so a box that fits "3:07" here fits it
   // on stream. With nothing playing these fall back to a plausible length
   // rather than 0:00, which would size the boxes too small.
-  $('elapsed').textContent = clock(durationMs ? progressMs : 99000, durationMs || 254000);
-  $('duration').textContent = clock(durationMs || 254000);
+  const elapsed = durationMs ? progressMs : 99000;
+  const length = durationMs || 254000;
+  const countdown = (state.model.modules.find(module => module.type === 'duration') || {}).countdown;
+  $('elapsed').textContent = clock(elapsed, length);
+  $('duration').textContent = countdown ? '-' + clock(length - elapsed, length) : clock(length);
 }
 
 /**
@@ -3480,7 +3511,8 @@ function sharedFields(parts) {
   if (only('card')) {
     fields.push(
       field('Frost', sliderInput(all, 'blur', { min: 0, max: 40 })),
-      field('Bevel', sliderInput(all, 'bevel', { min: 0, max: 8 }))
+      field('Bevel', sliderInput(all, 'bevel', { min: 0, max: 8 })),
+      field('Slant', sliderInput(all, 'slant', { min: -40, max: 40 }))
     );
   }
 
@@ -3628,6 +3660,7 @@ function select(type) {
   renderModules();
   renderProps();
   positionOverlay();
+  syncReveal();
 
   // An icon's or card's settings start below the part lists, off the bottom of a
   // laptop screen, so choosing one brings them up. Only on a new selection,
@@ -3847,9 +3880,172 @@ function renderModules() {
     list.appendChild(row);
   }
 
+  renderRequesterRow(list);
   renderCardRows(list);
   renderIconRows(list);
   renderLabelRows(list);
+}
+
+const REQUESTER = '{requester}';
+
+/**
+ * The label that names who requested the song: the first one that asks for
+ * {requester}. It gets its own row under the parts, because "show who
+ * requested it" is one of the first things people look for, and finding it
+ * meant knowing to add a label, then knowing to type {requester} into it.
+ */
+function requesterLabel() {
+  return (state.model.labels || []).find(label => label.text.includes(REQUESTER)) || null;
+}
+
+function renderRequesterRow(list) {
+  const label = requesterLabel();
+  const type = label ? 'label:' + label.id : null;
+
+  const row = document.createElement('div');
+  row.className = 'module-row requester-row' + (type && isSelected(type) ? ' selected' : '') +
+    (label && label.hidden ? ' is-hidden' : '') + (label ? '' : ' is-off');
+
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = 'Requested by';
+
+  // What people search for when they want this, none of which is in its name.
+  const words = document.createElement('span');
+  words.className = 'visually-hidden';
+  words.textContent = 'requester viewer name who asked';
+
+  if (!label) {
+    const add = document.createElement('button');
+    add.className = 'add-icon';
+    add.type = 'button';
+    add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M5 12h14"/><path d="M12 5v14"/></svg> Add';
+    const full = (state.model.labels || []).length >= LABEL_LIMIT;
+    add.disabled = full;
+    add.title = full ? 'A theme can hold ' + LABEL_LIMIT + ' labels - remove one first' : 'Show who requested the song playing';
+
+    row.title = 'Show the name of the viewer who requested the song playing';
+    row.append(name, words, add);
+    row.addEventListener('click', () => { if (!full) addRequesterLabel(); });
+    list.appendChild(row);
+    return;
+  }
+
+  const tag = document.createElement('span');
+  tag.className = 'tag' + (label.hidden ? ' hidden-tag' : '');
+  tag.textContent = label.hidden ? 'hidden' : 'optional';
+
+  const eye = document.createElement('button');
+  eye.className = 'eye';
+  eye.innerHTML = label.hidden ? EYE_OFF : EYE_ON;
+  eye.title = label.hidden ? 'Hidden - click to show it' : 'Hide who requested it';
+  eye.addEventListener('click', event => {
+    event.stopPropagation();
+    toggleHidden(label);
+  });
+
+  const remove = document.createElement('button');
+  remove.className = 'eye remove';
+  remove.title = 'Remove who requested it';
+  remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  remove.addEventListener('click', event => {
+    event.stopPropagation();
+    removeLabel(label);
+  });
+
+  row.title = 'Edit how the requester is shown';
+  row.append(name, words, tag, lockButton(label, PART_LOCK), eye, remove);
+  row.addEventListener('click', event => pickFromList(event, type));
+  list.appendChild(row);
+}
+
+/**
+ * A "Requested by" line, ready to go: dressed like the artist line, and put
+ * where it covers nothing, as near the song as it can be - then selected, so
+ * its panel is the next thing seen.
+ */
+function addRequesterLabel() {
+  const labels = state.model.labels || (state.model.labels = []);
+  if (labels.length >= LABEL_LIMIT || requesterLabel()) return;
+
+  const canvas = state.model.canvas;
+  const visible = type => state.model.modules.find(module => module.type === type && !module.hidden);
+  const artist = visible('artist');
+  const title = visible('title');
+  const spot = requesterSpot({ canvas, artist, title, labels });
+
+  commit(() => {
+    // The same settings as defaultLabel() in services/themeStore.js, with
+    // the artist line's font and color.
+    labels.push({
+      id: 'l' + labels.length, text: 'Requested by ' + REQUESTER, hidden: false,
+      x: spot.x, y: spot.y, w: spot.w, h: spot.h,
+      font: artist ? artist.font : 'system', fontSize: spot.fontSize, fontWeight: 600,
+      color: artist ? artist.color : '#ffffff',
+      letterSpacing: 0, align: artist ? artist.align : 'left', opacity: 0.85,
+      uppercase: false, italic: false, glow: 0, glowColor: 'var(--album-vibrant)',
+      outline: 0, outlineColor: '#000000',
+      shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)'
+    });
+    stackNew(labels[labels.length - 1]);
+  });
+
+  select('label:l' + (labels.length - 1));
+  renderAll();
+  note(spot.free
+    ? 'Added. Drag it anywhere you like.'
+    : 'There was no free space, so it is under the artist for now - drag it, or make the canvas bigger.',
+  spot.free ? 'good' : undefined);
+}
+
+/**
+ * Where a new requester line fits without covering anything. Under the
+ * artist, then over the title, then the free gap nearest the artist anywhere
+ * on the canvas - and if the design is packed, the same again in smaller
+ * text, down to 11px. Cards are not counted: text over a tile is the point.
+ */
+function requesterSpot({ canvas, artist, title, labels }) {
+  const taken = [
+    ...state.model.modules.filter(module => !module.hidden),
+    ...(state.model.icons || []).filter(icon => !icon.hidden),
+    ...labels.filter(label => !label.hidden)
+  ];
+  const anchor = artist || title || { x: 16, y: 16, w: 0, h: 0, fontSize: 18 };
+  const start = artist ? Math.max(11, Math.round(artist.fontSize * 0.8)) : 14;
+
+  for (let fontSize = start; fontSize >= 11; fontSize -= 1) {
+    const h = Math.round(fontSize * 1.6);
+    const w = Math.min(artist ? Math.max(artist.w, 140) : 200, canvas.width - 8);
+    const free = (x, y) => x >= 0 && y >= 0 && x + w <= canvas.width && y + h <= canvas.height &&
+      !taken.some(part => x < part.x + part.w && x + w > part.x && y < part.y + part.h && y + h > part.y);
+
+    const preferred = [];
+    if (artist) preferred.push([artist.x, artist.y + artist.h + 2]);
+    if (title) preferred.push([title.x, title.y - h - 2]);
+    const hit = preferred.find(([x, y]) => free(x, y));
+    if (hit) return { x: hit[0], y: hit[1], w, h, fontSize, free: true };
+
+    let best = null;
+    for (let y = 0; y + h <= canvas.height; y += 2) {
+      for (let x = 0; x + w <= canvas.width; x += 4) {
+        if (!free(x, y)) continue;
+        const distance = Math.hypot(x - anchor.x, y - (anchor.y + anchor.h));
+        if (!best || distance < best.distance) best = { x, y, distance };
+      }
+    }
+    if (best) return { x: best.x, y: best.y, w, h, fontSize, free: true };
+  }
+
+  const fontSize = start;
+  const h = Math.round(fontSize * 1.6);
+  return {
+    x: Math.max(0, anchor.x), y: Math.min(Math.max(0, anchor.y + anchor.h + 2), Math.max(0, canvas.height - h)),
+    w: Math.min(artist ? Math.max(artist.w, 140) : 200, canvas.width - 8), h, fontSize, free: false
+  };
 }
 
 /**
@@ -4079,7 +4275,7 @@ function addCard() {
       fillOpacity: 0.85,
       radius: 16, corners: null,
       borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
-      shadow: 0, blur: 0
+      shadow: 0, blur: 0, bevel: 0, slant: 0, cut: null
     });
     stackNew(cards[cards.length - 1]);
   });
@@ -4100,7 +4296,10 @@ const LABEL_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  * way and are the same kind of thing - as many as you like, and removable.
  */
 function renderLabelRows(list) {
-  const labels = state.model.labels || [];
+  // The requester's own line has its row above, with the parts.
+  const requester = requesterLabel();
+  const labels = (state.model.labels || []).filter(label => label !== requester);
+  const total = (state.model.labels || []).length;
 
   const heading = document.createElement('div');
   heading.className = 'list-heading';
@@ -4115,10 +4314,10 @@ function renderLabelRows(list) {
   add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M5 12h14"/><path d="M12 5v14"/></svg> Add';
-  add.title = labels.length >= LABEL_LIMIT
+  add.title = total >= LABEL_LIMIT
     ? 'A theme can hold ' + LABEL_LIMIT + ' labels'
     : 'Add a line of your own text';
-  add.disabled = labels.length >= LABEL_LIMIT;
+  add.disabled = total >= LABEL_LIMIT;
   add.addEventListener('click', () => addLabel());
 
   heading.append(headingText, add);
@@ -4127,7 +4326,7 @@ function renderLabelRows(list) {
   if (!labels.length) {
     const empty = document.createElement('p');
     empty.className = 'list-empty';
-    empty.textContent = 'None yet. Add "Now playing", or "Requested by {requester}" to name who asked for the song.';
+    empty.textContent = 'None yet. Add a line of your own, like "Now playing". Who requested the song has its own row above.';
     list.appendChild(empty);
     return;
   }
@@ -4224,22 +4423,168 @@ function addLabel(text = 'Now playing') {
  * requester the text also reads as written, {requester} and all, which is
  * easy to take for what the stream will say.
  */
+/**
+ * When the requester label shows: all song long, or for a few seconds as their
+ * song starts, after which it tucks away. On a panel drawn in from the edge,
+ * with the label under it, the panel grows down round the name while it shows.
+ */
+function showForFields(label) {
+  const when = document.createElement('select');
+  for (const [value, text] of [['always', 'All song long'], ['start', 'As their song starts']]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = text;
+    when.appendChild(option);
+  }
+  when.value = label.showFor ? 'start' : 'always';
+  when.addEventListener('change', () => {
+    commit(() => { label.showFor = when.value === 'start' ? 5 : 0; });
+    renderProps();
+  });
+
+  const fields = [field('When it shows', when,
+    'As their song starts, it shows for a few seconds and then tucks away. On a panel drawn in from the edge, ' +
+    'with this line under it, the panel grows down for the name and draws back up.')];
+
+  if (label.showFor) {
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'mini';
+    play.textContent = 'Play it';
+    play.title = 'Shows it on the preview the way it will as a viewer\'s song starts';
+    play.addEventListener('click', () => playReveal(label.showFor));
+    fields.push(field('For how long (seconds)', sliderInput(label, 'showFor', { min: 1, max: 30 })), play);
+  }
+  return fields;
+}
+
+/**
+ * The preview grown for a brief requester label while it is selected, so it
+ * can be seen and moved, and drawn back up otherwise, the way it sits on stream.
+ */
+let revealPlaying = null;
+
+function syncReveal() {
+  const widget = $('widget');
+  if (!widget) return;
+  const label = state.selection && isLabel(state.selection) && labelById(state.selection);
+  widget.classList.toggle('revealing', Boolean(revealPlaying || (label && label.showFor && label.text.includes(REQUESTER))));
+}
+
+function labelById(type) {
+  return (state.model.labels || []).find(label => 'label:' + label.id === type) || null;
+}
+
+/** Draws back up, then grows for it and draws back up again, as on stream. */
+function playReveal(seconds) {
+  const widget = $('widget');
+  clearTimeout(revealPlaying);
+  widget.classList.remove('revealing');
+  revealPlaying = setTimeout(() => {
+    widget.classList.add('revealing');
+    revealPlaying = setTimeout(() => {
+      revealPlaying = null;
+      syncReveal();
+      // Selected, it is shown grown; let it be seen drawing back first.
+      if (widget.classList.contains('revealing')) {
+        widget.classList.remove('revealing');
+        revealPlaying = setTimeout(() => { revealPlaying = null; syncReveal(); }, 1400);
+      }
+    }, seconds * 1000);
+  }, 700);
+}
+
 function requesterCallout(label) {
   const box = document.createElement('div');
 
   if (!label.text.includes('{requester}')) {
     box.className = 'place-hint';
-    box.innerHTML = 'Add <code>{requester}</code> to name the viewer who asked for the song playing.';
+    box.innerHTML = 'The button adds the name of the viewer who requested the song playing. For a ' +
+      'ready-made line, use <b>Requested by</b> with the parts at the top of this panel.';
     return box;
   }
 
   const now = state.song && state.song.requester;
   box.className = 'callout';
   box.innerHTML = '<strong>Only the editor always shows this label</strong>' +
-    'In OBS it appears only while a song a viewer requested is playing, with <code>{requester}</code> ' +
-    'replaced by their name. For any other song it stays hidden.' +
+    (label.showFor
+      ? 'In OBS it appears for ' + label.showFor + ' second' + (label.showFor === 1 ? '' : 's') + ' as a song a viewer ' +
+        'requested starts, with their name filled in. While it is selected here, the preview shows it the whole time.'
+      : 'In OBS it appears only while a song a viewer requested is playing, with their name filled in. ' +
+        'For any other song it stays hidden.') +
     (now ? ' Right now it says <b>' + escapeHtml(now) + '</b>, who requested the song playing.' : '');
   return box;
+}
+
+/** The words before and after the name in a requester label. */
+function splitRequester(text) {
+  const [before = '', after = ''] = text.split(REQUESTER);
+  return [before.trim(), after.trim()];
+}
+
+/**
+ * Back into one line. A space goes either side of the name unless the words
+ * after it start with punctuation - "{requester}'s pick", "({requester})".
+ */
+function joinRequester(before, after) {
+  before = before.trim();
+  after = after.trim();
+  const gapAfter = after && /^[\p{L}\p{N}]/u.test(after) ? ' ' : '';
+  return (before ? before + ' ' : '') + REQUESTER + gapAfter + after;
+}
+
+// Each side, short enough that both together still fit a label's 60
+// characters with the name's marker kept whole.
+const REQUESTER_SIDE_MAX = 22;
+
+/**
+ * "Before the name" and "After the name", with what it will read like between
+ * them. One undo step per edit, the same as textInput.
+ */
+function requesterTextFields(label) {
+  const [before, after] = splitRequester(label.text);
+
+  const preview = document.createElement('div');
+  preview.className = 'requester-preview';
+  const draw = () => {
+    const [b, a] = splitRequester(label.text);
+    const gap = a && /^[\p{L}\p{N}]/u.test(a) ? ' ' : '';
+    preview.innerHTML = (b ? escapeHtml(b) + ' ' : '') +
+      '<span class="requester-chip" title="Replaced by the name of the viewer who requested the song">viewer name</span>' +
+      gap + escapeHtml(a);
+  };
+
+  const side = (value, placeholder) => {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'text-field';
+    input.value = value;
+    input.maxLength = REQUESTER_SIDE_MAX;
+    input.placeholder = placeholder;
+    return input;
+  };
+
+  const first = side(before, 'Nothing');
+  const last = side(after, 'Nothing');
+
+  let typing = false;
+  for (const input of [first, last]) {
+    input.addEventListener('focus', () => { typing = false; });
+    input.addEventListener('input', () => {
+      commit(() => { label.text = joinRequester(first.value, last.value); }, { history: !typing });
+      typing = true;
+      draw();
+      // The list row shows a label's text, so it follows along.
+      renderModules();
+    });
+  }
+
+  draw();
+  return [
+    field('Before the name', first, 'Such as "Requested by" or "Song from". Leave it empty to show just the name.'),
+    preview,
+    field('After the name', last, 'Such as "\'s pick". Usually empty.')
+  ];
 }
 
 /**
@@ -4604,6 +4949,7 @@ const FIELD_TIPS = {
   'Milestones': 'On a viewer\'s milestone songs, the widget steps aside for a few seconds to celebrate them.',
   'UPPERCASE': 'Show the text in capitals.',
   'Italic': 'Slant the text.',
+  'Count down': 'Shows what is left of the song, -2:15, counting down to the end, instead of how long it is.',
   'Hidden': 'Keep this part out of the widget without deleting it.'
 };
 
@@ -5000,12 +5346,63 @@ function radiusInput(target, { max }) {
   return wrap;
 }
 
+/**
+ * Corners cut off square, each by its own length, laid out as the corners
+ * are. `cut` is null until one is set, so a card nobody cut stays as it was.
+ * A border is cut along with the card: for an outlined cut corner, put a
+ * slightly smaller card of the fill color on top of one in the line color.
+ */
+function cutInput(target) {
+  const wrap = document.createElement('div');
+  wrap.className = 'prop';
+  wrap.title = 'Cuts each corner off on a straight line, by this many pixels. 0 leaves it as it is.';
+
+  const head = document.createElement('div');
+  head.className = 'prop-head';
+  const tag = document.createElement('label');
+  tag.textContent = 'Cut corners';
+  head.appendChild(tag);
+  wrap.appendChild(head);
+
+  const grid = document.createElement('div');
+  grid.className = 'corners';
+
+  for (const [at, turn, name] of [[0, 0, 'Top left'], [1, 90, 'Top right'], [3, 270, 'Bottom left'], [2, 180, 'Bottom right']]) {
+    const cell = document.createElement('div');
+    cell.className = 'corner';
+    cell.title = name + ' corner';
+    cell.innerHTML = CUT_ICON.replace('<svg ', `<svg style="transform: rotate(${turn}deg)" `);
+    // One corner of the four, written back whole, so cutting nothing at all
+    // goes back to null.
+    const corner = {};
+    Object.defineProperty(corner, 'value', {
+      get: () => (target.cut || [0, 0, 0, 0])[at],
+      set: value => {
+        const cut = (target.cut || [0, 0, 0, 0]).slice();
+        cut[at] = value;
+        target.cut = cut.some(Boolean) ? cut : null;
+      }
+    });
+    cell.appendChild(numberInput(corner, 'value', { min: 0, max: 200 }));
+    grid.appendChild(cell);
+  }
+
+  wrap.appendChild(grid);
+  return wrap;
+}
+
+const CUT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8l7-7h8"/></svg>';
+
 const CORNER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" ' +
   'stroke-linecap="round" aria-hidden="true"><path d="M5 20V12a7 7 0 0 1 7-7h8"/></svg>';
 
 const CORNERS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
   'stroke-linecap="round" aria-hidden="true"><path d="M4 10V8a4 4 0 0 1 4-4h2"/><path d="M14 4h2a4 4 0 0 1 4 4v2"/>' +
   '<path d="M20 14v2a4 4 0 0 1-4 4h-2"/><path d="M10 20H8a4 4 0 0 1-4-4v-2"/></svg>';
+
+// The usual speed of the island song changes (Island: squeeze, bloom, ...).
+const ISLAND_SPEED = 0.6;
 
 function selectInput(target, key, options) {
   const select = document.createElement('select');
@@ -5034,7 +5431,18 @@ function selectInput(target, key, options) {
     commit(() => {
       // Numeric settings (font weight) must not become strings in the model.
       const value = select.value;
+      const before = target[key];
       target[key] = /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
+
+      // The island animations are made to be watched slowly: 0.6 is their
+      // usual speed, as 1 is everyone else's. Only a speed nobody has set
+      // moves with it, so a chosen one is kept.
+      if (key === 'transition' && target === state.model.properties) {
+        const island = name => String(name).startsWith('island');
+        const speed = target.transitionSpeed ?? 1;
+        if (island(value) && !island(before) && speed === 1) target.transitionSpeed = ISLAND_SPEED;
+        if (!island(value) && island(before) && speed === ISLAND_SPEED) target.transitionSpeed = 1;
+      }
 
       // A card has a background style too, but no default border to spare.
       if (key !== 'backgroundMode' || target !== state.model.canvas) return;
@@ -5054,6 +5462,9 @@ function selectInput(target, key, options) {
         state.memory.borderAutoOff = false;
       }
     });
+
+    // The Speed slider shows the speed that came with the animation.
+    if (key === 'transition') renderProps();
 
     if (key === 'backgroundMode') {
       if (borderNote) {
@@ -5525,7 +5936,10 @@ function renderProps() {
       ...borderFields(module, module.type),
       field('Shadow', sliderInput(module, 'shadow', { min: 0, max: 80 })),
       field('Frost', sliderInput(module, 'blur', { min: 0, max: 40 })),
-      field('Bevel', sliderInput(module, 'bevel', { min: 0, max: 8 }))
+      field('Bevel', sliderInput(module, 'bevel', { min: 0, max: 8 })),
+      field('Slant', sliderInput(module, 'slant', { min: -40, max: 40 }),
+        'Leans the sides, for sharp slanted edges. Above 0 leans right, below leans left.'),
+      cutInput(module)
     );
     section.body.append(...borderStyleFields(module));
 
@@ -5535,6 +5949,8 @@ function renderProps() {
   }
 
   host.appendChild(box);
+
+  if (module.type === 'duration') section.body.append(checkboxInput('Count down', module, 'countdown'));
 
   if (module.type === 'art') {
     section.body.append(
@@ -5603,7 +6019,11 @@ function renderProps() {
       );
     }
   } else {
-    if (isLabel(module.type)) {
+    // One {requester}, anywhere in the text: edited as the words either side
+    // of the name, so nobody has to type, or keep, the braces.
+    if (isLabel(module.type) && module.text.split(REQUESTER).length === 2) {
+      section.body.append(...requesterTextFields(module), ...showForFields(module), requesterCallout(module));
+    } else if (isLabel(module.type)) {
       const insert = document.createElement('button');
       insert.className = 'mini';
       insert.type = 'button';
@@ -5847,6 +6267,13 @@ function themeProps() {
   const change = group('Song change', { note: 'applies to the whole theme' });
   change.body.append(field('Animation', transitionInput(props),
     'How the art and text change over when the song does. A skip back to the song before runs the other way.'));
+  const speed = sliderInput(props, 'transitionSpeed', { min: 0.4, max: 2.5, step: 0.05 });
+  // Letting go of it plays the song change, once the new stylesheet is in.
+  speed.querySelector('input[type="range"]').addEventListener('change', () => {
+    if (props.transition !== 'none') setTimeout(() => previewSongChange('next'), 350);
+  });
+  change.body.append(field('Speed', speed,
+    '1 is the animation\'s own pace. Under 1 is slower, over 1 is faster: 2 runs it twice as fast. The Island animations start at 0.6.'));
 
   const all = document.createDocumentFragment();
   all.append(change, rewardsSection(props), ambienceSection(props), section);
@@ -5969,8 +6396,15 @@ function playPreviewPerk({ effect, style = {}, power = 2, milestone = null }) {
 
   // As on stream: the widget steps aside for the milestone. An effect that
   // moves the widget's parts waits for it to be back.
+  // A panel drawn in from the edge (see panelRules() in themeStore.js) is
+  // what the milestone covers, as it does on stream.
+  const panel = getComputedStyle($('widget'), '::before');
+  const drawn = panel.content && panel.content !== 'none' && panel.content !== 'normal';
+  const inset = drawn ? [panel.top, panel.right, panel.bottom, panel.left].map(value => parseFloat(value) || 0) : null;
+  const fitted = inset && inset.some(Boolean);
   const shown = QueueifyFx.milestone({ number: milestone, name: 'viewer' }, {
     host: $('artboard'), target: $('widget'), colors,
+    inset: fitted ? inset : null, radius: fitted ? panel.borderRadius : null,
     font: getComputedStyle($('title')).fontFamily,
     seconds: state.model.properties.milestone.seconds
   });
@@ -6128,8 +6562,18 @@ let songChangeTimer = null;
  * the server writes, so this is the real thing.
  */
 function previewSongChange(direction) {
-  const widget = $('widget');
+  playSongChange($('widget'), direction);
+}
+
+function playSongChange(widget, direction) {
+  if (!widget) return;
   clearTimeout(songChangeTimer);
+  // A theme with a speed writes its own timings - see paced() in themeStore.js.
+  const read = (name, fallback) => {
+    const value = parseFloat(getComputedStyle(widget).getPropertyValue(name));
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+  };
+  const timing = { out: read('--qf-out-ms', SONG_OUT_MS), in: read('--qf-in-ms', SONG_IN_MS) };
   widget.classList.remove('song-out', 'song-in');
   widget.classList.toggle('dir-prev', direction === 'prev');
   void widget.offsetWidth;
@@ -6139,8 +6583,8 @@ function previewSongChange(direction) {
     widget.classList.remove('song-out');
     void widget.offsetWidth;
     widget.classList.add('song-in');
-    songChangeTimer = setTimeout(() => widget.classList.remove('song-in', 'dir-prev'), SONG_IN_MS);
-  }, SONG_OUT_MS);
+    songChangeTimer = setTimeout(() => widget.classList.remove('song-in', 'dir-prev'), timing.in);
+  }, timing.out);
 }
 
 /** The animation to use, and two buttons to watch it both ways. */
@@ -6154,7 +6598,12 @@ function transitionInput(props) {
     ['fade', 'Fade'],
     ['flip', 'Flip'],
     ['pop', 'Pop'],
-    ['wipe', 'Wipe']
+    ['wipe', 'Wipe'],
+    ['glitch', 'Glitch'],
+    ['island', 'Island: squeeze'],
+    ['island-bloom', 'Island: bloom'],
+    ['island-bounce', 'Island: bounce'],
+    ['island-slide', 'Island: slide']
   ]);
 
   const row = document.createElement('div');
@@ -6387,6 +6836,7 @@ async function showPresets() {
 
 function closePresets() {
   $('preset-sheet').classList.add('hidden');
+  clearTimeout(showroom.reveal);
   clearInterval(showroom.ticker);
   showroom.ticker = null;
 }
@@ -6458,19 +6908,44 @@ function premadeRow(preset) {
  * The page in the stage, as large as it fits - but never past actual size.
  * A premade shown bigger than it will be in OBS is a premade that disappoints.
  */
-function loadPreview(frame, preset) {
+function loadPreview(frame, preset, { play } = {}) {
   const { width, height } = preset.model.canvas;
   frame.width = width;
   frame.height = height;
   frame.dataset.width = width;
   frame.dataset.height = height;
+  clearTimeout(showroom.reveal);
 
   frame.onload = () => {
-    fillPreview(frame.contentDocument, state.song || {}, preset.model, { live: true });
+    // A name to show, so a requester line is seen the way it reads on stream.
+    const song = { ...(state.song || {}), requester: (state.song || {}).requester || 'viewer name' };
+    fillPreview(frame.contentDocument, song, preset.model, { live: true });
     fitStage();
     frame.classList.add('is-shown');
+    const widget = frame.contentDocument.querySelector('.widget');
+    if (play === 'song' && preset.model.properties.transition !== 'none') {
+      setTimeout(() => playSongChange(widget, 'next'), 450);
+    }
+    loopReveal(widget, preset.model, play === 'reveal' ? 300 : play === 'song' ? 1600 : 900);
   };
   frame.srcdoc = preset.page;
+}
+
+/**
+ * A premade whose requester line only shows as a song starts plays that over
+ * and over in the picker: in, held, out, and a pause.
+ */
+function loopReveal(widget, model, delay) {
+  const label = (model.labels || []).find(item => item.showFor && !item.hidden && item.text.includes(REQUESTER));
+  if (!widget || !label) return;
+  const hold = Math.min(label.showFor, 4) * 1000;
+  showroom.reveal = setTimeout(function cycle() {
+    widget.classList.add('revealing');
+    showroom.reveal = setTimeout(() => {
+      widget.classList.remove('revealing');
+      showroom.reveal = setTimeout(cycle, 2600);
+    }, hold);
+  }, delay);
 }
 
 /** Centers a preview in its box, as large as it fits. Returns the scale it used. */
@@ -6525,20 +7000,35 @@ function selectPremade(at) {
 
   $('showroom-name').textContent = preset.label;
   $('showroom-desc').textContent = preset.description;
+  showroom.chosen = { id: preset.id, choices: {}, model: preset.model, page: preset.page };
+  drawOptions(preset);
 
-  const asksRequester = (preset.model.labels || []).some(label => label.text.includes('{requester}'));
-  $('showroom-note').hidden = !asksRequester;
-  $('showroom-note').innerHTML = asksRequester
-    ? 'The <code>{requester}</code> label shows here all the time. In OBS it only appears while a ' +
-      'viewer\'s request is playing.'
-    : '';
+  const asking = (preset.model.labels || []).filter(label => label.text.includes('{requester}') && !label.hidden);
+  const brief = asking.some(label => label.showFor);
+  $('showroom-note').hidden = !asking.length;
+  $('showroom-note').innerHTML = !asking.length ? ''
+    : brief ? 'The line naming who requested the song comes and goes here the way it will on stream, where it ' +
+      'shows for a few seconds as a viewer\'s request starts.'
+    : 'The line naming who requested the song shows here all the time. In OBS it only appears while a ' +
+      'viewer\'s request is playing.';
 
-  const { canvas } = preset.model;
+  showFacts(preset, preset.model);
+
+  // Faded out, swapped, and faded back in once the new page has drawn.
+  const frame = $('showroom-frame');
+  frame.classList.remove('is-shown');
+  clearTimeout(showroom.swap);
+  showroom.swap = setTimeout(() => loadPreview(frame, preset), 120);
+  startTicker();
+}
+
+function showFacts(preset, model) {
+  const { canvas } = model;
   showScale(canvas);
   const facts = [
     ['Size in OBS', canvas.width + ' × ' + canvas.height + ' px'],
     ['Shape', shapeOf(preset)],
-    ['Uses', premadeFeatures(preset.model).join(', ') || 'Nothing beyond the basics']
+    ['Uses', premadeFeatures(model).join(', ') || 'Nothing beyond the basics']
   ];
   $('showroom-facts').replaceChildren(...facts.map(([term, value]) => {
     const pair = document.createElement('div');
@@ -6549,13 +7039,80 @@ function selectPremade(at) {
     pair.append(dt, dd);
     return pair;
   }));
+}
 
-  // Faded out, swapped, and faded back in once the new page has drawn.
-  const frame = $('showroom-frame');
-  frame.classList.remove('is-shown');
-  clearTimeout(showroom.swap);
-  showroom.swap = setTimeout(() => loadPreview(frame, preset), 120);
-  startTicker();
+/**
+ * A premade's own options, such as which way it animates. Each change asks
+ * the server for the premade made that way, and the preview plays what the
+ * change was about: the song change, or the requester's name coming in.
+ */
+function drawOptions(preset) {
+  const host = $('showroom-options');
+  const options = preset.options || [];
+  host.hidden = !options.length;
+  host.replaceChildren(...options.map(option => {
+    const wrap = document.createElement('div');
+    wrap.className = 'picker-option' + (option.type === 'toggle' ? ' toggle' : '');
+    if (option.hint) wrap.title = option.hint;
+    const value = () => (option.id in showroom.chosen.choices ? showroom.chosen.choices[option.id] : option.value);
+
+    if (option.type === 'toggle') {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.id = 'option-' + option.id;
+      box.checked = value();
+      const tag = document.createElement('label');
+      tag.htmlFor = box.id;
+      tag.textContent = option.label;
+      box.addEventListener('change', () => chooseOption(preset, option, box.checked));
+      wrap.append(box, tag);
+      return wrap;
+    }
+
+    const tag = document.createElement('span');
+    tag.textContent = option.label;
+    const group = document.createElement('div');
+    group.className = 'segmented';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', option.label);
+    for (const choice of option.choices) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = choice.label;
+      button.setAttribute('aria-pressed', String(value() === choice.value));
+      button.addEventListener('click', () => {
+        for (const other of group.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
+        chooseOption(preset, option, choice.value);
+      });
+      group.appendChild(button);
+    }
+    wrap.append(tag, group);
+    return wrap;
+  }));
+}
+
+async function chooseOption(preset, option, value) {
+  const chosen = showroom.chosen;
+  chosen.choices[option.id] = value;
+  const asked = JSON.stringify(chosen.choices);
+  let made;
+  try {
+    made = await api('/api/presets/' + encodeURIComponent(preset.id) + '/options', {
+      method: 'POST',
+      body: JSON.stringify({ choices: chosen.choices })
+    });
+  } catch (err) {
+    note(err.message, 'bad');
+    return;
+  }
+  // A quicker click since has asked for something else.
+  if (showroom.chosen !== chosen || JSON.stringify(chosen.choices) !== asked) return;
+
+  chosen.model = made.model;
+  chosen.page = made.page;
+  showFacts(preset, made.model);
+  loadPreview($('showroom-frame'), { ...preset, model: made.model, page: made.page },
+    { play: option.type === 'choice' ? 'song' : 'reveal' });
 }
 
 /**
@@ -6636,8 +7193,12 @@ function setPreviewProgress(doc, progressMs, durationMs) {
     const el = doc.querySelector(selector);
     if (el && el.textContent !== text) el.textContent = text;
   };
-  set('.elapsed', clock(durationMs ? progressMs : 99000, durationMs || 254000));
-  set('.duration', clock(durationMs || 254000));
+  const elapsed = durationMs ? progressMs : 99000;
+  const length = durationMs || 254000;
+  // A premade's page carries the setting on its markup, as the widget's does.
+  const countdown = Boolean(doc.querySelector('.duration-wrapper[data-countdown]'));
+  set('.elapsed', clock(elapsed, length));
+  set('.duration', countdown ? '-' + clock(length - elapsed, length) : clock(length));
 }
 
 /**
@@ -6747,7 +7308,8 @@ function usePreset(preset) {
   state.name = null;
   state.builtIn = null;
   state.presetId = preset.id;
-  state.model = JSON.parse(JSON.stringify(preset.model));
+  const chosen = showroom.chosen && showroom.chosen.id === preset.id ? showroom.chosen.model : preset.model;
+  state.model = JSON.parse(JSON.stringify(chosen));
   state.history.length = state.future.length = 0;
   $('theme-label').value = state.model.label;
   state.baseline = null;
@@ -6848,7 +7410,11 @@ $('theme-label').addEventListener('change', () => {
   markChanged();
 });
 
-$('btn-save').addEventListener('click', async () => {
+/**
+ * Saves the theme open in the editor. True once it is on disk; false when it
+ * was not saved, with a note saying why.
+ */
+async function saveTheme() {
   const label = $('theme-label').value.trim() || state.model.label;
   state.model.label = label;
 
@@ -6883,7 +7449,7 @@ $('btn-save').addEventListener('click', async () => {
         }
       );
 
-      if (!choice) return;
+      if (!choice) return false;
       if (choice === 'new') name = newName;
     }
   }
@@ -6894,12 +7460,12 @@ $('btn-save').addEventListener('click', async () => {
     note('<b>' + escapeHtml(name) + '</b> is built in and read-only. Give your copy a new name to save it.', 'bad');
     $('theme-label').focus();
     $('theme-label').select();
-    return;
+    return false;
   }
 
   if (name !== state.name && existing) {
     note('A theme called "' + name + '" already exists. Pick another name.', 'bad');
-    return;
+    return false;
   }
 
   $('btn-save').disabled = true;
@@ -6925,21 +7491,45 @@ $('btn-save').addEventListener('click', async () => {
       note('Saved as "' + escapeHtml(saved.name) + '". Press "Use on stream" to show it, or type !theme ' +
         escapeHtml(saved.name) + ' in chat.', 'good');
     }
+    return true;
   } catch (err) {
     note(err.message, 'bad');
+    return false;
   } finally {
     $('btn-save').disabled = false;
   }
-});
+}
 
-$('btn-activate').addEventListener('click', async () => {
-  if (!state.name) {
-    note('Save the theme first, then it can go on stream.', '');
-    return;
+$('btn-save').addEventListener('click', () => saveTheme());
+
+/**
+ * A theme that has never been saved - a premade just picked, say - gets a name
+ * of its own to go on stream under: its label, or its label and a number when
+ * a theme already has that name, so one click is all it takes.
+ */
+function freeLabel() {
+  const label = $('theme-label').value.trim() || state.model.label || 'New theme';
+  const taken = name => state.themes.some(theme => theme.name === name);
+  if (!taken(slugify(label))) return label;
+  for (let n = 2; n < 100; n += 1) {
+    if (!taken(slugify(label + ' ' + n))) return label + ' ' + n;
   }
+  return label;
+}
 
+// Unsaved changes are saved first: what goes on stream is what is on screen.
+$('btn-activate').addEventListener('click', async () => {
   const button = $('btn-activate');
   button.disabled = true;
+
+  if (!state.name || state.dirty) {
+    if (!state.name) $('theme-label').value = freeLabel();
+    const saved = await saveTheme();
+    if (!saved) {
+      button.disabled = false;
+      return;
+    }
+  }
 
   try {
     const result = await api('/api/themes/' + encodeURIComponent(state.name) + '/activate', { method: 'POST' });
@@ -7159,9 +7749,9 @@ function renderExtras(markup) {
  * Fills the extras the way the widget would, from the song being previewed:
  * {requester} in labels, and the Up next chips from the real queue.
  *
- * Nothing is made up. With nobody to name, a label shows what it was written
- * as, dimmed - on stream it would be faded out - and with nothing queued the
- * row says so. The row is always shown here, because it is being designed,
+ * Nothing is made up. With nobody to name, a label shows "viewer name" where
+ * the name goes, dimmed - on stream it would be faded out - and with nothing
+ * queued the row says so. The row is always shown here, because it is being designed,
  * where on stream it only comes in while something is queued.
  */
 function fillExtras(widget = $('widget'), song = state.song || {}) {
@@ -7172,7 +7762,9 @@ function fillExtras(widget = $('widget'), song = state.song || {}) {
     const waiting = template.includes('{requester}') && !song.requester;
     const text = label.querySelector('.qlabel-text');
 
-    if (text) text.textContent = waiting ? template : template.replace(/\{requester\}/g, song.requester || '');
+    // Waiting, it shows where the name goes rather than the braces it is
+    // stored as - the same words as the list and the label's panel.
+    if (text) text.textContent = template.replace(/\{requester\}/g, waiting ? 'viewer name' : song.requester || '');
     label.style.opacity = waiting ? '.4' : '';
     label.title = waiting ? 'Nobody requested the song playing, so on stream this label is faded out.' : '';
   }

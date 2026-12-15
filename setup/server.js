@@ -40,13 +40,21 @@ function hostnameOf(authority) {
     return match ? match[1].toLowerCase() : '';
 }
 
-function isLoopbackOrigin(origin) {
+/** Opening one of the dashboard's pages in the browser, and nothing else. */
+function isPageVisit(req) {
+    return req.method === 'GET' && req.headers['sec-fetch-dest'] === 'document' && req.headers['sec-fetch-mode'] === 'navigate'
+        && /^\/(?:[a-z0-9-]+\.html)?$/.test(req.path);
+}
+
+function isOwnOrigin(origin, host) {
     try {
-        return LOOPBACK_HOSTNAMES.has(hostnameOf(new URL(origin).host));
+        const url = new URL(origin);
+        return url.protocol === 'http:' && LOOPBACK_HOSTNAMES.has(hostnameOf(url.host)) && url.host.toLowerCase() === String(host || '').toLowerCase();
     } catch {
         return false;
     }
 }
+
 
 /**
  * Binding to 127.0.0.1 keeps the LAN out, but not the user's own browser: this
@@ -67,12 +75,41 @@ function guardLoopbackOnly(req, res, next) {
         return;
     }
 
+    // Its own page exactly: same host and port. Another program on this
+    // computer (a different port) is a different origin, and so is "null".
     const origin = req.headers.origin;
-    if (origin && !isLoopbackOrigin(origin)) {
+    if (origin && !isOwnOrigin(origin, req.headers.host)) {
         res.status(403).json({ error: 'Setup only accepts requests from its own page.' });
         return;
     }
 
+    // A link, image, or script tag on another site sends no Origin, but the
+    // browser says where it came from. From anywhere but its own pages (or a
+    // request typed in or bookmarked, which says "none"), only opening a
+    // page is allowed, so the docs can link to the dashboard. Everything else
+    // is refused - an allowlist, not "/api/", because routes match /API/ too.
+    const site = req.headers['sec-fetch-site'];
+    if (site && site !== 'same-origin' && site !== 'none' && !isPageVisit(req)) {
+        res.status(403).json({ error: 'Setup only accepts requests from its own page.' });
+        return;
+    }
+
+    // A browser too old to send Origin or Sec-Fetch-Site could still post a
+    // form here from another site. A form can't send JSON, and JSON is all the
+    // dashboard reads, so a change with neither its own Origin nor a JSON
+    // body is refused.
+    const changes = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    if (changes && !origin && !req.is('application/json')) {
+        res.status(403).json({ error: 'Setup only accepts requests from its own page.' });
+        return;
+    }
+
+    // No other site may show the dashboard in a frame and trick a click on it.
+    res.set({
+        'X-Frame-Options': 'SAMEORIGIN',
+        'Content-Security-Policy': "frame-ancestors 'self'",
+        'X-Content-Type-Options': 'nosniff'
+    });
     next();
 }
 
@@ -85,8 +122,30 @@ let onSetupComplete = null;
 // Problems found by the startup health check, surfaced in the dashboard.
 let healthIssues = [];
 
+// Problems with the Twitch login itself. A new login fixes every one of them.
+const LOGIN_ISSUES = new Set(['twitch_token_invalid', 'twitch_client_changed', 'twitch_scopes_missing', 'twitch_sub_tiers_missing']);
+
 function setHealthIssues(issues) {
-    healthIssues = issues || [];
+    // Each remembers which login it was about, so it stops showing once that
+    // login is replaced, however it was replaced.
+    const login = loadTwitchToken().access_token || '';
+    healthIssues = (issues || []).map(issue => ({ ...issue, login }));
+}
+
+function clearLoginIssues() {
+    healthIssues = healthIssues.filter(issue => !LOGIN_ISSUES.has(issue.code));
+}
+
+/**
+ * The startup problems that still hold. "Expired or revoked" and "a
+ * different app" were about a login that is gone once any new one is saved;
+ * missing scopes stay until a fresh login, since a renewal keeps the scopes.
+ */
+function currentHealthIssues() {
+    const login = loadTwitchToken().access_token || '';
+    return healthIssues
+        .filter(issue => !(['twitch_token_invalid', 'twitch_client_changed'].includes(issue.code) && login && login !== issue.login))
+        .map(({ login: _login, ...issue }) => issue);
 }
 
 function resetTwitchFlow() {
@@ -231,7 +290,7 @@ function buildStatus() {
     const customClientId = env.TWITCH_CLIENT_ID || process.env.TWITCH_CLIENT_ID || '';
 
     const status = {
-        issues: healthIssues,
+        issues: currentHealthIssues(),
         // A pre-existing install still pinned to its own Twitch app: it works,
         // but it misses out on the built-in app's tokenless setup.
         legacyClientId: Boolean(customClientId && customClientId !== DEFAULT_TWITCH_CLIENT_ID),
@@ -292,8 +351,9 @@ function createApp() {
                     flow.identity = await getTokenIdentity(result.accessToken, prompt.clientId);
                     flow.missingScopes = result.missingScopes;
                     flow.canRefresh = Boolean(result.refreshToken);
-                    // A fresh login has every scope, so the reminder to reconnect is done.
-                    healthIssues = healthIssues.filter(issue => issue.code !== 'twitch_sub_tiers_missing');
+                    // A fresh login has every scope and works, so every reminder
+                    // to reconnect is done.
+                    clearLoginIssues();
                     flow.state = 'complete';
                     notifyIfComplete();
                 })
@@ -887,6 +947,16 @@ function createApp() {
         }
     });
 
+    // A premade with its options as chosen in the picker, ready to draw.
+    app.post('/api/presets/:id/options', (req, res) => {
+        try {
+            const preset = themeStore.presetWithOptions(req.params.id, req.body?.choices);
+            res.json({ model: preset.model, page: themeStore.previewHtml(preset.model) });
+        } catch (err) {
+            themeError(res, err);
+        }
+    });
+
     // The editor previews against the real song when the widget server is up,
     // and against a sample track when it is not, so it always shows something.
     app.get('/api/themes-preview/song', async (req, res) => {
@@ -996,6 +1066,16 @@ function createApp() {
      * log names every viewer who has ever made a request, and it stays on this
      * machine.
      */
+    // A copy of the request log, to keep somewhere safe. It is the only record
+    // of every request; the stats and every year's recaps are read from it.
+    app.get('/api/stats/backup', (req, res) => {
+        const file = require('../services/history').HISTORY_FILE;
+        if (!fs.existsSync(file)) return res.status(404).json({ error: 'Nothing has been requested yet, so there is nothing to back up.' });
+        const now = new Date();
+        const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        res.download(file, `queueify-stats-${day}.jsonl`);
+    });
+
     app.get('/api/stats/overview', (req, res) => {
         try {
             res.json(analytics.getOverview());
@@ -1017,6 +1097,70 @@ function createApp() {
             res.json({ sessions: analytics.getSessions() });
         } catch (err) {
             res.status(500).json({ error: `Could not read the request log: ${err.message}` });
+        }
+    });
+
+    /*
+     * The reworked stats page and the recaps (services/insights.js). Same
+     * loopback guard as above: these name viewers too.
+     */
+    const insights = require('../services/insights');
+    const STAT_RANGES = new Set(['stream', 'month', 'year', 'all']);
+    // Song names and the rest come from Spotify each time, not the log.
+    const readLog = async (res, read) => {
+        await insights.prepare();
+        try {
+            const value = read();
+            if (value === null) return res.status(404).json({ error: 'Nothing recorded for that.' });
+            res.json(value);
+        } catch (err) {
+            res.status(500).json({ error: `Could not read the request log: ${err.message}` });
+        }
+    };
+
+    app.get('/api/insights', (req, res) => {
+        const range = STAT_RANGES.has(req.query.range) ? req.query.range : 'month';
+        readLog(res, () => insights.getStats(range));
+    });
+    app.get('/api/insights/viewer/:who', (req, res) => readLog(res, () => insights.getViewer(req.params.who)));
+    app.get('/api/recaps', (req, res) => readLog(res, () => insights.listRecaps()));
+    // A month or year still running has no recap yet, for anyone. Said
+    // apart from "nothing recorded", so the page can say when it opens.
+    const unlessLocked = (req, res, next) => {
+        if (!insights.recapLocked(req.params.period)) return next();
+        res.status(423).json({ error: 'Not over yet.', locked: true, unlocksAt: insights.periodBounds(req.params.period).to });
+    };
+    app.get('/api/recaps/:period', unlessLocked, (req, res) => readLog(res, () => insights.getRecap(req.params.period)));
+
+    // A finished recap the streamer has not opened yet, for the banner on
+    // every dashboard page. Opening any recap, dismissing the banner, or "yes"
+    // in chat stops every reminder - see services/recapNotices.js.
+    app.get('/api/recap-notices', (req, res) => {
+        try {
+            res.json({ ready: require('../services/recapNotices').forDashboard() });
+        } catch (err) {
+            res.json({ ready: [], error: err.message });
+        }
+    });
+    app.post('/api/recap-notices/seen', (req, res) => {
+        // Every one waiting, not only the one opened: a month and a year that
+        // finish together were announced together.
+        require('../services/recapNotices').markSeen(null, req.body?.how === 'opened' ? 'opened' : 'dashboard');
+        res.json({ ok: true });
+    });
+    app.get('/api/recaps/:period/viewer/:who', unlessLocked, (req, res) =>
+        readLog(res, () => insights.getViewerRecap(req.params.period, req.params.who)));
+
+    // Covers and labels for the albums the pages show. Spotify's links expire,
+    // so they are looked up when wanted rather than kept in the log.
+    app.get('/api/albums', async (req, res) => {
+        const ids = String(req.query.ids || '').split(',').filter(Boolean).slice(0, 100);
+        try {
+            const { getAlbums } = require('../spotify');
+            res.json({ albums: await getAlbums(ids) });
+        } catch (err) {
+            // A page without covers still works; it just shows its own art.
+            res.json({ albums: {}, error: err.message });
         }
     });
 

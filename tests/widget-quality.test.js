@@ -87,7 +87,7 @@ test('a theme with no stated size falls back to the documented one', async () =>
 
 test('re-checking without OBS says so instead of pretending', async () => {
     await withServer(async base => {
-        const res = await fetch(`${base}/api/widget/rematch`, { method: 'POST' });
+        const res = await fetch(`${base}/api/widget/rematch`, { method: 'POST', headers: { Origin: base } });
 
         assert.strictEqual(res.status, 400);
         assert.match((await res.json()).error, /OBS is not connected/);

@@ -41,6 +41,7 @@ const HELP = {
 
     active: { group: 'Playback', summary: 'Say what is playing right now.' },
     skip: { group: 'Playback', summary: 'Skip to the next track. Needs Spotify Premium and an active device.' },
+    recap: { group: 'Playback', summary: 'Get a link to your own recap of the year, for 14 days after it ends.' },
 
     topright: {
         group: 'Widget',

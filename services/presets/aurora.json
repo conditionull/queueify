@@ -8,7 +8,7 @@
   ],
   "order": 120,
   "model": {
-    "version": 10,
+    "version": 11,
     "label": "Aurora",
     "canvas": {
       "width": 680,
@@ -186,7 +186,8 @@
         "shadow": 0,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "rgba(0,0,0,0.55)"
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "countdown": false
       },
       {
         "type": "next",
@@ -249,7 +250,9 @@
         "blur": 0,
         "borderMode": "solid",
         "borderTo": "var(--album-vibrant)",
-        "bevel": 0
+        "bevel": 0,
+        "slant": 0,
+        "cut": null
       }
     ],
     "labels": [
@@ -279,7 +282,8 @@
         "shadow": 0,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "rgba(0,0,0,0.55)"
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "showFor": 0
       }
     ],
     "properties": {
@@ -295,6 +299,7 @@
         "pauseDuration": 7
       },
       "transition": "fade",
+      "transitionSpeed": 1,
       "perks": true,
       "milestone": {
         "enabled": true,
