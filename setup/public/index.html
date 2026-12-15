@@ -4,6 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Queueify Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap">
 <link rel="stylesheet" href="docus.css">
 <script src="docus.js"></script>
 <style>
@@ -100,25 +103,31 @@
   }
   .step-title {
     flex: 1; margin: 0;
-    font-size: 36px; line-height: 1.2; font-weight: 700;
+    font-family: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    font-size: 46px; line-height: 1.05; font-weight: 750; font-variation-settings: "wdth" 86;
     letter-spacing: -.01em; color: var(--ui-text-highlighted);
   }
   .view.optional .step-title::after {
     content: 'optional'; margin-left: 12px; position: relative; top: -.45em;
-    font-size: 12px; font-weight: 500; letter-spacing: 0;
+    font-family: var(--font-sans); font-size: 12px; font-weight: 500; letter-spacing: 0;
+    font-variation-settings: normal;
     color: var(--ui-text-muted); background: var(--ui-bg-elevated);
-    border-radius: 6px; padding: 2px 7px;
+    border-radius: 999px; padding: 2px 9px;
   }
-  .view .d-eyebrow { margin-bottom: 8px; }
 
   /* The status of the section you are looking at, as a badge rather than a
      line of small print. */
   .step-state {
-    flex: none; font-size: 12px; font-weight: 500;
+    flex: none; display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 500;
     color: var(--muted); background: var(--ui-bg-elevated);
-    border: 1px solid var(--border-soft); border-radius: 6px;
-    padding: 3px 9px;
+    border: 1px solid var(--border-soft); border-radius: 999px;
+    padding: 4px 12px 4px 10px;
   }
+  .step-head > .step-state::before {
+    content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--faint, #9ca3af);
+  }
+  .view.done .step-head > .step-state::before { background: var(--ui-success); }
   .step-state:empty { display: none; }
   .view.done .step-state {
     color: var(--ui-success-text);
@@ -127,6 +136,35 @@
   }
 
   .step-body { padding: 0; }
+
+  /* Each step's own color, and its icon large and blurred behind the title,
+     like the light behind a recap. Still, so it costs nothing. */
+  html, body { overflow-x: clip; }
+  .view { position: relative; isolation: isolate; }
+  .step-art {
+    position: absolute; z-index: -1; pointer-events: none;
+    top: -36px; right: -30px; width: 300px; height: 300px;
+    color: var(--step, var(--ui-primary)); opacity: .2; filter: blur(16px);
+    transform: rotate(-10deg);
+  }
+  html:not(.light) .step-art { opacity: .26; }
+  .step-head { position: relative; }
+  .step-head::after {
+    content: ''; position: absolute; left: 0; bottom: -1px; width: 72px; height: 3px; border-radius: 3px;
+    background: var(--step, var(--ui-primary));
+  }
+
+  /* Roomier fields and buttons on the steps, where people fill things in. */
+  .step-body input, .step-body select {
+    min-height: 42px; padding: 9px 12px; border-radius: 10px; font-size: 15px;
+    background: color-mix(in srgb, var(--ui-bg) 82%, transparent);
+  }
+  .step-body label { font-weight: 600; color: var(--ui-text-highlighted); }
+  .step-body .row > button, .next-bar button { min-height: 40px; padding: 8px 18px; border-radius: 10px; font-size: 15px; }
+  .next-bar {
+    border-radius: 14px; padding: 14px 14px 14px 18px;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+  }
 
   /* Where to go once this one is finished, so the page still leads the way
      without stacking every section on top of each other. */
@@ -138,7 +176,8 @@
   .next-bar .next-text { flex: 1; font-size: 14px; color: var(--muted); }
   .next-bar .next-text strong { color: var(--ui-text-highlighted); font-weight: 600; }
 
-  .step-body p { margin: 0 0 16px; color: var(--text); font-size: 16px; line-height: 1.75; }
+  .step-body p { margin: 0 0 16px; color: var(--text); font-size: 16px; line-height: 1.75; max-width: 64ch; }
+  .step-body p.aside { margin: 14px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
   .step-body p.tight { margin-bottom: 8px; }
   .step-body ol { margin: 0 0 16px; padding-left: 20px; color: var(--text); font-size: 16px; line-height: 1.75; }
   .step-body li { margin-bottom: 4px; }
@@ -204,39 +243,29 @@
 
   /* Notes are the docs site's callouts: ::warning by default */
   .note {
-    font-size: 14px; line-height: 1.6; border-radius: 6px; padding: 10px 14px; margin-top: 16px;
-    color: var(--ui-warning-text);
-    background: color-mix(in srgb, var(--ui-warning) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--ui-warning) 25%, transparent);
+    --tone: var(--ui-warning);
+    font-size: 14px; line-height: 1.6; border-radius: 12px; padding: 12px 16px 12px 18px; margin-top: 16px;
+    color: var(--ui-text); max-width: 64ch; position: relative;
+    background: color-mix(in srgb, var(--tone) 8%, transparent);
+    border: 0; box-shadow: inset 3px 0 0 var(--tone);
   }
-  .note.bad {
-    color: var(--ui-error-text);
-    background: color-mix(in srgb, var(--ui-error) 10%, transparent);
-    border-color: color-mix(in srgb, var(--ui-error) 25%, transparent);
-  }
-  .note.good {
-    color: var(--ui-success-text);
-    background: color-mix(in srgb, var(--ui-success) 10%, transparent);
-    border-color: color-mix(in srgb, var(--ui-success) 25%, transparent);
-  }
+  .note.bad { --tone: var(--ui-error); }
+  .note.good { --tone: var(--ui-success); }
   /* An aside inside a note needs its own line, or it runs straight on from
      the sentence before it */
   .note .why { display: block; margin-top: 4px; font-size: 13px; opacity: .85; }
   .note a, .banner a { color: inherit; text-decoration: underline; }
+  .note.good, .note.good strong { color: var(--ui-text); }
   .note code, .banner code { color: inherit; background: transparent; border-color: currentColor; }
 
   .banner {
-    border-radius: 8px; padding: 14px 16px; margin-bottom: 24px;
-    font-size: 14px; line-height: 1.6;
-    color: var(--ui-warning-text);
-    background: color-mix(in srgb, var(--ui-warning) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--ui-warning) 25%, transparent);
+    --tone: var(--ui-warning);
+    border-radius: 14px; padding: 16px 18px 16px 20px; margin-bottom: 24px;
+    font-size: 14px; line-height: 1.6; color: var(--ui-text);
+    background: color-mix(in srgb, var(--tone) 9%, transparent);
+    border: 0; box-shadow: inset 3px 0 0 var(--tone);
   }
-  .banner.bad {
-    color: var(--ui-error-text);
-    background: color-mix(in srgb, var(--ui-error) 10%, transparent);
-    border-color: color-mix(in srgb, var(--ui-error) 25%, transparent);
-  }
+  .banner.bad { --tone: var(--ui-error); }
   .banner strong { display: block; margin-bottom: 4px; color: var(--ui-text-highlighted); font-size: 15px; font-weight: 600; }
   .banner ul { margin: 6px 0 0; padding-left: 18px; }
   .banner button { margin-top: 12px; }
@@ -446,23 +475,49 @@
      on one line with what to do with it. A centered box with room to spare on
      every side looked like it had drifted off the page. */
   .final {
-    display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px;
-    margin-top: 32px; padding: 16px 18px;
-    border: 1px solid color-mix(in srgb, var(--ui-success) 25%, transparent); border-radius: 6px;
-    background: color-mix(in srgb, var(--ui-success) 6%, transparent);
+    position: relative; isolation: isolate; overflow: hidden;
+    display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px;
+    margin-top: 32px; padding: 22px 22px 20px;
+    border-radius: 18px;
+    /* A border that fades green to teal, drawn as a padded gradient. */
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--ui-bg), var(--ui-bg)) padding-box,
+      linear-gradient(120deg, color-mix(in srgb, var(--ui-success) 70%, transparent), color-mix(in srgb, #22d3ee 45%, transparent) 60%, var(--border-soft)) border-box;
   }
-  .final-icon { width: 20px; height: 20px; margin-top: 1px; color: var(--ui-success-text); }
+  /* A soft wash of light from the corner, like the recaps. */
+  .final::before {
+    content: ''; position: absolute; z-index: -1; inset: -40% 40% 30% -20%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--ui-success) 22%, transparent), transparent);
+    pointer-events: none;
+  }
+  .final-icon {
+    width: 44px; height: 44px; padding: 10px; border-radius: 50%; box-sizing: border-box;
+    color: #04130a; background: var(--ui-success); stroke-width: 2.6;
+  }
   .final-body { min-width: 0; }
-  .final h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--ui-text-highlighted); }
-  .final p { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
-  .url { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .url input { font-family: var(--font-mono); width: 260px; max-width: 100%; flex: 0 1 auto; }
-  .dims { font-size: 13px; color: var(--faint); margin-left: 4px; }
-  .final p.close-hint {
-    margin: 14px 0 0; padding-top: 12px;
-    border-top: 1px solid color-mix(in srgb, var(--ui-success) 18%, transparent);
-    font-size: 13px; color: var(--muted);
+  .final h2 {
+    margin: 2px 0 4px; font-family: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    font-size: 26px; line-height: 1.1; font-weight: 750; font-variation-settings: "wdth" 88; color: var(--ui-text-highlighted);
   }
+  .final p { color: var(--muted); margin: 0 0 14px; font-size: 14.5px; }
+  /* The address and its Copy button as one control. */
+  .url {
+    display: flex; align-items: stretch; max-width: 460px;
+    border: 1px solid var(--ui-border-accented); border-radius: 12px; overflow: hidden;
+    background: var(--ui-bg-elevated);
+  }
+  .url input {
+    flex: 1 1 auto; min-width: 0; width: auto; border: 0; border-radius: 0; box-shadow: none !important;
+    background: transparent; padding: 11px 14px; font-family: var(--font-mono); font-size: 15px;
+  }
+  .url button#btn-copy {
+    flex: none; border-radius: 0; padding: 0 20px; min-height: 46px; font-size: 15px; font-weight: 600;
+    background: var(--ui-primary); color: var(--ui-on-primary, #04130a);
+  }
+  .url button#btn-copy:hover { background: var(--accent-hover, var(--ui-primary)); }
+  .dims { display: block; margin-top: 8px; font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .final p.close-hint { margin: 16px 0 0; font-size: 13px; color: var(--faint); }
 
   /* What's new */
 
@@ -557,7 +612,7 @@
   }
 
   @media (max-width: 860px) {
-    .step-title { font-size: 30px; }
+    .step-title { font-size: 36px; }
   }
 </style>
 </head>
@@ -585,8 +640,8 @@
     <div class="pane-inner">
       <div id="banner" class="hidden"></div>
 
-  <section class="view" id="step-twitch">
-    <p class="d-eyebrow">Setup</p>
+  <section class="view" id="step-twitch" style="--step: #9146ff">
+    <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 3.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H10l-5 4v-4H4A1.5 1.5 0 0 1 2.5 15V5A1.5 1.5 0 0 1 4 3.5z"/></svg>
     <div class="step-head">
       <h1 class="step-title">Twitch</h1>
       <div class="step-state" id="state-twitch">Checking…</div>
@@ -599,7 +654,7 @@
           <input id="broadcaster" placeholder="yourchannel" autocomplete="off" spellcheck="false" title="The channel Queueify reads chat from - your Twitch name, without the @" />
         </div>
         <div class="row"><button id="btn-twitch" title="Opens Twitch so you can approve Queueify. Nothing to copy or paste.">Connect Twitch</button></div>
-        <div class="note">Approve with your broadcaster account, or an account that mods your channel — channel point redemptions need that.</div>
+        <p class="aside">Approve with your own account, or one that mods your channel. Channel points need that.</p>
       </div>
 
       <div id="twitch-pending" class="hidden">
@@ -615,8 +670,8 @@
     </div>
   </section>
 
-  <section class="view" id="step-spotify">
-    <p class="d-eyebrow">Setup</p>
+  <section class="view" id="step-spotify" style="--step: #1db954">
+    <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M9 17.5V5.2l11-2.2v12"/><circle fill="currentColor" cx="6" cy="17.5" r="3.2"/><circle fill="currentColor" cx="17" cy="15" r="3.2"/></svg>
     <div class="step-head">
       <h1 class="step-title">Spotify</h1>
       <div class="step-state" id="state-spotify">Checking…</div>
@@ -644,30 +699,29 @@
     </div>
   </section>
 
-  <section class="view optional" id="step-reward">
-    <p class="d-eyebrow">Setup</p>
+  <section class="view optional" id="step-reward" style="--step: #f5b400">
+    <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7z"/></svg>
     <div class="step-head">
       <h1 class="step-title">Channel point reward</h1>
       <div class="step-state" id="state-reward">Checking…</div>
     </div>
     <div class="step-body">
-      <p>A channel point reward viewers can redeem to request a song, instead of typing
-      <code>!q</code>. You can restyle it in your Creator Dashboard afterwards.</p>
-      <p>Skip this if you like - Queueify runs on chat requests alone. Channel points need an
-      Affiliate or Partner channel, so the button below will not work without one.</p>
-      <div class="row"><button id="btn-reward" disabled title="Creates the channel point reward viewers redeem to request a song">Create reward</button></div>
+      <p>A reward viewers redeem to request a song, instead of typing <code>!q</code>. You can
+      restyle it in your Creator Dashboard afterwards.</p>
+      <p class="aside">Needs an Affiliate or Partner channel. Skip it and chat requests still work.</p>
+      <div class="row" style="margin-top:16px"><button id="btn-reward" disabled title="Creates the channel point reward viewers redeem to request a song">Create reward</button></div>
       <div id="reward-notes"></div>
     </div>
   </section>
 
-  <section class="view optional" id="step-obs">
-    <p class="d-eyebrow">Setup</p>
+  <section class="view optional" id="step-obs" style="--step: #4f8cff">
+    <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="2.5" y="3.5" width="19" height="13" rx="2.5"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 17v4"/></svg>
     <div class="step-head">
       <h1 class="step-title">OBS</h1>
       <div class="step-state" id="state-obs">Checking…</div>
     </div>
     <div class="step-body">
-      <p>Only needed for the <code>!tr</code> / <code>!bc</code> commands that move the widget. Enable it in OBS under <strong>Tools → WebSocket Server Settings</strong>, then paste the connect info here.</p>
+      <p>Only needed for <code>!tr</code> and <code>!bc</code>, which move the widget. Turn it on in OBS under <strong>Tools → WebSocket Server Settings</strong>, then paste the connect info here.</p>
       <div class="grid2">
         <div class="field">
           <label for="obs-ip">IP</label>
@@ -698,17 +752,15 @@
       <div id="obs-notes"></div>
 
       <div class="quality">
-        <p class="hint" id="quality-hint">Queueify keeps the widget sharp on its own: it renders
-        the design at full size and lets OBS place it, so nothing is stretched or squashed. Resize
-        the widget by dragging it in OBS - it follows.</p>
+        <p class="hint" id="quality-hint">Resize the widget by dragging it in OBS. It stays sharp at any size.</p>
         <div class="row"><button class="ghost" id="btn-quality" title="Re-check the widget's size in OBS and reload it">Re-check the widget in OBS</button></div>
         <div id="quality-notes"></div>
       </div>
     </div>
   </section>
 
-  <section class="view optional" id="step-canvas">
-    <p class="d-eyebrow">Setup</p>
+  <section class="view optional" id="step-canvas" style="--step: #ff4f9a">
+    <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="2.5" y="4" width="19" height="16" rx="3"/><path fill="var(--ui-bg, #fff)" d="M10 8.5v7l6-3.5z"/></svg>
     <div class="step-head">
       <h1 class="step-title">Canvas videos</h1>
       <div class="step-state" id="state-canvas">Checking…</div>
@@ -738,8 +790,8 @@
     </div>
   </section>
 
-  <section class="view" id="step-themes">
-    <p class="d-eyebrow">Your bot</p>
+  <section class="view" id="step-themes" style="--step: #a855f7">
+    <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><circle fill="currentColor" cx="9" cy="9" r="5.5" opacity=".9"/><circle fill="currentColor" cx="15" cy="9" r="5.5" opacity=".7"/><circle fill="currentColor" cx="12" cy="14.5" r="5.5" opacity=".55"/></svg>
     <div class="step-head">
       <h1 class="step-title">Widget themes</h1>
       <div class="step-state" id="state-themes"></div>
@@ -772,8 +824,8 @@
     </div>
   </section>
 
-  <section class="view" id="step-commands">
-    <p class="d-eyebrow">Your bot</p>
+  <section class="view" id="step-commands" style="--step: #22c1c3">
+    <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 6l6 6-6 6M12.5 18H20"/></svg>
     <div class="step-head">
       <h1 class="step-title">Chat commands</h1>
       <div class="step-state" id="state-commands"></div>
@@ -786,8 +838,8 @@
     </div>
   </section>
 
-  <section class="view" id="step-changelog">
-    <p class="d-eyebrow">Your bot</p>
+  <section class="view" id="step-changelog" style="--step: #f97316">
+    <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17.4 5.9 20.9l1.5-6.8L2.2 9.5l6.9-.7z"/></svg>
     <div class="step-head">
       <h1 class="step-title">What's new</h1>
       <div class="step-state" id="state-changelog"></div>
@@ -805,14 +857,14 @@
     <svg class="final-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
     <div class="final-body">
-      <h2 id="final-title">You are all set</h2>
-      <p id="final-sub">Add this as a Browser source in OBS:</p>
+      <h2 id="final-title">You're all set</h2>
+      <p id="final-sub">Add this as a Browser source in OBS.</p>
       <div class="url">
-        <input id="widget-url" readonly value="http://localhost:3001" />
-        <button class="ghost" id="btn-copy" title="Copy the widget address for your OBS browser source">Copy</button>
-        <span class="dims" id="dims">Width 680 &nbsp;·&nbsp; Height 192</span>
+        <input id="widget-url" readonly value="http://localhost:3001" aria-label="Widget address" />
+        <button id="btn-copy" title="Copy the widget address for your OBS browser source">Copy</button>
       </div>
-      <p class="close-hint hidden" id="close-hint">Nothing else to do here — this page stays at this address for later changes.</p>
+      <span class="dims" id="dims">Width 680, height 192</span>
+      <p class="close-hint hidden" id="close-hint">Nothing else to do here. This page stays at this address for later changes.</p>
     </div>
   </section>
     </div>
@@ -866,8 +918,8 @@ function botStarting() {
   clearInterval(twitchTimer);
   clearInterval(spotifyTimer);
   $('final-title').textContent = 'Queueify is running';
-  $('final-sub').textContent = 'Add this as a Browser source in OBS:';
-  $('close-hint').textContent = 'The bot is running in your terminal. Leave this page open or come back to it any time — changes apply without restarting.';
+  $('final-sub').textContent = 'Add this as a Browser source in OBS.';
+  $('close-hint').textContent = 'The bot is running in your terminal. Come back to this page any time. Changes apply without restarting.';
   $('close-hint').classList.remove('hidden');
   setupFinished = true;
   updateFinalCard();
@@ -989,15 +1041,15 @@ async function refreshStatus() {
   updateNextBar();
 
   $('widget-url').value = status.widget.url;
-  $('dims').innerHTML = 'Width ' + status.widget.width + ' &nbsp;·&nbsp; Height ' + status.widget.height +
-    (status.widget.renderScale !== 1 ? ' &nbsp;·&nbsp; drawn at ' + status.widget.renderScale + 'x' : '');
+  $('dims').textContent = 'Width ' + status.widget.width + ', height ' + status.widget.height +
+    (status.widget.renderScale !== 1 ? ', drawn at ' + status.widget.renderScale + 'x' : '');
 
 
   if (status.complete) {
     sawComplete = true;
     setupFinished = true;
     updateFinalCard();
-    $('final-sub').textContent = 'Add this as a Browser source in OBS:';
+    $('final-sub').textContent = 'Add this as a Browser source in OBS.';
     $('close-hint').classList.remove('hidden');
   }
 

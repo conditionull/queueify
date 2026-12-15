@@ -5,6 +5,27 @@ What has changed in Queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 44.8.0
+
+### New
+
+- **Press Enter in the terminal to show the widget and dashboard links again.** Type `o` and
+  press Enter to open the dashboard
+- **The terminal tab's title shows the dashboard link**
+
+### Changed
+
+- **New look for the Setup pages, the Admin panel, and the effect picker viewers open from
+  `!fx`**
+- **Admin panel → Settings:** Queue, Chat requests, Channel points, and Subs only are at the top.
+  Click one to turn it on or off
+- **Explanations in the Admin panel are behind a ?.** Hover or tap it to read one
+- **Admin panel → Commands:** type a word and press Enter to add it to a command. Click its × to
+  remove it
+- **Admin panel → Chat messages:** messages are grouped and folded. Click a group to open it
+  - Click a placeholder like `{{username}}` under a message to put it where the cursor is
+  - **Reset** shows only on messages you've changed
+
 ## 44.7.0
 
 ### New

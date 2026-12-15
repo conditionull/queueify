@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Queueify Admin</title>
 <link rel="stylesheet" href="docus.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap">
 <script src="docus.js"></script>
 <style>
   /* The page's own names for things, pointed at the docs site's palette in
@@ -24,6 +27,8 @@
     --amber: var(--ui-warning-text);
     --red: var(--ui-error);
     --radius: 8px;
+    /* The recaps' and Stats page's face, for titles and the numbers that matter */
+    --display: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   }
 
   * { box-sizing: border-box; }
@@ -62,15 +67,11 @@
     padding-bottom: 28px; margin-bottom: 28px;
     border-bottom: 1px solid var(--line-soft);
   }
-  .page-head::before {
-    content: 'Admin panel'; display: block; margin-bottom: 8px;
-    font-size: 14px; font-weight: 600; color: var(--ui-primary);
-  }
   .page-head h1 {
-    margin: 0; font-size: 36px; line-height: 1.2; font-weight: 700;
-    letter-spacing: -.01em; color: var(--ui-text-highlighted);
+    margin: 0; font-family: var(--display); font-size: 46px; line-height: 1.05; font-weight: 750;
+    font-variation-settings: "wdth" 86; letter-spacing: -.02em; color: var(--ui-text-highlighted);
   }
-  .page-head p { margin: 14px 0 0; color: var(--muted); font-size: 18px; line-height: 1.55; max-width: 62ch; }
+  .page-head p { margin: 10px 0 0; color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 62ch; }
 
   /* ------------------------------------------------------------- cards */
 
@@ -86,7 +87,11 @@
     border-bottom: 1px solid var(--line-soft);
     display: flex; align-items: baseline; gap: 10px;
   }
-  .card > header h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ui-text-highlighted); }
+  .card > header h2 {
+    margin: 0; font-family: var(--display); font-size: 19px; font-weight: 650;
+    font-variation-settings: "wdth" 90; color: var(--ui-text-highlighted);
+  }
+  .card > header { align-items: center; }
   .card > header .sub { color: var(--faint); font-size: 13px; }
   .card .body { padding: 6px 18px 16px; }
 
@@ -281,6 +286,134 @@
   .card > header { padding-inline: var(--d-gutter); background: color-mix(in srgb, var(--ui-bg-elevated) 35%, transparent); }
   .card .body { padding-inline: var(--d-gutter); }
 
+  /* ---------------------------------------------------------- settings */
+
+  /* The four switches flipped mid-stream: each says its state in a word. */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 28px 0 30px; }
+  .tile {
+    display: grid; gap: 2px; padding: 14px 16px 13px;
+    border: 1px solid var(--line); border-radius: 14px; cursor: pointer;
+    transition: border-color .18s, background .18s;
+  }
+  .tile:hover { border-color: var(--ui-border-accented); }
+  .tile.on {
+    border-color: color-mix(in srgb, var(--ui-primary) 45%, transparent);
+    background: color-mix(in srgb, var(--ui-primary) 7%, transparent);
+  }
+  .tile-top { display: flex; align-items: center; gap: 8px; }
+  .tile-name { flex: 1; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+  .tile-state {
+    font-family: var(--display); font-size: 34px; line-height: 1.15; font-weight: 700;
+    font-variation-settings: "wdth" 82; letter-spacing: -.01em; color: var(--faint);
+    transition: color .18s;
+  }
+  .tile.on .tile-state { color: var(--ui-text-highlighted); }
+  .tile-cmd { font-family: var(--font-mono); font-size: 11.5px; color: var(--faint); }
+  .tile-note { display: flex; align-items: center; gap: 12px; margin: -16px 0 30px; }
+  .tile-note label { display: flex; align-items: center; gap: 6px; flex: none; font-size: 13.5px; color: var(--muted); }
+  .tile-note input { max-width: 280px; }
+
+  /* A heading on the left, its settings on the right, like a form on paper. */
+  .group {
+    display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 32px;
+    padding: 24px 0; border-top: 1px solid var(--line-soft);
+  }
+  .group-head h2 {
+    margin: 0; font-family: var(--display); font-size: 21px; font-weight: 650;
+    font-variation-settings: "wdth" 90; color: var(--ui-text-highlighted);
+  }
+  .group-head span { display: block; margin-top: 2px; font-size: 13px; color: var(--faint); }
+  .group-body > .row:first-child { padding-top: 4px; }
+
+  .limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .limit { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+  .limit-name { font-size: 13.5px; font-weight: 500; color: var(--muted); }
+  .limit-words {
+    font-family: var(--display); font-size: 30px; line-height: 1.15; font-weight: 700;
+    font-variation-settings: "wdth" 82; color: var(--ui-text-highlighted);
+  }
+  .limit .stepper { justify-self: start; margin-top: 6px; }
+  .limit .stepper input { width: 74px; padding-block: 6px; }
+  .limit-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--faint); }
+
+  .cmd {
+    font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
+    background: var(--surface-2); border-radius: 5px; padding: 1px 6px;
+  }
+  .help {
+    flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%;
+    border: 1px solid var(--ui-border-accented); background: none; color: var(--faint);
+    font: 700 11px/1 var(--font-sans); cursor: help;
+  }
+  .help:hover, .help:focus-visible { color: var(--ui-text-highlighted); border-color: var(--ui-primary); outline: none; }
+  .blurb { margin: 12px 0 6px; max-width: 64ch; font-size: 13.5px; color: var(--muted); }
+  .group + details.card.fold { margin-top: 8px; border-top-width: 1px; }
+
+  .row .name .help { vertical-align: 1px; margin-left: 2px; }
+  .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles-after:empty { display: none; }
+  .tiles-after { margin: -16px 0 24px; }
+
+  /* Quiet text buttons: there when wanted, not shouting on every row. */
+  button.quiet {
+    background: none; border: 0; padding: 4px 6px; border-radius: 6px; cursor: pointer;
+    font: inherit; font-size: 12.5px; color: var(--faint);
+  }
+  button.quiet:hover, button.quiet:focus-visible { color: var(--ui-text-highlighted); background: var(--surface-2); outline: none; }
+  button.wait-set {
+    border: 1px solid color-mix(in srgb, var(--ui-primary) 45%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--ui-primary) 9%, transparent); color: var(--ui-text-highlighted);
+    padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+
+  /* --------------------------------------------------------- commands */
+
+  .command {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto; gap: 18px; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid var(--line-soft);
+  }
+  .command:last-child { border-bottom: 0; }
+  .group-body > .command:first-child { padding-top: 2px; }
+  .command-name b { display: block; font-family: var(--font-mono); font-size: 14px; color: var(--ui-text-highlighted); }
+  .command-name span { display: block; margin-top: 2px; font-size: 13px; color: var(--faint); }
+  .command-actions { display: flex; align-items: center; gap: 4px; justify-content: flex-end; min-width: 132px; }
+  .alias-box {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 36px; padding: 4px 6px;
+    border: 1px solid var(--line); border-radius: 8px; cursor: text;
+  }
+  .alias-box:focus-within { border-color: var(--ui-primary); }
+  .alias-box input {
+    flex: 1 1 60px; min-width: 60px; width: auto; border: 0; padding: 3px 4px; background: none; box-shadow: none !important;
+    font-family: var(--font-mono); font-size: 13px;
+  }
+
+  /* --------------------------------------------------------- messages */
+
+  .message { display: grid; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+  .message:last-child { border-bottom: 0; }
+  .message-name { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+  .message textarea { min-height: 0; resize: none; overflow: hidden; }
+  .message-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .message-foot .quiet { margin-left: auto; }
+  button.slot {
+    font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); cursor: pointer;
+    background: var(--surface-2); border: 1px solid transparent; border-radius: 5px; padding: 1px 6px;
+  }
+  button.slot:hover, button.slot:focus-visible { color: var(--ui-text-highlighted); border-color: var(--ui-border-accented); outline: none; }
+  details.card.fold .body > .message:first-child { padding-top: 4px; }
+
+  @media (max-width: 860px) {
+    .command { grid-template-columns: 1fr; gap: 8px; }
+    .command-actions { justify-content: flex-start; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tile-note { flex-wrap: wrap; }
+    .group { grid-template-columns: 1fr; gap: 10px; }
+    .limits { grid-template-columns: 1fr; }
+    /* A switch stays beside its name, the way a phone's own settings do. */
+    .row.switch { grid-template-columns: minmax(0, 1fr) auto; }
+    .row.switch .control { justify-content: flex-end; }
+  }
+
   /* ---------------------------------------------------- viewer rewards */
 
   .fx-stage { position: relative; height: 150px; margin: 14px 0 4px; }
@@ -300,7 +433,7 @@
   }
   .fx-groups, .fx-allowed { display: grid; gap: 10px; padding: 12px 0 8px; }
   .fx-group { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: start; }
-  .fx-group-label { padding-top: 6px; font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+  .fx-group-label { padding-top: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .fx-group-label.style-group { margin: 14px 0 2px; padding: 0; }
   .fx-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
   @media (max-width: 640px) { .fx-group { grid-template-columns: 1fr; gap: 4px; } }
@@ -322,7 +455,10 @@
   details.card.fold > summary::-webkit-details-marker { display: none; }
   details.card.fold > summary::before { content: '›'; color: var(--faint); transition: rotate .15s; display: inline-block; }
   details.card.fold[open] > summary::before { rotate: 90deg; }
-  details.card.fold > summary h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ui-text-highlighted); }
+  details.card.fold > summary h2 {
+    margin: 0; font-family: var(--display); font-size: 19px; font-weight: 650;
+    font-variation-settings: "wdth" 90; color: var(--ui-text-highlighted);
+  }
   details.card.fold > summary .sub { color: var(--faint); font-size: 13px; }
   .sub-defaults { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .sub-default { display: grid; gap: 6px; }
@@ -497,7 +633,9 @@ function row(name, why, control) {
 
   const label = document.createElement('div');
   label.className = 'name';
-  label.innerHTML = escapeHtml(name) + (why ? '<span class="why">' + escapeHtml(why) + '</span>' : '');
+  label.textContent = name;
+  // The explanation waits behind a ?, so the page shows names, not paragraphs.
+  if (why) label.append(' ', help(why));
 
   const holder = document.createElement('div');
   holder.className = 'control';
@@ -514,8 +652,8 @@ function card(title, sub) {
   element.className = 'card';
 
   const header = document.createElement('header');
-  header.innerHTML = '<h2>' + escapeHtml(title) + '</h2>' +
-    (sub ? '<span class="sub">' + escapeHtml(sub) + '</span>' : '');
+  header.innerHTML = '<h2>' + escapeHtml(title) + '</h2>';
+  if (sub) header.appendChild(help(sub));
 
   const body = document.createElement('div');
   body.className = 'body';
@@ -545,22 +683,95 @@ async function renderSettings() {
 
   const view = $('view');
   view.innerHTML = '';
-  view.appendChild(pageHead('Settings',
-    'How the queue behaves, who may move the widget, and who is ignored. Everything here takes effect immediately - the same values the chat commands change.'));
+  view.appendChild(pageHead('Settings', 'How requests work on your channel. Changes apply once you save them.'));
 
-  const queue = card('Queue', 'Also settable with !delay, !repeatdelay, !duration, !subonly');
+  const draft = state.draft.settings.queue;
+  const fields = data.fields;
+  const placed = new Set();
+  const take = key => { placed.add(key); return fields[key]; };
 
-  for (const [key, field] of Object.entries(data.fields)) {
-    const draft = state.draft.settings.queue;
-
-    if (field.type === 'boolean') {
-      queue.body.appendChild(row(field.label, field.hint || '', toggle(draft[key], value => {
+  // --- the four switches flipped mid-stream ------------------------------
+  // Their state is the first thing anyone looks for, so each one says it in
+  // a word rather than only by where a dot sits.
+  const tiles = document.createElement('div');
+  tiles.className = 'tiles';
+  const note = noteRow();
+  for (const [key, name, on, off, commands] of [
+    ['queueEnabled', 'Queue', 'Open', 'Closed', '!qon, !qoff'],
+    ['chatEnabled', 'Chat requests', 'On', 'Off', '!chaton, !chatoff'],
+    ['redeemsEnabled', 'Channel points', 'On', 'Off', '!redeemon, !redeemoff'],
+    ['subOnly', 'Subs only', 'On', 'Off', '!subonly']
+  ]) {
+    const field = take(key);
+    if (!field) continue;
+    const tile = makeTile({
+      name, on, off, foot: commands, hint: field.hint, label: field.label, checked: draft[key],
+      onChange: value => {
         draft[key] = value;
+        if (key === 'subOnly') note.classList.toggle('hidden', !value);
         markChanged();
-      })));
-      continue;
-    }
+      }
+    });
+    if (key === 'subOnly') note.classList.toggle('hidden', !draft[key]);
+    tiles.appendChild(tile);
+  }
+  view.appendChild(tiles);
+  view.appendChild(note);
 
+  /** The reward note only matters while subs only is on, so it waits under the tiles until then. */
+  function noteRow() {
+    const field = fields.subOnlySuffix;
+    const holder = document.createElement('div');
+    holder.className = 'tile-note hidden';
+    if (!field) return holder;
+    placed.add('subOnlySuffix');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = draft.subOnlySuffix;
+    input.maxLength = field.maxLength;
+    input.addEventListener('input', () => {
+      draft.subOnlySuffix = input.value;
+      markChanged();
+    });
+    const label = document.createElement('label');
+    label.textContent = field.label;
+    label.append(help(field.hint || ''));
+    holder.append(label, input);
+    return holder;
+  }
+
+  // --- the three limits, side by side, in words as well as seconds -----
+  const limits = group('Limits', 'How often, and how long');
+  const grid = document.createElement('div');
+  grid.className = 'limits';
+  for (const [key, command] of [['cooldownSeconds', '!delay'], ['repeatBlockSeconds', '!repeatdelay'], ['maxSongLength', '!duration']]) {
+    const field = take(key);
+    if (!field) continue;
+    grid.appendChild(limit(key, field, command));
+  }
+  limits.body.appendChild(grid);
+  view.appendChild(limits);
+
+  // --- everything else, a few switches per heading -----------------------
+  const sections = [
+    ['Songs', 'What gets in', ['allowExplicit', 'blockQueuedSongs'], { allowExplicit: '!explicit' }],
+    ['In chat', 'What the bot says', ['announceRequests', 'sayWaitTime'], {}],
+    ['Recaps', 'After the year is over', ['recapLinks'], {}]
+  ];
+  // Anything new the server adds still shows up, under More, instead of vanishing.
+  const rest = Object.keys(fields).filter(key => !placed.has(key) && !sections.some(section => section[2].includes(key)));
+  if (rest.length) sections.push(['More', '', rest, {}]);
+  for (const [title, sub, keys, commands] of sections) {
+    const section = group(title, sub);
+    for (const key of keys) {
+      const field = take(key);
+      if (!field) continue;
+      section.body.appendChild(switchRow(key, field, commands[key]));
+    }
+    if (section.body.children.length) view.appendChild(section);
+  }
+
+  function switchRow(key, field, command) {
     if (field.type === 'text') {
       const input = document.createElement('input');
       input.type = 'text';
@@ -570,35 +781,60 @@ async function renderSettings() {
         draft[key] = input.value;
         markChanged();
       });
-      queue.body.appendChild(row(field.label, field.hint || '', input));
-      continue;
+      return row(field.label, '', [input, ...(field.hint ? [help(field.hint)] : [])]);
     }
+    if (field.type !== 'boolean') return limit(key, field, command);
+    const control = toggle(draft[key], value => {
+      draft[key] = value;
+      markChanged();
+    });
+    const parts = [];
+    if (command) {
+      const chip = document.createElement('span');
+      chip.className = 'cmd';
+      chip.textContent = command;
+      parts.push(chip);
+    }
+    if (field.hint) parts.push(help(field.hint));
+    parts.push(control);
+    const element = row(field.label, '', parts);
+    element.classList.add('switch');
+    return element;
+  }
+
+  function limit(key, field, command) {
+    const box = document.createElement('div');
+    box.className = 'limit';
+    const name = document.createElement('span');
+    name.className = 'limit-name';
+    name.textContent = field.label;
+    const words = document.createElement('span');
+    words.className = 'limit-words';
 
     const stepper = document.createElement('div');
     stepper.className = 'stepper';
-
     const input = document.createElement('input');
     input.type = 'number';
     input.value = draft[key];
     input.min = field.min;
     input.max = field.max;
-
+    input.setAttribute('aria-label', field.label + ', in ' + (field.unit || 'seconds'));
+    const say = () => { words.textContent = inWords(Number(input.value), key); };
     const set = value => {
       const next = Math.max(field.min, Math.min(field.max, Math.round(value)));
       if (!Number.isFinite(next)) return;
-
       input.value = next;
       draft[key] = next;
+      say();
       markChanged();
     };
-
     input.addEventListener('input', () => {
       draft[key] = Number(input.value);
+      say();
       markChanged();
     });
     // Whatever was typed is pulled back inside the limits once they leave it.
     input.addEventListener('change', () => set(Number(input.value)));
-
     const nudge = (label, delta, hint) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -609,38 +845,36 @@ async function renderSettings() {
       holdRepeat(button, steps => set(Number(input.value) + delta * steps));
       return button;
     };
-
     stepper.append(nudge('−', -1, 'Less'), input, nudge('+', 1, 'More'));
 
-    const unit = document.createElement('span');
-    unit.className = 'unit';
-    unit.textContent = field.unit || '';
-
-    queue.body.appendChild(row(field.label, `${field.min}-${field.max} ${field.unit || ''}`.trim(), [stepper, unit]));
+    const foot = document.createElement('span');
+    foot.className = 'limit-foot';
+    foot.textContent = `${field.unit || 'seconds'}, ${field.min} to ${field.max}`;
+    if (command) {
+      const chip = document.createElement('span');
+      chip.className = 'cmd';
+      chip.textContent = command;
+      foot.append(' ', chip);
+    }
+    say();
+    box.append(name, words, stepper, foot);
+    return box;
   }
 
-  view.appendChild(queue);
-
-  // --- whitelist and blocklist -----------------------------------------
-  const whitelist = card('Widget whitelist', 'Viewers who may use !tr and !bc without being a mod');
+  // --- the rarely touched lists, folded away with a count ----------------
+  const whitelist = fold('Widget whitelist', () => countOf(state.draft.settings.whitelist, 'Mods only'));
   nameList(whitelist, 'whitelist', 'Allowed viewers', 'Mods only.');
+  whitelist.body.prepend(blurb('Viewers who may use !tr and !bc without being a mod.'));
   view.appendChild(whitelist);
 
-  const blocklist = card('Command blocklist', 'Accounts whose commands are all ignored, mods included');
+  const blocklist = fold('Command blocklist', () => countOf(state.draft.settings.blocklist, 'Nobody'));
   nameList(blocklist, 'blocklist', 'Blocked accounts', 'Nobody is blocked.');
-  const why = document.createElement('p');
-  why.className = 'muted';
-  why.style.margin = '0';
-  why.textContent = "For bots that repeat chat, like a translation bot: it copies a command from somebody else's message and runs it with its own mod permissions. Every command from these accounts is ignored without a reply, song requests included, and this wins over the widget whitelist.";
-  const whyRow = document.createElement('div');
-  whyRow.className = 'row';
-  whyRow.style.gridTemplateColumns = '1fr';
-  whyRow.appendChild(why);
-  blocklist.body.appendChild(whyRow);
+  blocklist.body.prepend(blurb("Every command from these accounts is ignored, mods included. For bots that repeat chat, like a translation bot, which would otherwise run other people's commands with its own mod permissions."));
   view.appendChild(blocklist);
 
   // --- read-only summary ------------------------------------------------
-  const status = card('Connections', 'Changed on the setup dashboard');
+  const connected = [data.obs.configured, data.canvas.configured].filter(Boolean).length;
+  const status = fold('Connections', () => `${connected} of 2 connected`);
   const line = (name, value, ok) => {
     const badge = document.createElement('span');
     badge.className = 'tag' + (ok ? '' : ' edited');
@@ -656,9 +890,121 @@ async function renderSettings() {
   line('OBS', data.obs.configured ? `${data.obs.scene} / ${data.obs.source}` : '', data.obs.configured);
   line('Spotify Canvas cookie', '', data.canvas.configured);
   line('Widget', `${data.widget.width} × ${data.widget.height}`, true);
+  status.body.appendChild(blurb('Change these on the setup pages.'));
 
   view.appendChild(status);
   markLoaded();
+}
+
+/**
+ * A big switch that says its state in a word, for the few things flipped
+ * often. The whole tile is the target, not just the little switch.
+ */
+function makeTile({ name, on, off, foot, hint, label, checked, onChange }) {
+  const tile = document.createElement('div');
+  tile.className = 'tile';
+  const word = document.createElement('span');
+  word.className = 'tile-state';
+  const show = value => {
+    tile.classList.toggle('on', Boolean(value));
+    word.textContent = value ? on : off;
+  };
+  const control = toggle(checked, value => {
+    show(value);
+    onChange(value);
+  });
+  control.setAttribute('aria-label', label || name);
+  const top = document.createElement('div');
+  top.className = 'tile-top';
+  const title = document.createElement('span');
+  title.className = 'tile-name';
+  title.textContent = name;
+  top.append(title);
+  if (hint) top.append(help(hint));
+  top.append(control);
+  tile.append(top, word);
+  if (foot) {
+    const under = document.createElement('span');
+    under.className = 'tile-cmd';
+    under.textContent = foot;
+    tile.append(under);
+  }
+  tile.addEventListener('click', event => {
+    if (!event.target.closest('button')) control.click();
+  });
+  show(checked);
+  return tile;
+}
+
+/** A heading on the left, its settings on the right. */
+function group(title, sub) {
+  const element = document.createElement('section');
+  element.className = 'group';
+  const head = document.createElement('div');
+  head.className = 'group-head';
+  head.innerHTML = '<h2>' + escapeHtml(title) + '</h2>' + (sub ? '<span>' + escapeHtml(sub) + '</span>' : '');
+  const body = document.createElement('div');
+  body.className = 'group-body';
+  element.append(head, body);
+  element.body = body;
+  return element;
+}
+
+/** A section that stays shut until it's needed, with what's in it on the outside. */
+function fold(title, summary) {
+  const element = document.createElement('details');
+  element.className = 'card fold';
+  const head = document.createElement('summary');
+  const count = document.createElement('span');
+  count.className = 'sub';
+  head.innerHTML = '<h2>' + escapeHtml(title) + '</h2>';
+  head.appendChild(count);
+  const body = document.createElement('div');
+  body.className = 'body';
+  element.append(head, body);
+  element.body = body;
+  const refresh = () => { count.textContent = summary(); };
+  element.refresh = refresh;
+  refresh();
+  // The lists change as names go in and out; the count keeps up.
+  new MutationObserver(refresh).observe(body, { childList: true, subtree: true });
+  return element;
+}
+
+function countOf(list, none) {
+  return list.length ? `${list.length} ${list.length === 1 ? 'account' : 'accounts'}` : none;
+}
+
+function blurb(text) {
+  const element = document.createElement('p');
+  element.className = 'blurb';
+  element.textContent = text;
+  return element;
+}
+
+/** A small ? that explains a setting when hovered or focused. */
+function help(text) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'help';
+  button.textContent = '?';
+  button.title = text;
+  button.setAttribute('aria-label', text);
+  return button;
+}
+
+/** 300 seconds reads as "5 min". The song length reads like a song's own length, 8:20. */
+function inWords(seconds, key) {
+  if (!Number.isFinite(seconds)) return '';
+  if (seconds === 0) return 'Off';
+  if (key === 'maxSongLength') return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  if (seconds < 60) return `${seconds} sec`;
+  if (seconds < 3600) {
+    const minutes = Math.floor(seconds / 60), rest = seconds % 60;
+    return rest ? `${minutes} min ${rest} sec` : `${minutes} min`;
+  }
+  const hours = Math.floor(seconds / 3600), minutes = Math.round((seconds % 3600) / 60);
+  return minutes ? `${hours} h ${minutes} min` : `${hours} h`;
 }
 
 /**
@@ -878,7 +1224,7 @@ async function renderAliases() {
   const view = $('view');
   view.innerHTML = '';
   view.appendChild(pageHead('Commands',
-    'What chat has to type for each command. The name itself never changes - these are the extra words that also work. Saved to <span class="mono">config/aliases.json</span>.'));
+    'Extra words chat can type for each command. The command\'s own name always works too.'));
 
   const search = document.createElement('input');
   search.type = 'text';
@@ -891,73 +1237,146 @@ async function renderAliases() {
     (groups[command.group] = groups[command.group] || []).push(command);
   }
 
-  const cards = [];
+  const sections = [];
+  const same = (a, b) => a.length === b.length && a.every((alias, index) => alias === b[index]);
 
-  for (const [group, commands] of Object.entries(groups)) {
-    const section = card(group);
+  for (const [name, commands] of Object.entries(groups)) {
+    const section = group(name, commands.length === 1 ? '1 command' : commands.length + ' commands');
 
     for (const command of commands) {
       const draft = state.draft.aliases;
+      const element = document.createElement('div');
+      element.className = 'command';
 
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.value = draft[command.name].join(', ');
-      input.placeholder = 'no aliases';
-      input.spellcheck = false;
-      input.addEventListener('input', () => {
-        draft[command.name] = input.value.split(',').map(alias => alias.trim()).filter(Boolean);
-        markChanged();
-      });
+      const title = document.createElement('div');
+      title.className = 'command-name';
+      title.innerHTML = '<b>!' + escapeHtml(command.name) + '</b><span>' + escapeHtml(command.summary) + '</span>';
 
       const reset = document.createElement('button');
-      reset.className = 'btn ghost small';
+      reset.type = 'button';
+      reset.className = 'quiet';
       reset.textContent = 'Reset';
-      reset.title = 'Back to ' + (command.defaults.map(alias => '!' + alias).join(', ') || 'no aliases');
+      reset.title = 'Back to ' + (command.defaults.map(alias => '!' + alias).join(', ') || 'no extra words');
+      const showReset = () => reset.classList.toggle('hidden', same(draft[command.name], command.defaults));
+
+      const words = aliasEditor(draft[command.name], next => {
+        draft[command.name] = next;
+        showReset();
+        markChanged();
+      });
       reset.addEventListener('click', () => {
         draft[command.name] = [...command.defaults];
-        input.value = command.defaults.join(', ');
+        words.set(draft[command.name]);
+        showReset();
         markChanged();
       });
 
       const wait = document.createElement('button');
-      wait.className = 'btn ghost small';
-      wait.textContent = cooldownLabel(state.draft.cooldowns[command.name]);
+      wait.type = 'button';
+      const drawWait = cooldowns => {
+        const label = cooldownLabel(cooldowns);
+        wait.textContent = label;
+        // No wait is the usual case, so it stays quiet until there is one.
+        wait.className = label === 'No wait' ? 'quiet' : 'wait-set';
+      };
+      drawWait(state.draft.cooldowns[command.name]);
       wait.title = 'How often !' + command.name + ' may be run';
       wait.addEventListener('click', async () => {
         const picked = await editCooldowns(command, state.draft.cooldowns[command.name]);
         if (!picked) return;
-
         state.draft.cooldowns[command.name] = picked;
-        wait.textContent = cooldownLabel(picked);
+        drawWait(picked);
         markChanged();
       });
+      showReset();
 
-      const element = row('!' + command.name, command.summary, [input, wait, reset]);
+      const actions = document.createElement('div');
+      actions.className = 'command-actions';
+      actions.append(wait, reset);
+      element.append(title, words.element, actions);
       element.dataset.search = (command.name + ' ' + command.summary + ' ' + command.aliases.join(' ')).toLowerCase();
       section.body.appendChild(element);
     }
 
-    cards.push(section);
+    sections.push(section);
     view.appendChild(section);
   }
 
   search.addEventListener('input', () => {
     const term = search.value.trim().toLowerCase();
-
-    for (const section of cards) {
+    for (const section of sections) {
       let shown = 0;
-
       for (const element of section.body.children) {
         const match = !term || (element.dataset.search || '').includes(term);
         element.classList.toggle('hidden', !match);
         if (match) shown++;
       }
-
       section.classList.toggle('hidden', shown === 0);
     }
   });
 
   markLoaded();
+}
+
+/**
+ * A command's extra words as chips: type one and press Enter (or a comma) to
+ * add it, × or Backspace on an empty box to take one away.
+ */
+function aliasEditor(start, onChange) {
+  let list = [...start];
+  const element = document.createElement('div');
+  element.className = 'alias-box';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.spellcheck = false;
+  input.placeholder = 'add a word';
+  input.setAttribute('aria-label', 'Add a word');
+
+  const draw = () => {
+    for (const chip of element.querySelectorAll('.chip')) chip.remove();
+    for (const alias of list) {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = alias;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.title = 'Remove ' + alias;
+      remove.addEventListener('click', () => {
+        list = list.filter(each => each !== alias);
+        draw();
+        onChange([...list]);
+      });
+      chip.appendChild(remove);
+      element.insertBefore(chip, input);
+    }
+    input.placeholder = list.length ? 'add' : 'add a word';
+  };
+  const add = () => {
+    const words = input.value.split(/[\s,]+/).map(word => word.replace(/^!/, '').trim().toLowerCase()).filter(Boolean);
+    input.value = '';
+    const fresh = words.filter(word => !list.includes(word));
+    if (!fresh.length) return;
+    list = [...list, ...fresh];
+    draw();
+    onChange([...list]);
+  };
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      add();
+    } else if (event.key === 'Backspace' && !input.value && list.length) {
+      list = list.slice(0, -1);
+      draw();
+      onChange([...list]);
+    }
+  });
+  // Typed and then clicked away from still counts.
+  input.addEventListener('blur', add);
+  element.addEventListener('click', event => { if (event.target === element) input.focus(); });
+  element.appendChild(input);
+  draw();
+  return { element, set(next) { list = [...next]; draw(); } };
 }
 
 async function saveAliases() {
@@ -992,7 +1411,7 @@ async function renderMessages() {
   const view = $('view');
   view.innerHTML = '';
   view.appendChild(pageHead('Chat messages',
-    'Every line Queueify says. Anything in <span class="mono">{{curly braces}}</span> is filled in when the message is sent and has to stay. Saved to <span class="mono">config/messages.json</span>.'));
+    'Every line the bot says in chat. Words in <span class="mono">{{braces}}</span> are filled in when it\'s sent, so keep them.'));
 
   const search = document.createElement('input');
   search.type = 'text';
@@ -1000,85 +1419,119 @@ async function renderMessages() {
   search.placeholder = 'Filter messages';
   view.appendChild(search);
 
-  const cards = [];
+  const sections = [];
 
-  for (const group of data.groups) {
-    state.draft.messages[group.category] = {};
-    const section = card(MESSAGE_GROUPS[group.category] || group.category, group.messages.length + ' messages');
+  for (const category of data.groups) {
+    state.draft.messages[category.category] = {};
+    const drafts = state.draft.messages[category.category];
+    const rows = [];
+    // Shut until needed: 100-odd messages open at once is a wall.
+    const section = fold(MESSAGE_GROUPS[category.category] || category.category, () => {
+      const edited = rows.filter(each => each.edited()).length;
+      const count = rows.length === 1 ? '1 message' : rows.length + ' messages';
+      return edited ? `${count}, ${edited} edited` : count;
+    });
 
-    for (const entry of group.messages) {
-      state.draft.messages[group.category][entry.key] = entry.text;
+    for (const entry of category.messages) {
+      drafts[entry.key] = entry.text;
+
+      const element = document.createElement('div');
+      element.className = 'message';
+
+      const label = document.createElement('div');
+      label.className = 'message-name';
+      label.textContent = messageName(entry.key);
+      const tag = document.createElement('span');
+      tag.className = 'tag edited';
+      tag.textContent = 'edited';
+      label.append(' ', tag);
 
       const input = document.createElement('textarea');
       input.value = entry.text;
-      input.rows = Math.min(4, Math.ceil(entry.text.length / 60));
+      input.rows = 1;
       input.spellcheck = false;
-      input.addEventListener('input', () => {
-        state.draft.messages[group.category][entry.key] = input.value;
-        markChanged();
-      });
+      input.setAttribute('aria-label', messageName(entry.key));
+      // Grows with what's in it, so a one-liner takes one line.
+      const fit = () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 2 + 'px'; };
 
       const reset = document.createElement('button');
-      reset.className = 'btn ghost small';
+      reset.type = 'button';
+      reset.className = 'quiet';
       reset.textContent = 'Reset';
-      reset.title = 'Back to the original wording';
-      reset.addEventListener('click', () => {
-        input.value = entry.fallback;
-        state.draft.messages[group.category][entry.key] = entry.fallback;
+      reset.title = 'Back to: ' + entry.fallback;
+
+      const edited = () => input.value !== entry.fallback;
+      const update = () => {
+        drafts[entry.key] = input.value;
+        tag.classList.toggle('hidden', !edited());
+        reset.classList.toggle('hidden', !edited());
+        section.refresh();
         markChanged();
-      });
+      };
+      input.addEventListener('input', () => { fit(); update(); });
+      reset.addEventListener('click', () => { input.value = entry.fallback; fit(); update(); });
 
-      const label = document.createElement('div');
-      label.className = 'name';
-      label.innerHTML = escapeHtml(entry.key) +
-        (entry.customized ? ' <span class="tag edited">edited</span>' : '') +
-        (entry.placeholders.length
-          ? '<span class="why mono">' + entry.placeholders.map(escapeHtml).join('  ') + '</span>'
-          : '');
+      const foot = document.createElement('div');
+      foot.className = 'message-foot';
+      // Each {{word}} it can use, one click to put it where the cursor is.
+      for (const word of entry.placeholders) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'slot';
+        chip.textContent = word;
+        chip.title = 'Put ' + word + ' where the cursor is';
+        chip.addEventListener('mousedown', event => event.preventDefault());
+        chip.addEventListener('click', () => {
+          const at = input.selectionStart ?? input.value.length;
+          const to = input.selectionEnd ?? at;
+          input.value = input.value.slice(0, at) + word + input.value.slice(to);
+          input.focus();
+          input.setSelectionRange(at + word.length, at + word.length);
+          fit();
+          update();
+        });
+        foot.appendChild(chip);
+      }
+      foot.appendChild(reset);
 
-      const element = document.createElement('div');
-      element.className = 'row';
-      element.style.gridTemplateColumns = '220px minmax(0, 1fr)';
-
-      const control = document.createElement('div');
-      control.className = 'control';
-      control.style.flexDirection = 'column';
-      control.style.alignItems = 'stretch';
-      control.style.gap = '7px';
-      control.append(input);
-
-      const actions = document.createElement('div');
-      actions.style.display = 'flex';
-      actions.style.justifyContent = 'flex-end';
-      actions.appendChild(reset);
-      control.appendChild(actions);
-
-      element.append(label, control);
-      element.dataset.search = (entry.key + ' ' + entry.text).toLowerCase();
+      element.append(label, input, foot);
+      element.dataset.search = (entry.key + ' ' + messageName(entry.key) + ' ' + entry.text).toLowerCase();
       section.body.appendChild(element);
+      tag.classList.toggle('hidden', !edited());
+      reset.classList.toggle('hidden', !edited());
+      rows.push({ edited });
+      // A folded section has no size to measure yet; it's sized when opened.
+      section.addEventListener('toggle', fit);
+      requestAnimationFrame(fit);
     }
 
-    cards.push(section);
+    section.refresh();
+    sections.push(section);
     view.appendChild(section);
   }
 
   search.addEventListener('input', () => {
     const term = search.value.trim().toLowerCase();
-
-    for (const section of cards) {
+    for (const section of sections) {
       let shown = 0;
-
-      for (const element of section.body.children) {
+      for (const element of section.body.querySelectorAll('.message')) {
         const match = !term || (element.dataset.search || '').includes(term);
         element.classList.toggle('hidden', !match);
         if (match) shown++;
       }
-
       section.classList.toggle('hidden', shown === 0);
+      // Searching opens what it found; clearing the box folds them back up.
+      section.open = Boolean(term) && shown > 0;
     }
   });
 
   markLoaded();
+}
+
+/** chatDisabledRedeemEnabled reads as "Chat disabled redeem enabled". */
+function messageName(key) {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+  return words[0].toUpperCase() + words.slice(1);
 }
 
 async function saveMessages() {
@@ -1298,19 +1751,26 @@ async function renderPerks() {
   const view = $('view');
   view.innerHTML = '';
   view.appendChild(pageHead('Viewer rewards',
-    'When a song a viewer requested starts, the widget celebrates them. The more songs they\'ve requested, the bigger it gets. ' +
-    'Subs pick their own, and milestones like a 100th song take the whole widget over for a moment. It works as it comes: change only what you want.'));
+    'When a viewer\'s song starts, the widget celebrates them, bigger the more they\'ve requested. It works as it comes: change only what you want.'));
 
   // --- on or off ---------------------------------------------------------
   // Two switches: the effects, and the milestone takeover, each on or off on
   // its own, for every theme.
-  const general = card('Viewer rewards');
-  general.body.appendChild(row('Reward effects', 'The effect a viewer\'s requested song starts with: for their song count, or a sub\'s own pick.',
-    toggle(draft.enabled, value => { draft.enabled = value; markChanged(); })));
-  general.body.appendChild(row('Milestones', 'On a viewer\'s 10th song, their 100th, and so on, the widget steps aside for a few seconds to celebrate them.',
-    toggle(draft.milestonesEnabled, value => { draft.milestonesEnabled = value; markChanged(); })));
+  const general = document.createElement('div');
+  general.className = 'tiles two';
+  general.append(
+    makeTile({ name: 'Reward effects', on: 'On', off: 'Off', foot: 'Subs pick theirs with !fx', checked: draft.enabled,
+      hint: 'The effect a viewer\'s requested song starts with: for their song count, or a sub\'s own pick.',
+      onChange: value => { draft.enabled = value; markChanged(); } }),
+    makeTile({ name: 'Milestones', on: 'On', off: 'Off', foot: 'A 10th song, a 100th, and so on', checked: draft.milestonesEnabled,
+      hint: 'On a viewer\'s 10th song, their 100th, and so on, the widget steps aside for a few seconds to celebrate them.',
+      onChange: value => { draft.milestonesEnabled = value; markChanged(); } })
+  );
   view.appendChild(general);
-  themesWithRewardsOff(general.body);
+  const offNote = document.createElement('div');
+  offNote.className = 'tiles-after';
+  view.appendChild(offNote);
+  themesWithRewardsOff(offNote);
 
   // --- a sample widget to watch them on ---------------------------------
   const watch = card('Try them', 'On a sample widget');

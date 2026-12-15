@@ -180,20 +180,72 @@ async function widgetSourceSize() {
 }
 
 function printBanner(dashboard, widget) {
-  const line = '  ' + '-'.repeat(62);
+  // Color only for a real terminal, and never when NO_COLOR is set, so a log
+  // file or a pipe gets plain text instead of escape codes.
+  const color = process.stdout.isTTY && !process.env.NO_COLOR;
+  const paint = code => text => (color ? `\x1b[${code}m${text}\x1b[0m` : text);
+  const bold = paint('1'), dim = paint('2'), green = paint('32'), cyan = paint('36'), pink = paint('1;95');
+  const { version } = require('./package.json');
+
+  const lines = [
+    `${green('●')} ${bold('Queueify is running')}  ${dim('v' + version)}`,
+    '',
+    `${dim('OBS source')}   ${cyan('http://localhost:3001')}   ${dim(widget.width + ' × ' + widget.height)}`,
+    `${dim('Dashboard')}    ${cyan(dashboard.url)}`,
+    '',
+    dim('Reconnect an account, fix OBS, or paste a new Spotify cookie in'),
+    dim('the dashboard. Changes apply right away, no restart needed.'),
+    '',
+    `Press ${pink('Enter')} to show this again, or ${pink('o')} then ${pink('Enter')} to open the dashboard.`,
+  ];
+
+  // Padding goes by what shows on screen, not by the escape codes around it.
+  const shown = text => text.replace(/\x1b\[[0-9;]*m/g, '').length;
+  const width = Math.max(...lines.map(shown)) + 2;
+  const edge = text => dim(text);
 
   console.log('');
-  console.log(line);
-  console.log('   Queueify is running.');
+  console.log('  ' + edge('╭' + '─'.repeat(width + 2) + '╮'));
+  for (const text of lines) {
+    console.log('  ' + edge('│') + '  ' + text + ' '.repeat(width - shown(text)) + edge('│'));
+  }
+  console.log('  ' + edge('╰' + '─'.repeat(width + 2) + '╯'));
   console.log('');
-  console.log(`   Widget (OBS browser source)   http://localhost:3001   ${widget.width} x ${widget.height}`);
-  console.log(`   Settings dashboard            ${dashboard.url}`);
-  console.log('');
-  console.log('   Open the dashboard any time to reconnect an account, fix your');
-  console.log('   OBS scene or source, or paste a new Spotify cookie. Changes');
-  console.log('   apply straight away - no need to stop the bot.');
-  console.log(line);
-  console.log('');
+
+  // The tab title keeps the dashboard's address in view once the log has
+  // pushed this box off the screen.
+  if (process.stdout.isTTY) process.stdout.write(`\x1b]0;Queueify  ${dashboard.url}\x07`);
+}
+
+/**
+ * The links above scroll away under the log. Enter brings them back, and o
+ * opens the dashboard. Whole lines rather than single keys, so the terminal
+ * stays in its usual mode and Ctrl+C still stops the bot.
+ */
+function listenForKeys(dashboard) {
+  if (!process.stdin.isTTY) return null;
+  const lines = require('readline').createInterface({ input: process.stdin, terminal: false });
+  lines.on('line', async line => {
+    const key = line.trim().toLowerCase();
+    if (key === 'o') openInBrowser(dashboard.url);
+    else if (key === '') printBanner(dashboard, await widgetSourceSize());
+  });
+  return lines;
+}
+
+/** The streamer's own browser, on whichever system this is. */
+function openInBrowser(url) {
+  const { spawn } = require('child_process');
+  const [command, args] = process.platform === 'win32' ? ['explorer', [url]]
+    : process.platform === 'darwin' ? ['open', [url]]
+    : ['xdg-open', [url]];
+  try {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore' });
+    child.on('error', () => console.log(`  Could not open a browser. The dashboard is at ${url}`));
+    child.unref();
+  } catch {
+    console.log(`  Could not open a browser. The dashboard is at ${url}`);
+  }
 }
 
 /**
@@ -301,9 +353,11 @@ async function main() {
 
   const dashboard = await openDashboard(startedDashboard);
   printBanner(dashboard, await widgetSourceSize());
+  const keys = listenForKeys(dashboard);
 
   const shutdown = async () => {
     console.log('Shutting down...');
+    keys?.close();
     eventSub.stop();
     playbackWatcher.stop();
     if (dashboard.close) await dashboard.close().catch(() => {});
