@@ -163,6 +163,7 @@
         blockedSong: ['That song is blocked', 'Blocked songs'],
         blockedUser: ['They are blocked from requesting', 'Blocked viewers'],
         alreadyQueued: ['That song was already in the queue', 'Let the same song in twice'],
+        userLimit: ['Already had the most songs allowed in the queue', 'Queued songs per viewer'],
         invalidUrl: ['Not a Spotify song link', null],
         notFound: ['Spotify had no such song', null],
         addFailed: ['Spotify refused it', null],

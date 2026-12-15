@@ -596,6 +596,9 @@ const state = {
     cooldownSeconds: settings.cooldownSeconds ?? DEFAULT_COOLDOWN_SECONDS,
     repeatBlockSeconds: settings.repeatBlockSeconds ?? DEFAULT_REPEAT_BLOCK_SECONDS,
     maxSongLength: settings.maxSongLength ?? DEFAULT_MAX_SONG_LENGTH,
+    // How many songs one viewer may have waiting in the queue at once - see
+    // services/queueSong.js. 0 is no limit, which is where it starts.
+    maxSongsPerViewer: settings.maxSongsPerViewer ?? 0,
     // Per command: { global, user } in seconds. Merged over the defaults rather
     // than replacing them, so a command nobody has touched still gets its
     // built-in wait and one that has been set keeps the number that was set.
@@ -649,6 +652,7 @@ const state = {
             cooldownSeconds: this.cooldownSeconds,
             repeatBlockSeconds: this.repeatBlockSeconds,
             maxSongLength: this.maxSongLength,
+            maxSongsPerViewer: this.maxSongsPerViewer,
             commandCooldowns: this.commandCooldowns,
             chatEnabled: this.chatEnabled,
             redeemsEnabled: this.redeemsEnabled,

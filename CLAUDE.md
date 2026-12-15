@@ -15,6 +15,7 @@ npm run screenshot   # capture the widget from a running instance
 `QUEUEIFY_THEMES_DIR`, `QUEUEIFY_WIDGET_CONFIG_FILE`, `QUEUEIFY_SETTINGS_FILE`,
 `QUEUEIFY_DATA_DIR`, `QUEUEIFY_ENV_FILE`, `QUEUEIFY_SCENE_THEMES_FILE`,
 `QUEUEIFY_HISTORY_FILE`, `QUEUEIFY_PRESETS_DIR`, `QUEUEIFY_VIEWER_EFFECTS_FILE`, `QUEUEIFY_WIDGET_URL`,
+`QUEUEIFY_MESSAGES_FILE`, `QUEUEIFY_SHIPPED_MESSAGES_FILE`,
 `QUEUEIFY_RECAP_LINKS_URL` (set it to a fake address, or empty, so a test never uploads to the real recap links service). **Set them before requiring the
 module** — `themeStore`, `widgetLayout`, `core/state`, `services/history` and
 `widget/server` all read them at load time, so
@@ -52,10 +53,13 @@ go wrong.
 `MODEL_VERSION` in `services/themeStore.js` *and* giving `normalizeModel` a
 fallback, so a theme somebody already saved does not change under them.
 
-**`config/aliases.json` never changes.** It ships with Queueify, and a
-streamer who edited it by hand would have `git pull` refuse to update. New
-default aliases go in the command module's `aliases`; the dashboard saves to the
-gitignored `config/aliases.local.json`.
+**`config/aliases.json` and `config/messages.json` never change.** They ship
+with Queueify, and a streamer who edited one by hand would have `git pull`
+refuse to update. New default aliases go in the command module's `aliases`, and
+new messages or wording in `defaultMessages` in `services/messages.js`. The
+dashboard saves to the gitignored `config/aliases.local.json` and
+`config/messages.local.json`. `tests/messages-files.test.js` fails if
+`messages.json` changes.
 
 **The dashboard is loopback-only.** `setup/server.js` guards on that. It serves
 tokens and settings; it must never bind anywhere else.

@@ -1,10 +1,19 @@
 const fs = require('fs');
 const path = require('path');
 
-const MESSAGES_FILE = path.join(__dirname, '../config/messages.json');
+// Three layers, each winning message by message: the defaults below, then
+// config/messages.json, then config/messages.local.json. messages.json ships
+// with Queueify and is never changed again: a streamer who edited it would
+// otherwise have `git pull` refuse to update. What the dashboard saves goes to
+// messages.local.json, which git ignores. New messages belong in
+// defaultMessages, and tests/messages-files.test.js keeps messages.json
+// saying exactly what the defaults say.
+const SHIPPED_FILE = process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE || path.join(__dirname, '../config/messages.json');
+const LOCAL_FILE = process.env.QUEUEIFY_MESSAGES_FILE || path.join(__dirname, '../config/messages.local.json');
 const RELOAD_DELAY_MS = 100;
 
-// Only edit config/messages.json to change messages. This file acts as a fallback for invalid or missing messages in config/messages.json
+// To change what the bot says, use the dashboard's Chat messages page, or edit
+// config/messages.local.json.
 const defaultMessages = {
     general: {
         permissionDenied: '@{{username}} you don\'t have permission to use this command. wuh',
@@ -25,6 +34,12 @@ const defaultMessages = {
         notFound: '@{{username}} couldn\'t find that Spotify song',
         blockedArtist: '@{{username}} the artist {{artist}} is blocked',
         blockedSong: '@{{username}} that song is blocked',
+        // A viewer taken off requests with !deny.
+        blockedUser: '@{{username}} you can\'t queue songs',
+        // Only said for a redeem: their last request was still going in.
+        requestPending: '@{{username}} your last request is still going in. Try again in a moment{{refundSuffix}}',
+        // {{limit}} is said in words, like "1 song" or "3 songs".
+        userLimit: '@{{username}} you can only have {{limit}} in the queue at a time. Wait for one to play{{refundSuffix}}',
         recent: '@{{username}} you queued that song recently. Try again in {{seconds}}s{{refundSuffix}}',
         added: '@{{username}} song added to queue!! DinoDance ({{count}} in queue)',
         // Used in place of `added` when how long until it plays is known,
@@ -52,6 +67,7 @@ const defaultMessages = {
         queueAlreadyOpen: 'Queue is already open', queueOpened: 'Song queue is now open! DinoDance',
         chatAlreadyDisabled: 'Chat queue is already disabled', chatDisabled: 'Chat song requests disabled',
         chatAlreadyEnabled: 'Chat queue is already enabled', chatEnabled: 'Chat song requests enabled',
+        redeemsDisabled: 'Spotify redeems are now disabled Aware', redeemsEnabled: 'Spotify redeems are now enabled YIPPIE',
         currentDelay: 'You can queue a song every {{delay}}', invalidDelay: 'usage: !delay <seconds> (0-3600)',
         delayUpdated: 'Queue delay set to {{delay}}', currentDuration: 'Current max song length: {{duration}}',
         invalidDuration: '@{{username}} please provide a valid duration in seconds (must be > 0)',
@@ -64,7 +80,13 @@ const defaultMessages = {
         subOnlyOn: 'Song requests are now for subs only', subOnlyOff: 'Song requests are open to everyone again',
         subOnlyAlreadyOn: 'Song requests are already subs only', subOnlyAlreadyOff: 'Song requests are already open to everyone',
         subOnlyUsage: 'Usage: !subonly on | !subonly off',
-        subOnlyRewardFailed: 'Couldn\'t update the channel point reward\'s description: {{reason}}'
+        subOnlyRewardFailed: 'Couldn\'t update the channel point reward\'s description: {{reason}}',
+        // {{limit}} is said in words, like "1 song" or "3 songs".
+        currentSongLimit: 'Each viewer can have {{limit}} in the queue at a time',
+        songLimitOff: 'There is no limit on how many songs a viewer can have queued',
+        songLimitUpdated: 'Each viewer can now have {{limit}} in the queue at a time',
+        songLimitDisabled: 'Viewers can now queue as many songs as they like',
+        invalidSongLimit: 'usage: !songlimit <1-50> | !songlimit off'
     },
     playback: {
         currentLookupFailed: 'Couldn\'t check the current Spotify song. Is Spotify running?',
@@ -76,7 +98,7 @@ const defaultMessages = {
         // admin dashboard.
         requestStarted: 'Now playing: {{name}} - {{artists}}, queued by @{{queuedBy}} DinoDance',
         skipped: 'Skipped to the next track! DinoDance',
-        skipFailed: 'Couldn\'t skip the Spotify track; check that Spotify is playing on an active device.'
+        skipFailed: 'Couldn\'t skip the Spotify track. Check that Spotify is playing on an active device.'
     },
     widget: {
         bottomOnlyMods: '@{{username}} only mods can save presets.', bottomSaved: 'Saved Bottom Center preset for {{theme}}.',
@@ -126,16 +148,86 @@ function getNestedValue(source, key) {
     return key.split('.').reduce((value, part) => value?.[part], source);
 }
 
+/** A messages file, or {} when there is none. A file that does not parse throws. */
+function readMessageFile(file) {
+    try {
+        return JSON.parse(fs.readFileSync(file, 'utf8')) || {};
+    } catch (err) {
+        if (err.code === 'ENOENT') return {};
+        throw new Error(`${path.basename(file)}: ${err.message}`);
+    }
+}
+
 function loadMessages() {
     try {
-        const parsed = JSON.parse(fs.readFileSync(MESSAGES_FILE, 'utf8'));
-        activeMessages = { ...structuredClone(defaultMessages), ...parsed };
+        const shipped = readMessageFile(SHIPPED_FILE);
+        const local = readMessageFile(LOCAL_FILE);
+        const merged = structuredClone(defaultMessages);
         for (const [category, defaults] of Object.entries(defaultMessages)) {
-            activeMessages[category] = { ...defaults, ...(parsed[category] || {}) };
+            merged[category] = { ...defaults, ...(shipped[category] || {}), ...(local[category] || {}) };
         }
+        activeMessages = merged;
     } catch (err) {
-        console.warn(`Failed to load ${path.basename(MESSAGES_FILE)}; keeping previous messages:`, err.message);
+        // Caught mid-save, or broken by hand: what was working stays.
+        console.warn(`Failed to load chat messages; keeping previous messages:`, err.message);
     }
+}
+
+/**
+ * The messages in `source` that differ from the defaults, by group. Anything
+ * that is not one of Queueify's messages is left out.
+ */
+function changedFromDefaults(source = {}) {
+    const changed = {};
+    for (const [category, defaults] of Object.entries(defaultMessages)) {
+        for (const [key, text] of Object.entries(source[category] || {})) {
+            if (typeof defaults[key] !== 'string' || typeof text !== 'string' || text === defaults[key]) continue;
+            (changed[category] ??= {})[key] = text;
+        }
+    }
+    return changed;
+}
+
+/** Written whole and then swapped in, so the watcher never reads half a file. */
+function writeMessageFile(file, contents) {
+    const temp = `${file}.tmp`;
+    fs.writeFileSync(temp, JSON.stringify(contents, null, 2) + '\n');
+    fs.renameSync(temp, file);
+}
+
+/**
+ * Once, on the first start with messages.local.json: wording changed in
+ * messages.json - by hand, or by a dashboard from before, which saved there -
+ * is copied into messages.local.json. messages.json can then be put back the
+ * way it shipped without losing any of it. Only what differs from the
+ * defaults is copied, and the shipped file says what they say, so that is
+ * exactly what the streamer changed.
+ *
+ * Returns how many messages were copied.
+ */
+function moveSavedWording() {
+    if (fs.existsSync(LOCAL_FILE)) return 0;
+
+    let changed;
+    try {
+        changed = changedFromDefaults(readMessageFile(SHIPPED_FILE));
+    } catch (err) {
+        console.warn('Could not read chat messages to move them:', err.message);
+        return 0;
+    }
+
+    const count = Object.values(changed).reduce((total, group) => total + Object.keys(group).length, 0);
+    if (!count) return 0;
+
+    try {
+        writeMessageFile(LOCAL_FILE, changed);
+    } catch (err) {
+        console.warn(`Could not write ${path.basename(LOCAL_FILE)}:`, err.message);
+        return 0;
+    }
+
+    loadMessages();
+    return count;
 }
 
 function formatMessage(template, values = {}) {
@@ -149,7 +241,8 @@ function formatMessage(template, values = {}) {
 }
 
 function message(key, values = {}) {
-    const template = getNestedValue(activeMessages, key) ?? getNestedValue(defaultMessages, key);
+    const active = getNestedValue(activeMessages, key);
+    const template = typeof active === 'string' ? active : getNestedValue(defaultMessages, key);
     if (typeof template !== 'string') {
         console.warn(`Unknown chat message key: ${key}`);
         return '';
@@ -162,12 +255,14 @@ function sayMessage(client, channel, key, values = {}) {
 }
 
 function watchMessages() {
-    const watcher = fs.watchFile(MESSAGES_FILE, { interval: 500 }, () => {
-        clearTimeout(reloadTimer);
-        reloadTimer = setTimeout(loadMessages, RELOAD_DELAY_MS);
-    });
+    for (const file of [SHIPPED_FILE, LOCAL_FILE]) {
+        const watcher = fs.watchFile(file, { interval: 500 }, () => {
+            clearTimeout(reloadTimer);
+            reloadTimer = setTimeout(loadMessages, RELOAD_DELAY_MS);
+        });
 
-    watcher.unref?.();
+        watcher.unref?.();
+    }
 }
 
 loadMessages();
@@ -181,4 +276,7 @@ function isReworded(key) {
     return typeof active === 'string' && active !== getNestedValue(defaultMessages, key);
 }
 
-module.exports = { message, sayMessage, isReworded, defaults: defaultMessages };
+module.exports = {
+    message, sayMessage, isReworded, moveSavedWording, changedFromDefaults, writeMessageFile,
+    defaults: defaultMessages, SHIPPED_FILE, LOCAL_FILE
+};

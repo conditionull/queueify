@@ -22,15 +22,19 @@ const { fetchTwitch } = require('./twitchAuth');
  * Mods are not let through for being mods: sub-only means subs.
  */
 function subStatus({ requester = {}, username, channel, state }) {
-    const login = String(requester.userLogin || username || '').trim().toLowerCase();
-    const channelLogin = String(channel || '').replace(/^#/, '').trim().toLowerCase();
-    const isStreamer = (requester.userId && state.broadcasterId && String(requester.userId) === String(state.broadcasterId)) ||
-        (login && login === channelLogin);
-    if (isStreamer) return true;
+    if (isStreamer({ requester, username, channel, state })) return true;
 
     if (requester.sub === true || requester.subTier > 0) return true;
     if (requester.sub === false || requester.subTier === 0) return false;
     return null;
+}
+
+/** Whether the request is the streamer's own, by Twitch id or by login. */
+function isStreamer({ requester = {}, username, channel, state }) {
+    const login = String(requester.userLogin || username || '').trim().toLowerCase();
+    const channelLogin = String(channel || '').replace(/^#/, '').trim().toLowerCase();
+    return Boolean((requester.userId && state.broadcasterId && String(requester.userId) === String(state.broadcasterId)) ||
+        (login && login === channelLogin));
 }
 
 // Kept short: it shares the description with the streamer's own words.
@@ -126,6 +130,7 @@ async function syncRewardPromptQuietly(options) {
 
 module.exports = {
     subStatus,
+    isStreamer,
     MAX_SUFFIX_LENGTH,
     RewardPromptError,
     stripSuffixes,

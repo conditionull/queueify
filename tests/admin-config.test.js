@@ -18,7 +18,8 @@ function freshAdmin() {
     process.env.QUEUEIFY_DATA_DIR = sandbox;
     process.env.QUEUEIFY_SETTINGS_FILE = path.join(sandbox, 'queue-settings.json');
     process.env.QUEUEIFY_USER_SETTINGS_FILE = path.join(sandbox, 'settings.js');
-    process.env.QUEUEIFY_MESSAGES_FILE = path.join(sandbox, 'messages.json');
+    process.env.QUEUEIFY_MESSAGES_FILE = path.join(sandbox, 'messages.local.json');
+    process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE = path.join(sandbox, 'messages.json');
     process.env.QUEUEIFY_ALIASES_FILE = path.join(sandbox, 'aliases.json');
 
     for (const modulePath of [statePath, userSettingsPath, adminPath]) {
@@ -30,7 +31,7 @@ function freshAdmin() {
 
 function cleanup(sandbox) {
     for (const key of ['QUEUEIFY_DATA_DIR', 'QUEUEIFY_SETTINGS_FILE', 'QUEUEIFY_USER_SETTINGS_FILE',
-        'QUEUEIFY_MESSAGES_FILE', 'QUEUEIFY_ALIASES_FILE']) {
+        'QUEUEIFY_MESSAGES_FILE', 'QUEUEIFY_SHIPPED_MESSAGES_FILE', 'QUEUEIFY_ALIASES_FILE']) {
         delete process.env[key];
     }
     for (const modulePath of [statePath, userSettingsPath, adminPath]) {
@@ -169,6 +170,54 @@ test('a good message edit is written and read back as customized', async () => {
         assert.strictEqual(closed.customized, true);
         assert.ok(closed.fallback.includes('{{username}}'), 'the original is kept for the reset button');
         assert.deepStrictEqual(closed.placeholders, ['{{username}}']);
+    } finally {
+        cleanup(sandbox);
+    }
+});
+
+test('the dashboard saves only changed wording, to messages.local.json', async () => {
+    const { admin, sandbox } = freshAdmin();
+    const local = () => JSON.parse(fs.readFileSync(path.join(sandbox, 'messages.local.json'), 'utf8'));
+
+    try {
+        const defaults = require(messagesPath).defaults;
+        const everything = structuredClone(defaults);
+        everything.queue.closed = '@{{username}} shut!';
+
+        // The dashboard sends every message. Only the one that was changed is kept.
+        await admin.writeMessages(everything);
+        assert.deepStrictEqual(local(), { queue: { closed: '@{{username}} shut!' } });
+        assert.ok(!fs.existsSync(path.join(sandbox, 'messages.json')), 'the shipped file is never written');
+
+        // A save that leaves a message out keeps what was saved for it.
+        await admin.writeMessages({ settings: { queueOpened: 'Open!' } });
+        assert.deepStrictEqual(local(), { queue: { closed: '@{{username}} shut!' }, settings: { queueOpened: 'Open!' } });
+
+        // Put back to the default, it is taken out, so it follows the default.
+        await admin.writeMessages({ queue: { closed: defaults.queue.closed } });
+        assert.deepStrictEqual(local(), { settings: { queueOpened: 'Open!' } });
+    } finally {
+        cleanup(sandbox);
+    }
+});
+
+test('a reset wins over wording left in messages.json', async () => {
+    const { admin, sandbox } = freshAdmin();
+
+    try {
+        const defaults = require(messagesPath).defaults;
+        fs.writeFileSync(path.join(sandbox, 'messages.json'), JSON.stringify({ queue: { closed: '@{{username}} old words' } }));
+
+        let closed = admin.readMessages().find(group => group.category === 'queue').messages.find(entry => entry.key === 'closed');
+        assert.strictEqual(closed.text, '@{{username}} old words', 'messages.json is still read');
+
+        await admin.writeMessages({ queue: { closed: defaults.queue.closed } });
+        const saved = JSON.parse(fs.readFileSync(path.join(sandbox, 'messages.local.json'), 'utf8'));
+        assert.strictEqual(saved.queue.closed, defaults.queue.closed, 'kept, or messages.json would show through');
+
+        closed = admin.readMessages().find(group => group.category === 'queue').messages.find(entry => entry.key === 'closed');
+        assert.strictEqual(closed.text, defaults.queue.closed);
+        assert.strictEqual(closed.customized, false);
     } finally {
         cleanup(sandbox);
     }

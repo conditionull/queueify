@@ -282,3 +282,57 @@ test('what was pasted is kept when the track could not be identified', async () 
     assert.strictEqual(events[0].input, 'https://youtube.com/watch?v=dQw4w9WgXcQ');
     assert.strictEqual(events[0].track, undefined);
 });
+
+test('the per-viewer limit turns away a song past it, counting only that viewer\'s waiting songs', async () => {
+    const mine = { queuedBy: 'nyxthecat', requesterId: 'U1' };
+    const theirs = { queuedBy: 'someoneelse', requesterId: 'U2' };
+    const chat = { userId: 'U1', userLogin: 'nyxthecat', userName: 'NyxTheCat' };
+    const limited = (pendingQueue, limit = 2) => freshState({ maxSongsPerViewer: limit, pendingQueue });
+
+    spotify.addCalls = 0;
+    let events = await run({ requester: chat }, limited([mine, mine]));
+    assert.deepStrictEqual(said, ['queue.userLimit']);
+    assert.strictEqual(events[0].outcome, 'userLimit');
+    assert.strictEqual(spotify.addCalls, 0, 'it never reaches Spotify');
+
+    events = await run({ requester: chat }, limited([mine, theirs, theirs]));
+    assert.strictEqual(events[0].outcome, 'ok', 'other viewers\' songs are not theirs');
+
+    events = await run({ requester: chat }, limited([mine, mine, mine], 0));
+    assert.strictEqual(events[0].outcome, 'ok', '0 is no limit');
+
+    events = await run({ requester: chat }, freshState({ pendingQueue: [mine, mine, mine] }));
+    assert.strictEqual(events[0].outcome, 'ok', 'off unless it is set');
+
+    // A redeem passes the display name, which can differ from the login in
+    // every way. The Twitch id still matches.
+    events = await run({
+        username: 'ニクス', isRedeem: true, redemptionId: 'RD1',
+        requester: { userId: 'U1', userLogin: 'nyxthecat', userName: 'ニクス' }
+    }, limited([mine, mine]));
+    assert.strictEqual(events[0].outcome, 'userLimit');
+    assert.strictEqual(events[0].refunded, true, 'their points come back');
+
+    // Requests saved before ids were kept are matched by name.
+    events = await run({ requester: chat }, limited([{ queuedBy: 'NyxTheCat' }, { queuedBy: 'nyxthecat' }]));
+    assert.strictEqual(events[0].outcome, 'userLimit');
+
+    events = await run({ username: 'test', requester: { userId: 'B1', userLogin: 'test' } },
+        limited([{ queuedBy: 'test', requesterId: 'B1' }], 1));
+    assert.strictEqual(events[0].outcome, 'ok', 'the streamer has no limit');
+});
+
+test('two songs sent back to back by one viewer are both counted against the limit', async () => {
+    // The second request reaches the check only after the first has been
+    // placed in the pending list (takeTurn), so it sees the first.
+    const state = freshState({
+        maxSongsPerViewer: 1,
+        addPendingTrack(track, queuedBy) { this.pendingQueue.push({ queuedBy }); }
+    });
+
+    let events = await run({ requester: { userLogin: 'nyxthecat' } }, state);
+    assert.strictEqual(events[0].outcome, 'ok');
+
+    events = await run({ requester: { userLogin: 'nyxthecat' } }, state);
+    assert.strictEqual(events[0].outcome, 'userLimit');
+});

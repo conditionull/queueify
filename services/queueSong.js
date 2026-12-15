@@ -5,7 +5,7 @@ const refundRedeem = require('./refundRedeem');
 const history = require('./history');
 const perks = require('./perks');
 const { sameTrack } = require('../core/sameTrack');
-const { subStatus } = require('./subOnly');
+const { subStatus, isStreamer } = require('./subOnly');
 
 const activeQueueRequests = new Set();
 
@@ -94,7 +94,7 @@ async function queueSongInternal({
     const requesterKey = String(username).trim().toLowerCase();
         if (state.blacklist.has(requesterKey)) {
             const refunded = await rejectRequest({
-                client, channel, key: 'queue.blockedUser', values: { username },
+                client, channel, key: 'queue.blockedUser', values: { username, refundSuffix: '' },
                 isRedeem, redemptionId, broadcasterId, state
         });
     log('blockedUser', { input: url, refunded });
@@ -248,6 +248,23 @@ async function queueSongInternal({
         return;
     }
 
+    // Also inside the turn: the pending list is only complete once the
+    // request before this one has been placed in it, so two songs sent close
+    // together are both counted. The streamer is never held to it.
+    const limit = state.maxSongsPerViewer;
+    if (limit > 0 && !isStreamer({ requester, username, channel, state }) &&
+        waitingFor(state.pendingQueue, { requester, username }) >= limit) {
+        placed();
+        const refunded = await rejectRequest({
+            client, channel, key: 'queue.userLimit',
+            values: { username, limit: limit === 1 ? '1 song' : `${limit} songs`, refundSuffix: '' },
+            isRedeem, redemptionId, broadcasterId, state
+        });
+
+        log('userLimit', { track, refunded });
+        return;
+    }
+
     let result;
     try {
         result = await addToQueue(url, state.maxSongLength, state.allowExplicit, track);
@@ -384,6 +401,26 @@ async function queueSong(args) {
     } finally {
         activeQueueRequests.delete(cooldownKey);
     }
+}
+
+/**
+ * How many of this viewer's requests are still waiting to play. The one
+ * playing has already left the pending list, so it does not count.
+ *
+ * By Twitch id where both sides have one, so a rename does not reset it.
+ * Otherwise by name: chat passes the login and a redeem the display name,
+ * so both are tried.
+ */
+function waitingFor(pendingQueue, { requester = {}, username }) {
+    const id = requester.userId ? String(requester.userId) : null;
+    const names = new Set([username, requester.userLogin, requester.userName]
+        .filter(Boolean)
+        .map(name => String(name).trim().toLowerCase()));
+
+    return pendingQueue.filter(item => {
+        if (id && item.requesterId) return String(item.requesterId) === id;
+        return names.has(String(item.queuedBy || '').trim().toLowerCase());
+    }).length;
 }
 
 /**

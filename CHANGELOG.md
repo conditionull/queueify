@@ -5,6 +5,32 @@ What has changed in Queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 44.9.0
+
+### New
+
+- **Limit how many songs each viewer can have in the queue at a time.** It's off until you set it
+  - Set it in **Admin panel → Settings → Queued songs per viewer**, or with `!songlimit 3`
+  - `!songlimit off` turns it off
+  - The streamer has no limit
+
+### Changed
+
+- **Admin panel → Settings:** the four limits have a ? that explains them
+- **Admin panel → Settings:** the ? next to **Turn away songs already in the queue** explains what
+  it does
+- **Chat messages you reword are saved to `config/messages.local.json`.** Updating Queueify no
+  longer clashes with them
+  - Wording you changed before is moved there when you start Queueify
+  - If `git status` still lists `config/messages.json` as changed after that, run
+    `git restore config/messages.json` to clear it
+
+### Fixed
+
+- **`!redeemon` and `!redeemoff` reply in chat again.** They went quiet after chat messages were
+  saved in the Admin panel
+- **Viewers blocked with `!deny` are told they can't queue again**
+
 ## 44.8.0
 
 ### New

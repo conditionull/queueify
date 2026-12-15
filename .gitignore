@@ -22,6 +22,9 @@ viewer-effects.json.tmp
 
 config/settings.js
 config/aliases.local.json
+# Chat wording saved from the dashboard. config/messages.json ships and stays as it is.
+config/messages.local.json
+config/messages.local.json.tmp
 
 # Which theme belongs to which OBS scene - one person's scene names.
 config/scene-themes.json

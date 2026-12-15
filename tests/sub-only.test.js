@@ -212,12 +212,13 @@ test('the dashboard switches sub-only, checks the note, and updates the reward',
     const adminPath = require.resolve('../services/adminConfig.js');
     const userSettingsPath = require.resolve('../config/userSettings.js');
     const keys = ['QUEUEIFY_DATA_DIR', 'QUEUEIFY_SETTINGS_FILE', 'QUEUEIFY_USER_SETTINGS_FILE',
-        'QUEUEIFY_MESSAGES_FILE', 'QUEUEIFY_ALIASES_FILE'];
+        'QUEUEIFY_MESSAGES_FILE', 'QUEUEIFY_SHIPPED_MESSAGES_FILE', 'QUEUEIFY_ALIASES_FILE'];
 
     process.env.QUEUEIFY_DATA_DIR = sandbox;
     process.env.QUEUEIFY_SETTINGS_FILE = path.join(sandbox, 'queue-settings.json');
     process.env.QUEUEIFY_USER_SETTINGS_FILE = path.join(sandbox, 'settings.js');
-    process.env.QUEUEIFY_MESSAGES_FILE = path.join(sandbox, 'messages.json');
+    process.env.QUEUEIFY_MESSAGES_FILE = path.join(sandbox, 'messages.local.json');
+    process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE = path.join(sandbox, 'messages.json');
     process.env.QUEUEIFY_ALIASES_FILE = path.join(sandbox, 'aliases.json');
     for (const module of [statePath, adminPath, userSettingsPath]) delete require.cache[module];
 

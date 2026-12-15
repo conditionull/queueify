@@ -17,6 +17,8 @@ test that forgets one writes to the user's own files.
 | `QUEUEIFY_ENV_FILE` | `.env` |
 | `QUEUEIFY_SCENE_THEMES_FILE` | `config/scene-themes.json` |
 | `QUEUEIFY_PRESETS_DIR` | `services/presets/` (the premade themes) |
+| `QUEUEIFY_MESSAGES_FILE` | `config/messages.local.json`, the chat wording saved from the dashboard |
+| `QUEUEIFY_SHIPPED_MESSAGES_FILE` | `config/messages.json`, which may hold the streamer's own wording from before |
 | `QUEUEIFY_WIDGET_URL` | the running widget server |
 
 ## Set them before the require

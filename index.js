@@ -19,6 +19,14 @@ const userSettings = require('./config/userSettings');
 const { getVerifiedAccessToken } = require('./services/twitchAuth');
 const openBrowser = require('./helpers/openBrowser');
 
+// Wording saved before messages.local.json existed is in messages.json, which
+// git tracks. Copied out once, so that file can go back to how it shipped.
+const movedMessages = require('./services/messages').moveSavedWording();
+if (movedMessages) {
+  console.log('Moved your chat wording to config/messages.local.json.');
+  console.log('config/messages.json can go back to how it shipped: git restore config/messages.json');
+}
+
 const commands = new Map();
 
 const commandFiles = fs

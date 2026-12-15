@@ -20,7 +20,12 @@ const subOnlyReward = require('./subOnly');
  * picked up without a restart.
  */
 
+// Where the dashboard saves chat messages - not config/messages.json, which
+// ships with Queueify. See services/messages.js. Worked out here as well as
+// there, so a test's sandbox is used even when messages.js was loaded first.
 const MESSAGES_FILE = process.env.QUEUEIFY_MESSAGES_FILE
+    || path.join(__dirname, '..', 'config', 'messages.local.json');
+const SHIPPED_MESSAGES_FILE = process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE
     || path.join(__dirname, '..', 'config', 'messages.json');
 
 // Where the dashboard saves aliases - not config/aliases.json, which ships
@@ -39,16 +44,29 @@ class ConfigError extends Error {
 // Everything an admin can change about how the queue behaves, with the limits
 // the chat commands enforce, so both routes agree.
 const QUEUE_FIELDS = {
-    cooldownSeconds: { label: 'Wait between requests', min: 0, max: 3600, unit: 'seconds' },
-    repeatBlockSeconds: { label: 'Block the same song for', min: 0, max: 86400, unit: 'seconds' },
-    maxSongLength: { label: 'Longest song allowed', min: 1, max: 3600, unit: 'seconds' },
+    cooldownSeconds: {
+        label: 'Wait between requests', min: 0, max: 3600, unit: 'seconds',
+        hint: 'How long a viewer waits after queueing a song before they can queue another. 0 means no wait'
+    },
+    repeatBlockSeconds: {
+        label: 'Block the same song for', min: 0, max: 86400, unit: 'seconds',
+        hint: 'How long before a viewer can queue the same song again. 0 means no block'
+    },
+    maxSongLength: {
+        label: 'Longest song allowed', min: 1, max: 3600, unit: 'seconds',
+        hint: 'Longer songs are turned away, and redeems get their points back'
+    },
+    maxSongsPerViewer: {
+        label: 'Queued songs per viewer', min: 0, max: 50, unit: 'songs',
+        hint: "How many songs one viewer can have waiting in the queue at once. The song playing doesn't count, and the streamer has no limit. 0 means no limit"
+    },
     chatEnabled: { label: 'Requests from chat', type: 'boolean' },
     redeemsEnabled: { label: 'Channel point requests', type: 'boolean' },
     allowExplicit: { label: 'Allow explicit tracks', type: 'boolean' },
     blockQueuedSongs: {
         label: 'Turn away songs already in the queue',
         type: 'boolean',
-        hint: "Checks the next 20 songs in Spotify's queue"
+        hint: "When someone requests a song that's already coming up in Spotify's queue, it's refused so the same song doesn't play twice. That's Spotify's own queue, so songs coming up from your playlist, album, or autoplay count too, not just viewer requests. Redeems get their points back. Only the next 20 songs are checked"
     },
     queueEnabled: { label: 'Queue open', type: 'boolean' },
     subOnly: {
@@ -388,15 +406,25 @@ async function writeAliases(input = {}) {
 
 /* ------------------------------------------------------------- messages */
 
-function readMessages() {
-    const defaults = require('./messages').defaults;
-
-    let saved = {};
+function readMessageJson(file) {
     try {
-        saved = JSON.parse(fs.readFileSync(MESSAGES_FILE, 'utf8'));
+        return JSON.parse(fs.readFileSync(file, 'utf8')) || {};
     } catch {
         // Same as above: the defaults are the fallback.
+        return {};
     }
+}
+
+/** A message's wording in a file, if the file has it as text. */
+function wordingIn(saved, category, key) {
+    const text = saved[category]?.[key];
+    return typeof text === 'string' ? text : undefined;
+}
+
+function readMessages() {
+    const defaults = require('./messages').defaults;
+    const shipped = readMessageJson(SHIPPED_MESSAGES_FILE);
+    const local = readMessageJson(MESSAGES_FILE);
 
     const groups = [];
 
@@ -404,7 +432,7 @@ function readMessages() {
         groups.push({
             category,
             messages: Object.entries(entries).map(([key, fallback]) => {
-                const current = saved[category]?.[key];
+                const current = wordingIn(local, category, key) ?? wordingIn(shipped, category, key);
 
                 return {
                     key,
@@ -422,13 +450,32 @@ function readMessages() {
     return groups;
 }
 
+/**
+ * Saves the dashboard's wording to messages.local.json. What was saved before
+ * and is not in `input` is kept.
+ *
+ * Only what says something new is written. A message put back to its default
+ * is taken out, so it follows the default if that is ever reworded - unless
+ * messages.json words it differently, and then the default has to be written
+ * to win over it.
+ */
 async function writeMessages(input = {}) {
-    const defaults = require('./messages').defaults;
+    const { defaults, writeMessageFile } = require('./messages');
+    const shipped = readMessageJson(SHIPPED_MESSAGES_FILE);
+    const saved = readMessageJson(MESSAGES_FILE);
+
+    // Starts from what is saved, Queueify's own messages only.
     const output = {};
+    for (const [category, entries] of Object.entries(defaults)) {
+        for (const key of Object.keys(entries)) {
+            const text = wordingIn(saved, category, key);
+            if (text !== undefined) (output[category] ??= {})[key] = text;
+        }
+    }
 
     for (const [category, entries] of Object.entries(input)) {
         if (!defaults[category]) throw new ConfigError(`There is no message group called "${category}".`);
-        output[category] = {};
+        output[category] ??= {};
 
         for (const [key, text] of Object.entries(entries)) {
             const fallback = defaults[category][key];
@@ -446,11 +493,17 @@ async function writeMessages(input = {}) {
                 }
             }
 
-            output[category][key] = value;
+            const underneath = wordingIn(shipped, category, key) ?? fallback;
+            if (value === fallback && underneath === fallback) delete output[category][key];
+            else output[category][key] = value;
         }
     }
 
-    await fsPromises.writeFile(MESSAGES_FILE, JSON.stringify(output, null, 2) + '\n');
+    for (const category of Object.keys(output)) {
+        if (!Object.keys(output[category]).length) delete output[category];
+    }
+
+    writeMessageFile(MESSAGES_FILE, output);
     return output;
 }
 

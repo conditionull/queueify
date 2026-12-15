@@ -325,8 +325,9 @@
   .group-head span { display: block; margin-top: 2px; font-size: 13px; color: var(--faint); }
   .group-body > .row:first-child { padding-top: 4px; }
 
-  .limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .limit { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+  .limit-head { display: flex; align-items: center; gap: 6px; }
   .limit-name { font-size: 13.5px; font-weight: 500; color: var(--muted); }
   .limit-words {
     font-family: var(--display); font-size: 30px; line-height: 1.15; font-weight: 700;
@@ -740,11 +741,11 @@ async function renderSettings() {
     return holder;
   }
 
-  // --- the three limits, side by side, in words as well as seconds -----
+  // --- the four limits, two by two, in words as well as numbers -------
   const limits = group('Limits', 'How often, and how long');
   const grid = document.createElement('div');
   grid.className = 'limits';
-  for (const [key, command] of [['cooldownSeconds', '!delay'], ['repeatBlockSeconds', '!repeatdelay'], ['maxSongLength', '!duration']]) {
+  for (const [key, command] of [['cooldownSeconds', '!delay'], ['repeatBlockSeconds', '!repeatdelay'], ['maxSongLength', '!duration'], ['maxSongsPerViewer', '!songlimit']]) {
     const field = take(key);
     if (!field) continue;
     grid.appendChild(limit(key, field, command));
@@ -808,6 +809,10 @@ async function renderSettings() {
     const name = document.createElement('span');
     name.className = 'limit-name';
     name.textContent = field.label;
+    const head = document.createElement('div');
+    head.className = 'limit-head';
+    head.append(name);
+    if (field.hint) head.append(help(field.hint));
     const words = document.createElement('span');
     words.className = 'limit-words';
 
@@ -857,7 +862,7 @@ async function renderSettings() {
       foot.append(' ', chip);
     }
     say();
-    box.append(name, words, stepper, foot);
+    box.append(head, words, stepper, foot);
     return box;
   }
 
@@ -997,6 +1002,7 @@ function help(text) {
 function inWords(seconds, key) {
   if (!Number.isFinite(seconds)) return '';
   if (seconds === 0) return 'Off';
+  if (key === 'maxSongsPerViewer') return seconds === 1 ? '1 song' : `${seconds} songs`;
   if (key === 'maxSongLength') return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   if (seconds < 60) return `${seconds} sec`;
   if (seconds < 3600) {
@@ -1391,7 +1397,7 @@ async function saveAliases() {
 /* ------------------------------------------------------------ messages */
 
 // What each group of messages is called here. The keys are the ones in
-// config/messages.json, and never change.
+// config/messages.local.json, and never change.
 const MESSAGE_GROUPS = {
   general: 'General',
   queue: 'Queue',

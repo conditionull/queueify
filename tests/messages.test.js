@@ -1,7 +1,23 @@
 const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const test = require('node:test');
 
+// Set before the require: messages.js reads its files at load, and the real
+// ones hold the streamer's own wording.
+const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-messages-'));
+process.env.QUEUEIFY_MESSAGES_FILE = path.join(sandbox, 'messages.local.json');
+process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE = path.join(sandbox, 'messages.json');
+delete require.cache[require.resolve('../services/messages')];
+
 const { message, sayMessage } = require('../services/messages');
+
+test.after(() => {
+    delete process.env.QUEUEIFY_MESSAGES_FILE;
+    delete process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE;
+    fs.rmSync(sandbox, { recursive: true, force: true });
+});
 const unblockArtist = require('../commands/unblockartist');
 
 test('formats editable chat messages with named values', () => {

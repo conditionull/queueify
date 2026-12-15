@@ -103,6 +103,11 @@ const HELP = {
         group: 'Settings',
         summary: 'The longest song the queue will accept.',
         forms: [['', 'Show the current limit (anyone)'], ['<seconds>', 'Change it (mods only)']]
+    },
+    songlimit: {
+        group: 'Settings',
+        summary: 'How many songs one viewer can have in the queue at a time. The streamer has no limit.',
+        forms: [['', 'Show the current limit'], ['<number>', 'Change it (1-50)'], ['off', 'No limit']]
     }
 };
 
