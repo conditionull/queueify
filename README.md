@@ -1,4 +1,11 @@
-### ~\*~\*~ ♫ &nbsp;&nbsp;&nbsp; *queueify* &nbsp;&nbsp;&nbsp; ♫ ~\*~\*~
+<!-- The wordmark is the docs site's (public/img/wordmark-*.svg there), so it
+     changes here whenever it changes on the site. White on GitHub's dark theme. -->
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://queueify-docs.vercel.app/img/wordmark-dark.svg">
+    <img src="https://queueify-docs.vercel.app/img/wordmark-light.svg" alt="queueify" height="56">
+  </picture>
+</p>
 
 An application that handles Spotify song queuing for your Twitch stream, with an OBS overlay widget, a setup dashboard, and a visual theme editor! <br />Disclaimer: clanker helped me, yippie!
 
@@ -13,6 +20,7 @@ An application that handles Spotify song queuing for your Twitch stream, with an
 
 ### Getting started
 
+- [Download for Windows, macOS, or Linux](https://queueify-docs.vercel.app/download)
 - [Installation](https://queueify-docs.vercel.app/getting-started/installation)
 - [Connect Twitch and Spotify](https://queueify-docs.vercel.app/getting-started/connect-accounts)
 - [Put it in OBS](https://queueify-docs.vercel.app/obs/browser-source)

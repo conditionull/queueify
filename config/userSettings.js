@@ -1,14 +1,14 @@
 const fs = require('fs');
 const path = require('path');
 
-// config/settings.js is user-owned and git-ignored: it names the viewers who
+// settings.js in the data folder is the streamer's own: it names the viewers who
 // are allowed to move the widget alongside mods, and the accounts whose
 // commands are ignored altogether, mods included. Rather than making people
 // copy an example file into place (and remember to), it is created empty on
 // first use and re-read whenever it changes - editing it never needs a
 // restart, and a broken edit degrades to "no whitelist" instead of taking the
 // bot down.
-const SETTINGS_FILE = process.env.QUEUEIFY_USER_SETTINGS_FILE || path.join(__dirname, 'settings.js');
+const SETTINGS_FILE = process.env.QUEUEIFY_USER_SETTINGS_FILE || require('../core/paths').dataFile('settings.js');
 
 const TEMPLATE = `// Viewers who may move the widget with !topright / !bottomcenter even though
 // they are not mods. Usernames are case-insensitive.

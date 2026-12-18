@@ -96,7 +96,42 @@ async function fetchRemoteCommitMessage() {
     return data.commit?.message || null;
 }
 
+/**
+ * A downloaded release updates itself from the dashboard, so the notice says
+ * where the button is rather than listing git commands that do not apply.
+ */
+function printReleaseNotice(latest, dashboardUrl) {
+    const lines = [
+        '',
+        `${COLOR_PINK}${UPDATE_BOX_LINE}${COLOR_RESET}`,
+        `${COLOR_PINK}  Queueify ${latest} is out${COLOR_RESET}`,
+        `${COLOR_PINK}  Update with one click on the dashboard: ${dashboardUrl}${COLOR_RESET}`,
+        `${COLOR_PINK}  Your logins, settings and themes stay as they are.${COLOR_RESET}`,
+        `${COLOR_PINK}${UPDATE_BOX_LINE}${COLOR_RESET}`,
+        ''
+    ];
+
+    console.log(lines.join('\n'));
+}
+
+async function checkReleaseVersion() {
+    const updater = require('./services/updater');
+    const status = await updater.getStatus();
+    if (status.available) {
+        printReleaseNotice(status.latest, require('./config/liveEnv').getDashboardUrl());
+    }
+}
+
 async function checkVersion() {
+    if (require('./services/updater').installDir()) {
+        try {
+            await checkReleaseVersion();
+        } catch (err) {
+            console.error('Update check failed:', err.message);
+        }
+        return;
+    }
+
     try {
         const currentVersion = require('./package.json').version;
         let remotePackage;

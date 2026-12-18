@@ -8,6 +8,9 @@ const path = require('path');
 
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-sandbox-'));
 
+// The data folder covers everything saved; the lines after it are belt and
+// braces for anything that reads its own variable first.
+process.env.QUEUEIFY_DATA_DIR = sandbox;
 process.env.QUEUEIFY_ENV_FILE = path.join(sandbox, '.env');
 process.env.TWITCH_TOKEN_FILE = path.join(sandbox, 'twitch-token.json');
 process.env.SPOTIFY_TOKEN_FILE = path.join(sandbox, 'spotify-token.json');

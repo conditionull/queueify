@@ -1,5 +1,4 @@
-require('./helpers/ensureDependencies')();
-require("dotenv").config({ quiet: true });
+require('./helpers/boot')();
 
 const { ensureSpotifyReward } = require('./services/createReward');
 

@@ -1,5 +1,4 @@
-require('./helpers/ensureDependencies')();
-require('dotenv').config({ quiet: true });
+require('./helpers/boot')();
 const fs = require('fs');
 const path = require('path');
 const tmi = require('tmi.js');
@@ -23,7 +22,7 @@ const openBrowser = require('./helpers/openBrowser');
 // git tracks. Copied out once, so that file can go back to how it shipped.
 const movedMessages = require('./services/messages').moveSavedWording();
 if (movedMessages) {
-  console.log('Moved your chat wording to config/messages.local.json.');
+  console.log('Moved your chat wording to messages.local.json in your data folder.');
   console.log('config/messages.json can go back to how it shipped: git restore config/messages.json');
 }
 
@@ -275,6 +274,11 @@ function reportBusyPort(err, what) {
 }
 
 async function main() {
+  // Loaded before anything waits, so a release that cannot even load its
+  // dashboard has not yet told the launcher it started.
+  require('./setup/server');
+  require('./services/updater').reportStarted();
+
   const startedDashboard = await ensureSetup();
 
   const { syncWithQueue } = require('./services/syncQueue');
@@ -363,7 +367,10 @@ async function main() {
   printBanner(dashboard, await widgetSourceSize());
   const keys = listenForKeys(dashboard);
 
-  const shutdown = async () => {
+  // Code 0 for Ctrl+C. The updater asks for its own code through
+  // core/lifecycle, which the release launcher reads as "swap in the update
+  // and start again".
+  const shutdown = async (code = 0) => {
     console.log('Shutting down...');
     keys?.close();
     eventSub.stop();
@@ -378,10 +385,11 @@ async function main() {
     // behavior, and the widget/canvas HTTP servers keep the event loop alive
     // indefinitely, so an explicit exit is required here.
     await new Promise(resolve => setTimeout(resolve, 250));
-    process.exit(0);
+    process.exit(code);
   };
-  process.once('SIGINT', shutdown);
-  process.once('SIGTERM', shutdown);
+  require('./core/lifecycle').onShutdown(shutdown);
+  process.once('SIGINT', () => require('./core/lifecycle').stop(0));
+  process.once('SIGTERM', () => require('./core/lifecycle').stop(0));
 }
 
 main().catch(err => {

@@ -1,0 +1,225 @@
+name: Release
+
+# Publishes the downloads whenever main reaches a version that has no release
+# yet. Every commit already bumps package.json, so pushing is releasing:
+# there is nothing extra to do, and a push that does not change the version
+# builds nothing.
+#
+# Never runs pull request code: only pushes to main (and a manual run) start
+# it, because this workflow can write releases.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two pushes in a row must not race to publish the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Is this a new version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.new.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - id: new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "v$VERSION is already released."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build downloads
+    needs: check
+    if: needs.check.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      # The same tests as CI, so a release is never cut from a red commit.
+      - run: npm ci --omit=dev
+      - run: npm test
+
+      - run: node release/build.js
+
+      # Each download is started the way its users start it, on its own OS,
+      # before anything is published (release/verify.js). Linux here; Windows
+      # and the Mac in their own jobs below.
+      - name: Start the Linux download with start.sh
+        run: node release/verify.js --platform linux-x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          if-no-files-found: error
+          path: |
+            dist/Queueify-*.zip
+            dist/Queueify-*.tar.gz
+            dist/queueify-app-*.tar.gz
+            dist/latest.json
+            dist/SHA256SUMS.txt
+            dist/release-notes.md
+
+  installer:
+    name: Windows installer
+    needs: [check, build]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: dist
+
+      - name: Start the Windows zip with Queueify.bat
+        run: node release/verify.js --platform windows-x64
+
+      # The installer is made from the same folder as the Windows zip, so the
+      # two can never differ.
+      - name: Unpack the Windows download
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\windows | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf dist\Queueify-windows-x64.zip -C dist\windows
+
+      # Inno Setup 6 installs under Program Files (x86), 7 under Program Files.
+      # Whichever the runner has, or the newest from Chocolatey.
+      - name: Find Inno Setup
+        id: iscc
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          )
+          $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $found) {
+            choco install innosetup -y --no-progress
+            $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $found) { throw 'Inno Setup is not installed.' }
+          "path=$found" >> $env:GITHUB_OUTPUT
+
+      - name: Build Queueify-Setup.exe
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          ISCC: ${{ steps.iscc.outputs.path }}
+        run: |
+          & $env:ISCC "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist\windows\Queueify" "/DOutputDir=$PWD\dist" release\queueify.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Installed the way a person would, minus the clicks, into a folder
+      # with a space and an accent, then started with the Queueify.bat the
+      # Start menu shortcut runs.
+      - name: Install it and start the installed copy
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'Queueify installed ünï'
+          $setup = Start-Process dist\Queueify-Setup.exe -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`""
+          if ($setup.ExitCode -ne 0) { throw "The installer exited with $($setup.ExitCode)." }
+          node release/verify.js --platform windows-x64 --folder $dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          if-no-files-found: error
+          path: dist/Queueify-Setup.exe
+
+  mac:
+    name: Check the Mac downloads
+    needs: [check, build]
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: dist
+
+      # The runner is Apple Silicon, so the Intel download is unpacked and
+      # inspected but not started.
+      - name: Start the Apple Silicon download with Queueify.command
+        run: node release/verify.js --platform mac-arm64
+      - name: Inspect the Intel download
+        run: node release/verify.js --platform mac-x64 --no-start
+
+  publish:
+    name: Publish the release
+    # Every check above has to pass: a download that does not start is never
+    # published.
+    needs: [check, build, installer, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Add the installer to the checksums
+        working-directory: dist
+        run: sha256sum Queueify-Setup.exe >> SHA256SUMS.txt
+
+      # latest.json goes up with everything else in one release, so the
+      # updater can never find a feed whose download is not there yet.
+      - name: Create the release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Queueify $VERSION" \
+            --notes-file release-notes.md \
+            Queueify-Setup.exe \
+            Queueify-windows-x64.zip \
+            Queueify-mac-arm64.zip \
+            Queueify-mac-x64.zip \
+            Queueify-linux-x64.tar.gz \
+            "queueify-app-$VERSION.tar.gz" \
+            latest.json \
+            SHA256SUMS.txt

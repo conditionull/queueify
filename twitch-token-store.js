@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const TOKEN_FILE = process.env.TWITCH_TOKEN_FILE || path.join(__dirname, 'twitch-token.json');
+const TOKEN_FILE = process.env.TWITCH_TOKEN_FILE || require('./core/paths').dataFile('twitch-token.json');
 
 function normalizeToken(raw) {
   if (!raw) return {};

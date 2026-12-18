@@ -1,0 +1,9 @@
+#!/bin/sh
+# Every commit to main is a release, and most people who run Queueify never
+# see git: they get the download. So before a commit lands, build this
+# computer's download and start it the way they would - unpacked into a
+# folder with a space and an accent in its name, opened with Queueify.bat
+# (or the Mac or Linux script) - and stop the commit if it doesn't come up.
+#
+# Takes about a minute. Turned on with: git config core.hooksPath .githooks
+exec npm run --silent release:check

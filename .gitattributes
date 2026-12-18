@@ -1,0 +1,30 @@
+# Kept out of the release downloads (release/build.js reads these, and so
+# does git archive). Development only: a streamer running a download has no
+# use for the tests, the agent notes or the recap links worker.
+/tests/ export-ignore
+/agents/ export-ignore
+/cloud/ export-ignore
+/scripts/ export-ignore
+/.github/ export-ignore
+/CLAUDE.md export-ignore
+/setup-sandbox.js export-ignore
+/.gitattributes export-ignore
+/Spotify-Canvas-API/Dockerfile export-ignore
+/Spotify-Canvas-API/.travis.yml export-ignore
+/Spotify-Canvas-API/vercel.json export-ignore
+/queue-blacklist.json export-ignore
+/.githooks/ export-ignore
+# Building and checking a release happens here, not in an installed copy. The
+# launcher and start scripts in release/ do ship: updates replace them.
+/release/build.js export-ignore
+/release/verify.js export-ignore
+/release/queueify.iss export-ignore
+/release/queueify.ico export-ignore
+
+# Line endings the start scripts need wherever they are checked out - the
+# release is built on Linux. cmd misreads a batch file with bare LF line
+# endings, and a shell script with CRLF fails on a Mac or Linux.
+*.bat text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf
+/.githooks/* text eol=lf

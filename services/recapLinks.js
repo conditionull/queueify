@@ -26,7 +26,7 @@ const TICK_MS = 60 * 60 * 1000;
 const serviceUrl = () => (process.env.QUEUEIFY_RECAP_LINKS_URL ?? SERVICE_URL).replace(/\/+$/, '');
 
 function stateFile() {
-    return path.join(process.env.QUEUEIFY_DATA_DIR || path.join(__dirname, '..'), 'recap-links.json');
+    return require('../core/paths').dataFile('recap-links.json');
 }
 
 function read() {

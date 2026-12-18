@@ -266,6 +266,30 @@
     border: 0; box-shadow: inset 3px 0 0 var(--tone);
   }
   .banner.bad { --tone: var(--ui-error); }
+  .banner.good { --tone: var(--ui-success); }
+  .banner.update { --tone: var(--ui-primary); }
+
+  /* The update banner: what is new, one button, and a bar while it works. */
+  .update-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+  .update-actions button { margin-top: 0; }
+  .update-hint { font-size: 13px; color: var(--ui-text-muted); }
+  .update-changes { margin-top: 10px; }
+  /* .banner strong is a heading; in a changelog entry it is only bold. */
+  .banner .update-changes strong { display: inline; margin: 0; font-size: inherit; }
+  #update-banner code { white-space: nowrap; }
+  .update-changes summary { cursor: pointer; color: var(--ui-text-muted); font-size: 13px; }
+  .update-changes .release-group h4 { font-size: 14px; margin: 12px 0 4px; }
+  .update-changes .release-group li { font-size: 14px; margin-bottom: 4px; line-height: 1.6; }
+  .update-changes .release-version { font-size: 15px; }
+  .update-changes .release-head { margin: 14px 0 6px; padding-bottom: 4px; }
+  .update-bar {
+    height: 6px; border-radius: 3px; margin-top: 12px; overflow: hidden;
+    background: color-mix(in srgb, var(--tone) 18%, transparent);
+  }
+  .update-bar span { display: block; height: 100%; width: 0; background: var(--tone); transition: width .3s; }
+  .update-bar.busy span { width: 35%; animation: update-slide 1.2s ease-in-out infinite; }
+  @keyframes update-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  @media (prefers-reduced-motion: reduce) { .update-bar.busy span { animation: none; width: 100%; opacity: .5; } }
   .banner strong { display: block; margin-bottom: 4px; color: var(--ui-text-highlighted); font-size: 15px; font-weight: 600; }
   .banner ul { margin: 6px 0 0; padding-left: 18px; }
   .banner button { margin-top: 12px; }
@@ -639,6 +663,7 @@
   <main class="d-main pane">
     <div class="pane-inner">
       <div id="banner" class="hidden"></div>
+      <div id="update-banner" class="hidden" aria-live="polite"></div>
 
   <section class="view" id="step-twitch" style="--step: #9146ff">
     <svg class="step-art" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 3.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H10l-5 4v-4H4A1.5 1.5 0 0 1 2.5 15V5A1.5 1.5 0 0 1 4 3.5z"/></svg>
@@ -1902,6 +1927,195 @@ $('btn-scene-themes-save').addEventListener('click', async () => {
   }
 });
 
+/* ---------------------------------------------------------------- updates */
+
+// True from pressing Update until the new version answers. The bot stops and
+// starts again in between, so for a few seconds nothing answers at all.
+let updateBusy = false;
+
+function changeList(releases) {
+  return releases.map(release =>
+    '<div class="release-head"><span class="release-version">' + escapeHtml(release.version) + '</span></div>' +
+    release.groups.map(group =>
+      '<div class="release-group">' + (group.name ? '<h4>' + escapeHtml(group.name) + '</h4>' : '') +
+      '<ul>' + group.entries.map(entry => '<li>' + entry + '</li>').join('') + '</ul></div>'
+    ).join('')
+  ).join('');
+}
+
+function megabytes(bytes) {
+  return (bytes / 1048576).toFixed(1);
+}
+
+const UPDATE_PHASES = {
+  checking: 'Checking the release...',
+  downloading: 'Downloading...',
+  unpacking: 'Unpacking...',
+  'backing-up': 'Backing up your data folder...',
+  restarting: 'Restarting Queueify...'
+};
+
+function renderUpdate(status) {
+  const box = $('update-banner');
+  const show = (tone, html) => {
+    box.className = 'banner ' + tone;
+    box.innerHTML = html;
+  };
+  const hide = () => { box.className = 'hidden'; box.innerHTML = ''; };
+  const result = status.result;
+  const install = status.install || {};
+
+  // Opened, or reloaded, partway through a restart.
+  if (install.phase === 'restarting' && !updateBusy && status.current) waitForRestart(status.current);
+
+  if (UPDATE_PHASES[install.phase]) {
+    const downloading = install.phase === 'downloading' && install.total;
+    const width = downloading ? Math.round(install.received / install.total * 100) : 0;
+    show('update',
+      '<strong>Updating to ' + escapeHtml(install.target || status.latest || '') + '</strong>' +
+      UPDATE_PHASES[install.phase] +
+      (downloading ? ' ' + megabytes(install.received) + ' of ' + megabytes(install.total) + ' MB' : '') +
+      '<div class="update-bar' + (downloading ? '' : ' busy') + '"><span style="width:' + width + '%"></span></div>' +
+      '<div class="update-hint" style="margin-top:8px">Keep this page open. It comes back by itself when Queueify has restarted.</div>');
+    return;
+  }
+
+  // Straight after an update, or after one that could not start.
+  if (result && result.kind === 'updated' && result.to === status.current) {
+    show('good',
+      '<strong>Updated to ' + escapeHtml(result.to) + '</strong>' +
+      'Everything of yours carried over. A copy of your data folder from before the update is in the backups folder.' +
+      '<div class="update-actions"><button class="ghost" id="btn-update-dismiss">OK</button>' +
+      '<a href="#changelog" class="update-hint">See what changed</a></div>');
+    $('btn-update-dismiss').addEventListener('click', dismissUpdateResult);
+    return;
+  }
+
+  const rolledBack = result && result.kind === 'rolled-back'
+    ? '<p style="margin:0 0 8px">Queueify ' + escapeHtml(result.version) + ' could not start, so ' +
+      escapeHtml(result.from || 'your previous version') + ' was put back. Nothing in your data folder changed.</p>'
+    : '';
+
+  if (install.phase === 'failed') {
+    show('bad',
+      '<strong>The update did not install</strong>' + escapeHtml(install.error || 'Something went wrong.') +
+      '<br />Nothing was changed. Queueify is still on ' + escapeHtml(status.current) + '.' +
+      (status.canInstall ? '<div class="update-actions"><button id="btn-update">Try again</button></div>' : ''));
+    $('btn-update')?.addEventListener('click', startUpdate);
+    return;
+  }
+
+  if (!status.available) {
+    if (rolledBack) {
+      show('bad', '<strong>The update was undone</strong>' + rolledBack +
+        '<div class="update-actions"><button class="ghost" id="btn-update-dismiss">OK</button></div>');
+      $('btn-update-dismiss').addEventListener('click', dismissUpdateResult);
+    } else {
+      hide();
+    }
+    return;
+  }
+
+  const changes = status.changes && status.changes.length
+    ? '<details class="update-changes"><summary>What changed</summary>' + changeList(status.changes) + '</details>'
+    : '';
+  const title = '<strong>Queueify ' + escapeHtml(status.latest) + ' is out</strong>';
+
+  if (status.reason === 'git') {
+    show('update', title +
+      'You installed Queueify with git. To update, stop Queueify, then run <code>git pull</code>, ' +
+      '<code>npm install</code> and <code>npm start</code>.' + changes);
+    return;
+  }
+
+  if (status.reason === 'runtime') {
+    show('update', title +
+      'This version needs a fresh download. Get it from the ' +
+      '<a href="https://queueify-docs.vercel.app/download" target="_blank" rel="noopener">download page</a>, ' +
+      'then copy your <code>data</code> folder into the new Queueify folder.' + changes);
+    return;
+  }
+
+  show('update', title + rolledBack +
+    'You are on ' + escapeHtml(status.current) + '. Your logins, settings and themes stay as they are.' +
+    changes +
+    '<div class="update-actions"><button id="btn-update">' + (rolledBack ? 'Try again' : 'Update now') + '</button>' +
+    '<span class="update-hint">Queueify restarts and the widget reloads, so do it before you go live.</span></div>');
+  $('btn-update').addEventListener('click', startUpdate);
+}
+
+async function loadUpdate(force) {
+  try {
+    renderUpdate(await api('/api/update' + (force ? '?force=1' : '')));
+  } catch {
+    // No answer is not worth a banner: the update check is a nicety.
+  }
+}
+
+async function dismissUpdateResult() {
+  await api('/api/update/dismiss', { method: 'POST', body: '{}' }).catch(() => {});
+  loadUpdate();
+}
+
+async function startUpdate() {
+  if (updateBusy) return;
+  updateBusy = true;
+
+  const before = (await api('/api/update').catch(() => null))?.current;
+  renderUpdate({ install: { phase: 'checking' } });
+
+  // Progress comes from polling: the request below only answers once the
+  // update is downloaded and checked.
+  const poll = setInterval(async () => {
+    try {
+      renderUpdate(await api('/api/update'));
+    } catch {
+      // Restarting: nothing answers for a moment.
+    }
+  }, 500);
+
+  try {
+    await api('/api/update', { method: 'POST', body: '{}' });
+  } catch (err) {
+    clearInterval(poll);
+    updateBusy = false;
+    // A dropped connection here means the bot is already restarting.
+    if (err instanceof TypeError) return waitForRestart(before);
+    loadUpdate();
+    return;
+  }
+
+  clearInterval(poll);
+  renderUpdate({ install: { phase: 'restarting' } });
+  waitForRestart(before);
+}
+
+/** Waits for the dashboard to answer as a different version, then reloads. */
+async function waitForRestart(before) {
+  updateBusy = true;
+  const startedAt = Date.now();
+  const giveUpAt = startedAt + 3 * 60 * 1000;
+
+  while (Date.now() < giveUpAt) {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      const status = await api('/api/update');
+      // A new version, or the launcher reporting it had to put the old one
+      // back - not a result left over from an earlier update.
+      const fresh = status.result && Date.parse(status.result.at) > startedAt - 5000;
+      if (status.current !== before || fresh) {
+        location.reload();
+        return;
+      }
+    } catch {
+      // Still restarting.
+    }
+  }
+
+  updateBusy = false;
+  renderUpdate({ install: { phase: 'failed', error: 'Queueify has not come back yet. Check the Queueify window for what it says.' } });
+}
+
 /* ------------------------------------------------------------- what's new */
 
 let loadingChangelog = false;
@@ -2093,6 +2307,8 @@ $('btn-copy').addEventListener('click', async () => {
 
 loadCommands();
 loadChangelog();
+loadUpdate();
+setInterval(() => { if (!updateBusy) loadUpdate(); }, 10 * 60 * 1000);
 
 // Whatever the address bar asks for; otherwise the first thing still to do.
 (async () => {

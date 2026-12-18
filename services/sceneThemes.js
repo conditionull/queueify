@@ -23,7 +23,7 @@ const { getObsConfig } = require('../config/liveEnv');
  */
 
 const FILE = process.env.QUEUEIFY_SCENE_THEMES_FILE
-    || path.join(__dirname, '..', 'config', 'scene-themes.json');
+    || require('../core/paths').dataFile('scene-themes.json');
 
 function read() {
     try {

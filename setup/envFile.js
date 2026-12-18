@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ENV_FILE = process.env.QUEUEIFY_ENV_FILE || path.join(__dirname, '..', '.env');
+const ENV_FILE = process.env.QUEUEIFY_ENV_FILE || require('../core/paths').dataFile('.env');
 const EXAMPLE_FILE = path.join(__dirname, '..', '.env.example');
 
 function splitLine(line) {

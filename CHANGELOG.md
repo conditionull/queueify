@@ -5,6 +5,29 @@ What has changed in Queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 45.0.0
+
+### New
+
+- **Download Queueify for Windows, macOS, or Linux.** No git, Node, or terminal needed
+  - Get it from <https://queueify-docs.vercel.app/download>
+  - Windows has an installer, with a Start menu shortcut
+- **Update with one click.** When a new version is out, the dashboard shows **Update now**
+  - If the new version can't start, the one you had comes back
+  - A copy of your data from before each update is kept in the `backups` folder
+
+### Changed
+
+- **Your files now live in one `data` folder.** That's `.env`, your logins, settings, aliases,
+  chat messages, and the themes you made
+  - They're moved there the first time you start Queueify. Nothing else is needed
+  - To move to a new computer, copy the `data` folder
+
+### Fixed
+
+- **The terminal no longer fills with EventSub messages after first-time setup.** Channel point
+  redemptions work straight away, without a restart
+
 ## 44.9.0
 
 ### New

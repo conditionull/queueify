@@ -21,16 +21,11 @@ function missingPackages() {
         return [];
     }
 
-    return Object.keys(dependencies).filter(name => {
-        try {
-            // Resolving from the project root finds the real install, not
-            // whatever happens to sit next to this helper.
-            require.resolve(name, { paths: [ROOT] });
-            return false;
-        } catch {
-            return true;
-        }
-    });
+    // The package's own folder, not require.resolve: a release trims parts of
+    // some packages Queueify never loads (release/build.js), and resolving
+    // one of those by its main entry would call a whole install broken.
+    return Object.keys(dependencies).filter(name =>
+        !fs.existsSync(path.join(ROOT, 'node_modules', ...name.split('/'), 'package.json')));
 }
 
 function nodeIsTooOld() {
@@ -49,6 +44,18 @@ function ensureDependencies() {
 
     const missing = missingPackages();
     if (!missing.length) return;
+
+    // A downloaded release ships its packages; there is no npm to run.
+    if (process.env.QUEUEIFY_INSTALL_DIR) {
+        console.error('');
+        console.error('  Part of Queueify is missing from this folder:');
+        console.error(`    ${ROOT}`);
+        console.error('');
+        console.error('  Download Queueify again and copy your data folder into the new one.');
+        console.error(`  (missing: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? ', ...' : ''})`);
+        console.error('');
+        process.exit(1);
+    }
 
     const installed = fs.existsSync(path.join(ROOT, 'node_modules'));
 

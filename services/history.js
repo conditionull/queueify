@@ -21,10 +21,7 @@ const path = require('path');
 // QUEUEIFY_SETTINGS_FILE. Both are read at load: an assignment after the
 // require is too late.
 const HISTORY_FILE = process.env.QUEUEIFY_HISTORY_FILE
-    || path.join(
-        process.env.QUEUEIFY_DATA_DIR || path.join(__dirname, '..'),
-        'queue-history.jsonl'
-    );
+    || require('../core/paths').dataFile('queue-history.jsonl');
 
 const SCHEMA_VERSION = 1;
 

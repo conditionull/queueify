@@ -25,7 +25,9 @@ const NEVER_TRACKED = [
     /(^|\/)spotify-token\.json$/,
     /(^|\/)twitch-token\.json$/,
     /(^|\/)queue-settings\.json$/,
-    /^config\/settings\.js$/
+    /^config\/settings\.js$/,
+    // The data folder holds all of the above and more. See core/paths.js.
+    /^data\//
 ];
 
 /** The one .env-shaped file that is meant to be here, because it is empty. */

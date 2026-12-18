@@ -112,10 +112,7 @@ const MAX_TIERS = 6;
 // Settings file overrides cover the settings; this one covers the picks.
 // Read at first use rather than at load, but tests should still set it first.
 function picksFile() {
-    return process.env.QUEUEIFY_VIEWER_EFFECTS_FILE || path.join(
-        process.env.QUEUEIFY_DATA_DIR || path.join(__dirname, '..'),
-        'viewer-effects.json'
-    );
+    return process.env.QUEUEIFY_VIEWER_EFFECTS_FILE || require('../core/paths').dataFile('viewer-effects.json');
 }
 
 /* -------------------------------------------------------------- settings */

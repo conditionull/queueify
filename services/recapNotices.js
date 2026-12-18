@@ -31,7 +31,7 @@ const NEWS_FOR_MS = 31 * 24 * 60 * 60 * 1000;
 const DASHBOARD_FOR_MS = 14 * 24 * 60 * 60 * 1000;
 
 function noticesFile() {
-    return path.join(process.env.QUEUEIFY_DATA_DIR || path.join(__dirname, '..'), 'recap-notices.json');
+    return require('../core/paths').dataFile('recap-notices.json');
 }
 
 function read() {

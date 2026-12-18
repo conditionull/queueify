@@ -6,7 +6,7 @@ const path = require('path');
  *
  * Names, aliases and who may run a command are read from the command modules
  * themselves - including any aliases the user has renamed in
- * config/aliases.local.json - so the list cannot drift from what chat actually
+ * aliases.local.json in the data folder - so the list cannot drift from what chat actually
  * accepts. Only the prose lives here.
  */
 
@@ -131,7 +131,7 @@ function loadModules() {
 
 /**
  * Every command chat will answer to, grouped for display. Built once and kept,
- * except for aliases, which are re-read so a rename in config/aliases.local.json
+ * except for aliases, which are re-read so a rename in aliases.local.json
  * shows up without a restart.
  */
 function buildCatalog() {

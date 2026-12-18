@@ -7,9 +7,14 @@ const { fetchTwitch } = require('./services/twitchAuth');
 const { syncRewardPromptQuietly } = require('./services/subOnly');
 const streamLog = require('./services/streamLog');
 
-const USERNAME = process.env.TWITCH_BROADCASTER_USERNAME;
-const REWARD_NAME = process.env.SPOTIFY_REWARD_NAME || 'Spotify Queue';
-const DEFAULT_URL = 'wss://eventsub.wss.twitch.tv/ws';
+// Read when needed, never at load: on a first run this file is required
+// before the dashboard has saved the channel name, and a copy taken then
+// stays empty until a restart. EventSub then asked Twitch about a user called
+// "undefined" and failed, over and over.
+const broadcasterLogin = () => process.env.TWITCH_BROADCASTER_USERNAME;
+const rewardName = () => process.env.SPOTIFY_REWARD_NAME || 'Spotify Queue';
+// Overridable only so a test can stand in for Twitch.
+const eventSubUrl = () => process.env.QUEUEIFY_EVENTSUB_URL || 'wss://eventsub.wss.twitch.tv/ws';
 const MAX_BACKOFF_MS = 60_000;
 // Twitch promises a keepalive within keepalive_timeout_seconds of silence, so
 // that value is when a keepalive is *due*, not when the link is dead. Closing
@@ -27,10 +32,12 @@ async function twitchGet(endpoint) {
 }
 
 async function getBroadcasterId() {
-    const data = await twitchGet(`users?login=${encodeURIComponent(USERNAME)}`);
+    const login = broadcasterLogin();
+    if (!login) throw new Error('No Twitch channel is set. Finish the Twitch step on the dashboard.');
+    const data = await twitchGet(`users?login=${encodeURIComponent(login)}`);
 
     if (!data.data?.length) {
-        throw new Error(`Broadcaster username "${USERNAME}" not found`);
+        throw new Error(`Broadcaster username "${login}" not found`);
     }
 
     const broadcaster = data.data[0];
@@ -112,6 +119,7 @@ module.exports = function startEventSub(client) {
     const seenNotifications = new Map();
     let keepaliveSeconds = 10;
     let warnedAboutReward = false;
+    let lastSetupError = null;
 
     function clearKeepalive() {
         if (keepaliveTimer) clearTimeout(keepaliveTimer);
@@ -130,7 +138,7 @@ module.exports = function startEventSub(client) {
         reconnectAttempts += 1;
         reconnectTimer = setTimeout(() => {
             reconnectTimer = null;
-            connect(DEFAULT_URL);
+            connect(eventSubUrl());
         }, delay);
     }
 
@@ -180,7 +188,7 @@ module.exports = function startEventSub(client) {
             changed = true;
         }
 
-        const reward = await findReward(broadcasterId, REWARD_NAME, state.spotifyRewardId);
+        const reward = await findReward(broadcasterId, rewardName(), state.spotifyRewardId);
 
         // No reward is a perfectly normal way to run Queueify: channel points
         // need an Affiliate or Partner channel, and chat requests do not. Say
@@ -228,7 +236,7 @@ module.exports = function startEventSub(client) {
             const subTier = await perks.redeemerSubTier(event.user_id);
             return queueSong({
                 client,
-                channel: USERNAME,
+                channel: broadcasterLogin(),
                 username: event.user_name,
                 url: event.user_input,
                 state,
@@ -280,16 +288,17 @@ module.exports = function startEventSub(client) {
             if (type === 'session_welcome') {
                 const previousSocket = activeSocket;
                 activeSocket = ws;
-                backoff = 1000;
-                if (reconnectAttempts > 1) {
-                    console.log(`EventSub reconnected after ${reconnectAttempts} attempts.`);
-                }
-                reconnectAttempts = 0;
                 armKeepalive(ws, msg.payload.session.keepalive_timeout_seconds, socketGeneration);
                 if (!migrated) {
                     try { await setupSession(msg.payload.session.id, socketGeneration); }
                     catch (err) {
-                        console.error('EventSub setup failed:', err.message);
+                        // Said once per streak, like the reconnects. A failure
+                        // that repeats (a wrong channel name, a missing scope)
+                        // would otherwise print on every attempt.
+                        if (err.message !== lastSetupError) {
+                            lastSetupError = err.message;
+                            console.error('EventSub setup failed:', err.message);
+                        }
                         if (ws === activeSocket) {
                             try { ws.close(); } catch {}
                             scheduleReconnect('session setup failed');
@@ -297,6 +306,15 @@ module.exports = function startEventSub(client) {
                         return;
                     }
                 }
+                // Only a session that is set up counts as back. Resetting on
+                // the welcome alone made a setup that always fails retry
+                // every second, forever, instead of backing off.
+                backoff = 1000;
+                if (reconnectAttempts > 1) {
+                    console.log(`EventSub reconnected after ${reconnectAttempts} attempts.`);
+                }
+                reconnectAttempts = 0;
+                lastSetupError = null;
                 if (previousSocket && previousSocket !== ws) {
                     try { previousSocket.close(); } catch {}
                 }
@@ -333,7 +351,7 @@ module.exports = function startEventSub(client) {
         });
     }
 
-    connect(DEFAULT_URL);
+    connect(eventSubUrl());
     return {
         stop() {
             stopped = true;

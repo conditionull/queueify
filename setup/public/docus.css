@@ -47,7 +47,6 @@
   --ui-header-bg: rgba(24, 24, 27, .75);
   --ui-shadow: 0 12px 32px rgba(0, 0, 0, .45);
   --ui-scrim: rgba(9, 9, 11, .6);
-  --wordmark-end: #ffffff;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
     "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
@@ -88,7 +87,6 @@
   --ui-header-bg: rgba(255, 255, 255, .75);
   --ui-shadow: 0 12px 32px rgba(24, 24, 27, .12);
   --ui-scrim: rgba(24, 24, 27, .35);
-  --wordmark-end: #18181b;
 }
 
 /* ----------------------------------------------------------------- header */
@@ -107,18 +105,19 @@ q-header, q-nav { display: contents; }
 }
 .d-header .d-spacer { flex: 1; }
 
-/* The wordmark, drawn the way the docs site draws it: green fading into the
-   page's text color, so it stays legible on white as well as on zinc. */
+/* The wordmark, exactly as the docs site draws it (.qf-wordmark in the site's
+   app/app.css): Bricolage Grotesque at 750, narrowed to 86, in the page's
+   text color - white on dark, zinc on light. Change one, change both; the
+   README's logo is the site's /img/wordmark-*.svg, made from the same. */
 .d-wordmark {
   display: inline-block;
-  font: 700 20px/1 var(--font-sans); letter-spacing: -.7px;
-  background-image: linear-gradient(100deg, #1db954 0%, #1ed760 32%, var(--wordmark-end) 100%);
-  -webkit-background-clip: text; background-clip: text;
-  color: transparent; text-decoration: none;
-  /* The descender of the "y" hangs outside the box that gets painted */
-  padding: 4px 2px 6px; margin: -4px -2px -6px;
+  font-family: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 24px; font-weight: 750; line-height: 1;
+  font-variation-settings: "wdth" 86;
+  letter-spacing: -0.02em;
+  color: var(--ui-text-highlighted); text-decoration: none;
 }
-.d-wordmark:hover { text-decoration: none; }
+.d-wordmark:hover { text-decoration: none; color: var(--ui-text-highlighted); }
 
 .d-version {
   font-size: 12px; font-weight: 500; color: var(--ui-text-muted);

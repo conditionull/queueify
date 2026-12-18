@@ -15,10 +15,18 @@ let queueSource = null;
 let widgetConfigLoaded = false;
 const MAX_THEME_CLIENTS = 50;
 const themeClients = [];
-// Same override the theme store uses, so both halves read one folder - and a
-// test can point them somewhere throwaway.
-const THEMES_DIR = process.env.QUEUEIFY_THEMES_DIR || path.join(__dirname, "themes");
-const CONFIG_FILE = process.env.QUEUEIFY_WIDGET_CONFIG_FILE || path.join(__dirname, "config.json");
+// The same folders the theme store uses, the streamer's own first - see
+// core/paths.js. A test points them somewhere throwaway.
+const THEME_DIRS = require("../core/paths").themeDirs();
+
+function themeHtmlPath(theme) {
+    for (const dir of THEME_DIRS) {
+        const file = path.join(dir, theme, "index.html");
+        if (fs.existsSync(file)) return file;
+    }
+    return null;
+}
+const CONFIG_FILE = process.env.QUEUEIFY_WIDGET_CONFIG_FILE || require("../core/paths").dataFile("widget-config.json");
 
 // The widget is laid out at 680x192 CSS pixels. OBS rasterizes a browser
 // source at exactly its configured size and then stretches that texture, so a
@@ -64,7 +72,7 @@ async function saveWidgetConfig() {
 
 function isKnownTheme(theme) {
     if (typeof theme !== "string" || !/^[a-zA-Z0-9_-]+$/.test(theme)) return false;
-    return fs.existsSync(path.join(THEMES_DIR, theme, "index.html"));
+    return themeHtmlPath(theme) !== null;
 }
 
 async function loadWidgetConfig() {
@@ -99,12 +107,22 @@ app.get("/api/widget/config", async (req, res) => {
 
 app.get("/api/widget/themes", async (req, res) => {
     try {
-        const entries = await fsPromises.readdir(THEMES_DIR, { withFileTypes: true });
-        const themes = entries
-            .filter(entry => entry.isDirectory() && isKnownTheme(entry.name))
-            .map(entry => entry.name);
+        const names = new Set();
 
-        res.json(themes);
+        for (const dir of THEME_DIRS) {
+            let entries = [];
+            try {
+                entries = await fsPromises.readdir(dir, { withFileTypes: true });
+            } catch (err) {
+                // No folder of the streamer's own yet is a fresh install.
+                if (err.code !== "ENOENT") throw err;
+            }
+            for (const entry of entries) {
+                if (entry.isDirectory() && isKnownTheme(entry.name)) names.add(entry.name);
+            }
+        }
+
+        res.json([...names]);
     } catch (err) {
         console.error("Failed to list widget themes:", err.message);
         res.status(500).json({ error: "Unable to list themes" });
@@ -251,9 +269,9 @@ app.get("/", async (req, res) => {
     await loadWidgetConfig();
 
     const theme = getActiveTheme();
-    const htmlPath = path.join(THEMES_DIR, theme, "index.html");
+    const htmlPath = /^[a-zA-Z0-9_-]+$/.test(theme) ? themeHtmlPath(theme) : null;
 
-    if (!fs.existsSync(htmlPath)) {
+    if (!htmlPath) {
         return res.status(404).send("Theme HTML not found");
     }
 
@@ -272,10 +290,11 @@ app.use("/assets",
     express.static(path.join(__dirname, "..", "assets"))
 );
 
-app.use(
-    "/themes",
-    express.static(THEMES_DIR)
-);
+// One mount per folder, in order: a file the streamer's own theme does not
+// have falls through to the shipped folder.
+for (const dir of THEME_DIRS) {
+    app.use("/themes", express.static(dir));
+}
 
 const widgetSongCache = {
     expiresAt: 0,

@@ -15,7 +15,11 @@ const path = require('path');
  * can read them for reference but never overwrite or delete them.
  */
 
-const THEMES_DIR = process.env.QUEUEIFY_THEMES_DIR || path.join(__dirname, '..', 'widget', 'themes');
+// The streamer's own themes first, then the ones that ship - see core/paths.js.
+// A new theme is always written to the first; the shipped folder is never
+// written to at all.
+const THEME_DIRS = require('../core/paths').themeDirs();
+const THEMES_DIR = THEME_DIRS[0];
 
 // 2 added the two time labels either side of the progress bar, and an outline
 // on every piece of text. A model still saved as 1 predates both, so its time
@@ -342,7 +346,13 @@ function assertName(name) {
 }
 
 function themeDir(name) {
-    return path.join(THEMES_DIR, assertName(name));
+    assertName(name);
+
+    for (const dir of THEME_DIRS) {
+        if (fs.existsSync(path.join(dir, name, 'index.html'))) return path.join(dir, name);
+    }
+
+    return path.join(THEMES_DIR, name);
 }
 
 /* ------------------------------------------------- value sanitizing */
@@ -3002,19 +3012,23 @@ function exists(name) {
 
 /** Every theme the widget can use, flagged by whether the editor owns it. */
 async function listThemes() {
-    let entries = [];
+    const entries = [];
 
-    try {
-        entries = await fsPromises.readdir(THEMES_DIR, { withFileTypes: true });
-    } catch {
-        return [];
+    for (const dir of THEME_DIRS) {
+        try {
+            entries.push(...await fsPromises.readdir(dir, { withFileTypes: true }));
+        } catch {
+            // No folder yet - nobody has saved a theme of their own.
+        }
     }
 
     const themes = [];
+    const seen = new Set();
 
     for (const entry of entries) {
         if (!entry.isDirectory() || !NAME_PATTERN.test(entry.name)) continue;
-        if (!exists(entry.name)) continue;
+        if (seen.has(entry.name) || !exists(entry.name)) continue;
+        seen.add(entry.name);
 
         const editable = isEditable(entry.name);
         let label = entry.name;

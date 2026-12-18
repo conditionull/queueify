@@ -6,20 +6,32 @@ test that forgets one writes to the user's own files.
 
 ## The overrides
 
+Every default below is in `data/`, which `core/paths.js` resolves at call time
+from `QUEUEIFY_DATA_DIR`, then `QUEUEIFY_TEST_DATA_DIR`, then `<repo>/data`.
+`npm test` sets `QUEUEIFY_TEST_DATA_DIR` to a temp folder per process (see
+`tests/isolate-data.js`). That catches a forgotten override; it does not
+replace setting one, and a test run with plain `node --test` has no net.
+
 | Variable | Replaces |
 |---|---|
-| `QUEUEIFY_THEMES_DIR` | `widget/themes/` |
-| `QUEUEIFY_WIDGET_CONFIG_FILE` | `widget/config.json` |
-| `QUEUEIFY_SETTINGS_FILE` | `queue-settings.json` |
-| `QUEUEIFY_DATA_DIR` | `queue-state.json`, `queue-pending.json`, `queue-recent.json`, `queue-active.json`, `queue-blacklist.json`, `queue-history.jsonl`, `viewer-effects.json` |
+| `QUEUEIFY_DATA_DIR` | the whole `data/` folder. Set by the launcher in a release, and it turns off the old-layout migration |
+| `QUEUEIFY_THEMES_DIR` | `data/themes/`. Set alone, it also stands in for the built-in themes, the way every older test expects |
+| `QUEUEIFY_BUILTIN_THEMES_DIR` | `widget/themes/`, the three shipped themes. Set it with `QUEUEIFY_THEMES_DIR` to test the two folders apart |
+| `QUEUEIFY_WIDGET_CONFIG_FILE` | `data/widget-config.json` |
+| `QUEUEIFY_SETTINGS_FILE` | `data/queue-settings.json` |
 | `QUEUEIFY_HISTORY_FILE` | `queue-history.jsonl` on its own |
 | `QUEUEIFY_VIEWER_EFFECTS_FILE` | `viewer-effects.json`, the effect each sub picked with `!fx` |
-| `QUEUEIFY_ENV_FILE` | `.env` |
-| `QUEUEIFY_SCENE_THEMES_FILE` | `config/scene-themes.json` |
+| `QUEUEIFY_ENV_FILE` | `data/.env` |
+| `QUEUEIFY_SCENE_THEMES_FILE` | `data/scene-themes.json` |
 | `QUEUEIFY_PRESETS_DIR` | `services/presets/` (the premade themes) |
-| `QUEUEIFY_MESSAGES_FILE` | `config/messages.local.json`, the chat wording saved from the dashboard |
+| `QUEUEIFY_MESSAGES_FILE` | `data/messages.local.json`, the chat wording saved from the dashboard |
 | `QUEUEIFY_SHIPPED_MESSAGES_FILE` | `config/messages.json`, which may hold the streamer's own wording from before |
 | `QUEUEIFY_WIDGET_URL` | the running widget server |
+| `QUEUEIFY_INSTALL_DIR` | the release folder the updater stages into. Unset means a git install, and no one-click update |
+| `QUEUEIFY_UPDATE_FEED` | the release feed's `latest.json`. Point it at a local server; never the real one |
+| `QUEUEIFY_HEALTH_FILE` | the file the app writes once it is up, which tells the launcher an update worked |
+| `QUEUEIFY_EVENTSUB_URL` | Twitch's EventSub WebSocket, for a test's fake one (see `tests/eventsub.test.js`) |
+| `QUEUEIFY_NO_BROWSER` | stops the dashboard opening a browser, for scripted runs |
 
 ## Set them before the require
 
@@ -96,3 +108,15 @@ not applied yet, which is a real bug this repo has already shipped once.
 Anything run by hand during development follows the same rules. A one-off
 Playwright script that required `themeStore` before setting the env var is
 exactly how a stray `demo` theme once landed in `widget/themes/`.
+
+## Testing an update for real
+
+`tests/updater.test.js` and `tests/launcher.test.js` cover the logic against a
+local feed. Before a release that changes either, also try it end to end in a
+scratch folder, never the repo: build with `node release/build.js --out
+<scratch>`, unzip it somewhere with a space and a non-ASCII letter in the path,
+serve a newer `latest.json` and app over loopback HTTP, and start it with
+`QUEUEIFY_UPDATE_FEED` pointing there. Then break it: a version whose
+`index.js` throws must roll back, and killing both processes mid-download must
+leave a folder that still starts. Compare `data/` byte for byte before and
+after each.

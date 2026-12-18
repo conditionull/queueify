@@ -4,9 +4,9 @@ const path = require('path');
 const { normalizeSettings: normalizePerks } = require('../services/perks');
 const { sameTrack, trackIds } = require('./sameTrack');
 
-// QUEUEIFY_DATA_DIR lets tests (and the setup sandbox) point the persisted
-// state at a throwaway directory instead of the real project files.
-const DATA_DIR = process.env.QUEUEIFY_DATA_DIR || path.join(__dirname, '..');
+// The data folder - see core/paths.js. QUEUEIFY_DATA_DIR lets tests (and the
+// setup sandbox) point the persisted state at a throwaway directory instead.
+const DATA_DIR = require('./paths').dataDir();
 
 const BLACKLIST_FILE = path.join(DATA_DIR, 'queue-blacklist.json');
 const QUEUE_STATE_FILE = path.join(DATA_DIR, 'queue-state.json');

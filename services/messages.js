@@ -2,18 +2,19 @@ const fs = require('fs');
 const path = require('path');
 
 // Three layers, each winning message by message: the defaults below, then
-// config/messages.json, then config/messages.local.json. messages.json ships
+// config/messages.json, then messages.local.json in the data folder.
+// messages.json ships
 // with Queueify and is never changed again: a streamer who edited it would
 // otherwise have `git pull` refuse to update. What the dashboard saves goes to
-// messages.local.json, which git ignores. New messages belong in
+// messages.local.json, which is the streamer's own. New messages belong in
 // defaultMessages, and tests/messages-files.test.js keeps messages.json
 // saying exactly what the defaults say.
 const SHIPPED_FILE = process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE || path.join(__dirname, '../config/messages.json');
-const LOCAL_FILE = process.env.QUEUEIFY_MESSAGES_FILE || path.join(__dirname, '../config/messages.local.json');
+const LOCAL_FILE = process.env.QUEUEIFY_MESSAGES_FILE || require('../core/paths').dataFile('messages.local.json');
 const RELOAD_DELAY_MS = 100;
 
 // To change what the bot says, use the dashboard's Chat messages page, or edit
-// config/messages.local.json.
+// messages.local.json in the data folder.
 const defaultMessages = {
     general: {
         permissionDenied: '@{{username}} you don\'t have permission to use this command. wuh',

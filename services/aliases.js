@@ -7,7 +7,7 @@ const path = require('path');
 // aliases.local.json, which git ignores. New default aliases belong in the
 // command module's own `aliases`.
 const SHIPPED_FILE = path.join(__dirname, '../config/aliases.json');
-const LOCAL_FILE = process.env.QUEUEIFY_ALIASES_FILE || path.join(__dirname, '../config/aliases.local.json');
+const LOCAL_FILE = process.env.QUEUEIFY_ALIASES_FILE || require('../core/paths').dataFile('aliases.local.json');
 const RELOAD_DELAY_MS = 100;
 
 let defaultAliases = {};

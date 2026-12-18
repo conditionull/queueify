@@ -1,4 +1,4 @@
-require('dotenv').config({ quiet: true });
+require('./helpers/boot')();
 const express = require('express');
 const { saveToken } = require('./spotify-token-store');
 

@@ -56,3 +56,9 @@ recap-links.json
 recap-links.json.tmp
 queue-state.json
 widget/config.json
+
+# Release builds (node release/build.js)
+dist/
+
+# Logins, settings, the queue and your own themes. See core/paths.js.
+data/

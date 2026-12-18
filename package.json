@@ -1,6 +1,6 @@
 {
   "name": "queueify",
-  "version": "44.9.0",
+  "version": "45.0.0",
   "description": "",
   "main": "index.js",
   "engines": {
@@ -11,10 +11,11 @@
     "reward": "node reward.js",
     "setup": "node setup.js",
     "twitch-login": "node twitch-login.js",
-    "test": "node --test",
+    "test": "node --require ./tests/isolate-data.js --test",
     "check:secrets": "node scripts/check-secrets.js",
     "screenshot": "node scripts/export-widget-screenshot.js",
-    "setup:sandbox": "node setup-sandbox.js"
+    "setup:sandbox": "node setup-sandbox.js",
+    "release:check": "node release/verify.js --build"
   },
   "keywords": [],
   "author": "",

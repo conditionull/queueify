@@ -24,7 +24,7 @@ const subOnlyReward = require('./subOnly');
 // ships with Queueify. See services/messages.js. Worked out here as well as
 // there, so a test's sandbox is used even when messages.js was loaded first.
 const MESSAGES_FILE = process.env.QUEUEIFY_MESSAGES_FILE
-    || path.join(__dirname, '..', 'config', 'messages.local.json');
+    || require('../core/paths').dataFile('messages.local.json');
 const SHIPPED_MESSAGES_FILE = process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE
     || path.join(__dirname, '..', 'config', 'messages.json');
 

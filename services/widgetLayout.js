@@ -23,7 +23,7 @@ const state = require('../core/state');
  */
 
 const CONFIG_FILE = process.env.QUEUEIFY_WIDGET_CONFIG_FILE
-    || path.join(__dirname, '..', 'widget', 'config.json');
+    || require('../core/paths').dataFile('widget-config.json');
 
 const WIDGET_URL = process.env.QUEUEIFY_WIDGET_URL || 'http://localhost:3001';
 

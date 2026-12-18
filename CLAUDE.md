@@ -7,12 +7,22 @@ dashboard and a visual theme editor. Node, no build step, no framework.
 npm start        # the bot + widget (3001) + dashboard (3002)
 npm test         # node --test, ~220 tests, no network
 npm run screenshot   # capture the widget from a running instance
+node release/build.js --platforms windows-x64   # a release download in dist/
+npm run release:check   # build this computer's download and start it like a user
 ```
+
+Everything a user owns lives in `data/` (gitignored): `.env`, tokens, the
+`queue-` files, `settings.js`, the `.local.json` files, and `themes/` for the
+themes they made. `core/paths.js` decides where that is. `helpers/boot.js`
+moves an old install's files there on first start, never overwriting.
 
 ## Rules that actually bite
 
-**Tests must never touch real data.** Every persisted path is overridable:
-`QUEUEIFY_THEMES_DIR`, `QUEUEIFY_WIDGET_CONFIG_FILE`, `QUEUEIFY_SETTINGS_FILE`,
+**Tests must never touch real data.** `npm test` preloads
+`tests/isolate-data.js`, which points `QUEUEIFY_TEST_DATA_DIR` at a temp folder,
+so anything a test forgets to override still lands outside the project. That is
+a safety net, not permission. Every persisted path is overridable:
+`QUEUEIFY_THEMES_DIR`, `QUEUEIFY_BUILTIN_THEMES_DIR`, `QUEUEIFY_WIDGET_CONFIG_FILE`, `QUEUEIFY_SETTINGS_FILE`,
 `QUEUEIFY_DATA_DIR`, `QUEUEIFY_ENV_FILE`, `QUEUEIFY_SCENE_THEMES_FILE`,
 `QUEUEIFY_HISTORY_FILE`, `QUEUEIFY_PRESETS_DIR`, `QUEUEIFY_VIEWER_EFFECTS_FILE`, `QUEUEIFY_WIDGET_URL`,
 `QUEUEIFY_MESSAGES_FILE`, `QUEUEIFY_SHIPPED_MESSAGES_FILE`,
@@ -57,12 +67,40 @@ fallback, so a theme somebody already saved does not change under them.
 with Queueify, and a streamer who edited one by hand would have `git pull`
 refuse to update. New default aliases go in the command module's `aliases`, and
 new messages or wording in `defaultMessages` in `services/messages.js`. The
-dashboard saves to the gitignored `config/aliases.local.json` and
-`config/messages.local.json`. `tests/messages-files.test.js` fails if
+dashboard saves to `aliases.local.json` and `messages.local.json` in `data/`.
+`queue-blacklist.json` is tracked too: the migration moves the user's copy to
+`data/` and writes the shipped one back, so `git pull` stays clean. `tests/messages-files.test.js` fails if
 `messages.json` changes.
 
 **The dashboard is loopback-only.** `setup/server.js` guards on that. It serves
 tokens and settings; it must never bind anywhere else.
+
+**Releases update themselves; the launcher owns the swap.** A downloaded
+Queueify is `runtime/` (Node plus `launcher.js`), `app/`, and `data/`.
+`services/updater.js` only downloads, verifies, and stages `app.new`, then exits
+with 75. `release/launcher.js` swaps the folders and puts the old one back if
+the new one dies before writing `QUEUEIFY_HEALTH_FILE`. The updater must never
+touch `data/` or rename `app/` itself: the running app cannot replace its own
+folder on Windows. `release/launcher.js` uses Node built-ins only, because it
+is the one file an update cannot fix if it breaks. `release/build.js` and
+`.github/workflows/release.yml` publish a release on every version bump
+pushed to main.
+
+**A download that doesn't start never ships.** Most streamers never see git:
+every commit to main is a release they get as a zip or an installer.
+`release/verify.js` unpacks a download into a folder named with a space and an
+accent, starts it with the script they double-click (`Queueify.bat`,
+`Queueify.command`, `start.sh`), and waits for the dashboard to answer on the
+right version. The release workflow runs it for every package on its own OS,
+and on the installed copy, before publishing anything. The pre-commit hook
+(`.githooks/pre-commit`, on with `git config core.hooksPath .githooks`) runs
+`npm run release:check` first. A failing check means a broken download: fix it,
+don't skip it.
+
+**The logo is the docs site's.** The wordmark is live text in Bricolage
+Grotesque 750, width 86: `.qf-wordmark` on the site, `.d-wordmark` in
+`setup/public/docus.css` here. The README shows the site's
+`/img/wordmark-*.svg`, the same letters outlined. Change one, change all.
 
 **Nothing needs a restart.** Credentials, settings, aliases, messages and themes
 are re-read while the bot runs. Keep it that way — no boot-time snapshots of

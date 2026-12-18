@@ -97,6 +97,21 @@
         }
     ];
 
+    /*
+     * Bricolage Grotesque, the docs site's display face: the wordmark is set
+     * in it, and so is the recap ribbon. Every page has the wordmark - the
+     * editor draws its own, without q-header - so it is asked for here, once.
+     */
+    function loadDisplayFace() {
+        if (document.querySelector('link[href*="Bricolage+Grotesque"]')) return;
+        const face = document.createElement('link');
+        face.rel = 'stylesheet';
+        face.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap';
+        document.head.append(face);
+    }
+
+    loadDisplayFace();
+
     customElements.define('q-header', class extends HTMLElement {
         connectedCallback() {
             if (this.firstChild) return;
@@ -126,13 +141,6 @@
             const names = ready.map(r => r.label);
             const text = names.length === 1 ? 'Your ' + names[0] + ' recap is ready.'
                 : 'Your ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' recaps are ready.';
-            // The recap's display face, on pages that don't load it already.
-            if (!document.querySelector('link[href*="Bricolage+Grotesque"]')) {
-                const face = document.createElement('link');
-                face.rel = 'stylesheet';
-                face.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap';
-                document.head.append(face);
-            }
             const ribbon = document.createElement('div');
             ribbon.className = 'd-ribbon';
             ribbon.setAttribute('role', 'status');

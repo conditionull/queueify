@@ -19,7 +19,7 @@ const { DEFAULT_TWITCH_CLIENT_ID } = require('../config/twitchApp');
 const { getObsConfig, getLiveValue, DEFAULT_DASHBOARD_PORT } = require('../config/liveEnv');
 const themeStore = require('../services/themeStore');
 const adminConfig = require('../services/adminConfig');
-const { readChangelog } = require('../services/changelog');
+const { readChangelog, parse: parseChangelog } = require('../services/changelog');
 const analytics = require('../services/analytics');
 const userSettings = require('../config/userSettings');
 const widgetLayout = require('../services/widgetLayout');
@@ -205,7 +205,7 @@ function spotifyStatus() {
 
 function rewardStatus() {
     try {
-        const settingsFile = process.env.QUEUEIFY_SETTINGS_FILE || path.join(__dirname, '..', 'queue-settings.json');
+        const settingsFile = process.env.QUEUEIFY_SETTINGS_FILE || require('../core/paths').dataFile('queue-settings.json');
         const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
         return { created: Boolean(settings.spotifyRewardId) };
     } catch {
@@ -236,7 +236,7 @@ function canvasStatus() {
 // Overridable so tests never reach a Queueify that happens to be running on
 // this machine - hitting the real widget server would change a live overlay.
 const WIDGET_URL = process.env.QUEUEIFY_WIDGET_URL || 'http://localhost:3001';
-const WIDGET_CONFIG_FILE = process.env.QUEUEIFY_WIDGET_CONFIG_FILE || path.join(__dirname, '..', 'widget', 'config.json');
+const WIDGET_CONFIG_FILE = process.env.QUEUEIFY_WIDGET_CONFIG_FILE || require('../core/paths').dataFile('widget-config.json');
 
 function readWidgetConfig() {
     try {
@@ -321,6 +321,36 @@ function createApp() {
             version: require('../package.json').version,
             releases: readChangelog()
         });
+    });
+
+    /**
+     * Updates, for a downloaded release - see services/updater.js. A git
+     * checkout gets the same answer with release: false, and the page shows
+     * it the git commands instead of a button.
+     */
+    app.get('/api/update', async (req, res) => {
+        const updater = require('../services/updater');
+        const status = await updater.getStatus({ force: req.query.force === '1' });
+
+        // The changelog sections arrive as the markdown CHANGELOG.md is written
+        // in, and go through the same reader the What's new page uses.
+        status.changes = parseChangelog(status.changes.map(item => item.markdown).join('\n\n'));
+        res.json(status);
+    });
+
+    app.post('/api/update', async (req, res) => {
+        const updater = require('../services/updater');
+
+        try {
+            res.json(await updater.installUpdate());
+        } catch (err) {
+            res.status(err.code === 'busy' ? 409 : 400).json({ error: err.message, code: err.code });
+        }
+    });
+
+    app.post('/api/update/dismiss', (req, res) => {
+        require('../services/updater').clearResult();
+        res.json({ ok: true });
     });
 
     app.get('/api/status', (req, res) => {

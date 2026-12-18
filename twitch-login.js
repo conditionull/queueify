@@ -1,5 +1,4 @@
-require('./helpers/ensureDependencies')();
-require('dotenv').config({ quiet: true });
+require('./helpers/boot')();
 
 const { authorizeDevice, REQUESTED_SCOPES } = require('./services/twitchDeviceAuth');
 const { TOKEN_FILE } = require('./twitch-token-store');
