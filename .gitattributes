@@ -15,11 +15,12 @@
 /queue-blacklist.json export-ignore
 /.githooks/ export-ignore
 # Building and checking a release happens here, not in an installed copy. The
-# launcher and start scripts in release/ do ship: updates replace them.
+# launcher, the start scripts, and queueify.ico in release/ do ship: updates
+# replace them, and the installer, its shortcuts, and its uninstall entry take
+# the icon from the app folder.
 /release/build.js export-ignore
 /release/verify.js export-ignore
 /release/queueify.iss export-ignore
-/release/queueify.ico export-ignore
 
 # Line endings the start scripts need wherever they are checked out - the
 # release is built on Linux. cmd misreads a batch file with bare LF line

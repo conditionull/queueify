@@ -27,7 +27,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 const PLATFORMS = {
-    'windows-x64': { archive: 'Queueify-windows-x64.zip', starter: 'Queueify.bat', node: 'node.exe' },
+    // The installer builds from the zip's folder, and takes its icon from it
+    'windows-x64': { archive: 'Queueify-windows-x64.zip', starter: 'Queueify.bat', node: 'node.exe', extra: ['app/release/queueify.ico'] },
     'mac-arm64': { archive: 'Queueify-mac-arm64.zip', starter: 'Queueify.command', node: 'node' },
     'mac-x64': { archive: 'Queueify-mac-x64.zip', starter: 'Queueify.command', node: 'node' },
     'linux-x64': { archive: 'Queueify-linux-x64.tar.gz', starter: 'start.sh', node: 'node' },
@@ -92,6 +93,7 @@ function inspect(folder, spec, version, { installed }) {
         'app/index.js',
         'app/release/launcher.js',
         'app/node_modules/express/package.json',
+        ...(spec.extra || []),
     ]) must(relative);
     if (!installed) must('README.txt');
     ok('every file a start needs is there');
