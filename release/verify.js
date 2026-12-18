@@ -77,6 +77,27 @@ function unpack(archive, into) {
     }
 }
 
+/**
+ * Fails on any symlink in an archive. Read from its listing, not from an
+ * unpacked copy, because each system unpacks a link differently. A link is
+ * broken in a download: the first release's installer failed on one that
+ * pointed into the computer that built it.
+ */
+function refuseLinks(archive) {
+    const name = path.basename(archive);
+    let listing;
+    if (process.platform === 'win32') {
+        listing = execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-tvf', archive], { maxBuffer: 1 << 28 });
+    } else if (archive.endsWith('.zip') && process.platform !== 'darwin') {
+        listing = execFileSync('zipinfo', [archive], { maxBuffer: 1 << 28 });
+    } else {
+        listing = execFileSync('tar', ['-tvf', archive], { maxBuffer: 1 << 28 });
+    }
+    const links = listing.toString().split('\n').filter(line => line.startsWith('l'));
+    if (links.length) fail(`${name} holds ${links.length} symlink(s), which break on other computers:\n    ${links.slice(0, 5).join('\n    ')}`);
+    ok(`${name} holds no symlinks`);
+}
+
 /* ------------------------------------------------------------ inspecting */
 
 function inspect(folder, spec, version, { installed }) {
@@ -276,6 +297,10 @@ async function verify(args = process.argv.slice(2)) {
         const archive = path.join(dist, spec.archive);
         if (!fs.existsSync(archive)) fail(`${archive} does not exist. Build it first: node release/build.js --platforms ${platform}`);
         console.log(`\nChecking ${spec.archive}`);
+        refuseLinks(archive);
+        // The update package every platform downloads, when it was built too
+        const update = path.join(dist, `queueify-app-${version}.tar.gz`);
+        if (fs.existsSync(update)) refuseLinks(update);
         scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-verify-'));
         const into = path.join(scratch, 'My Stuff ünï');
         unpack(archive, into);

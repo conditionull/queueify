@@ -159,8 +159,37 @@ function stageApp(stage) {
     });
 
     for (const unused of PRUNED) fs.rmSync(path.join(stage, unused), { recursive: true, force: true });
+    dropCommandLinks(stage);
+    refuseLinks(stage);
 
     return JSON.parse(fs.readFileSync(path.join(stage, 'package.json'), 'utf8'));
+}
+
+/**
+ * npm puts each package's command-line tools in node_modules/.bin, and on
+ * Linux and macOS, where releases are built, those are symlinks. Queueify
+ * never runs them, and a symlink in a download is broken everywhere: copying
+ * the app into a package turned one into an absolute path on the build
+ * computer, the Windows installer could not read it, and Windows' tar can
+ * fail on one in the update package. So no .bin folder ships, at any depth.
+ */
+function dropCommandLinks(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.name === '.bin') fs.rmSync(full, { recursive: true, force: true });
+        else if (entry.isDirectory()) dropCommandLinks(full);
+    }
+}
+
+/** Fails the build on any symlink left in a folder that becomes a download. */
+function refuseLinks(root, dir = root) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isSymbolicLink()) {
+            throw new Error(`${path.relative(root, full)} is a symlink. A download cannot hold one: Windows cannot follow it, and it points into this computer.`);
+        }
+        if (entry.isDirectory()) refuseLinks(root, full);
+    }
 }
 
 /**
@@ -272,6 +301,7 @@ function assemble(platform, { stage, runtimeDir, out }) {
     }
 
     fs.writeFileSync(path.join(folder, 'README.txt'), readme(platform));
+    refuseLinks(folder);
     return folder;
 }
 
