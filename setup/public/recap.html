@@ -871,7 +871,7 @@ function channelSlides(r) {
     out.push(slide('b', 'sh-right', `<div class="body">
         <p class="kicker in" style="--i:0">Chat brought</p>
         <div class="glow num"${countTo(r.artistCount)}>${fmt(r.artistCount)}</div>
-        <p class="lede in" style="--i:2">different artists to the stream.${r.debuts.count ? ` <b>${fmt(r.debuts.count)}</b> of them had never been heard here before.` : ''}</p>
+        <p class="lede in" style="--i:2">different artists to the stream.</p>
         ${some.length ? `<div class="chips">${some.map((d, i) => `<span style="--i:${i}">${escapeHtml(d.name)}</span>`).join('')}</div>` : ''}
       </div>`, { name: 'artists-count' }));
   }
@@ -997,7 +997,7 @@ function viewerSlides(v) {
       <h1 class="in" style="--i:1;font-size:${fitName(v.name, 888, 240)}px;margin-bottom:80px">${escapeHtml(v.name)}</h1>
       <div class="ticket"><div class="main"><small>Admit one</small><b style="font-size:${fitName(v.name, 560, 96)}px">${escapeHtml(v.name)}</b><small>to the queue${first.at ? `, since ${escapeHtml(new Date(first.at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}` : ''}</small></div>
         <div class="stub"><div><small>Ticket</small><b class="num">${String(v.ticket).padStart(3, '0')}</b></div></div></div>
-      <p class="note in" style="--i:3">You were the ${ordinal(v.ticket)} person ever to queue a song on this stream.</p>
+      <p class="note in" style="--i:3">You were the ${ordinal(v.ticket)} person to queue a song here ${thisWhen}.</p>
     </div>`, { name: 'cover' }));
 
   out.push(slide('b', 'sh-top', `<div class="body">
@@ -1059,7 +1059,7 @@ function viewerSlides(v) {
     const b = brought[0];
     out.push(slide('b', 'sh-left', `<div class="body">
         <p class="kicker in" style="--i:0">Trailblazer</p>
-        <h2 class="in" style="--i:1">You brought ${escapeHtml(b.name)} here first.</h2>
+        <h2 class="in" style="--i:1">You brought ${escapeHtml(b.name)} here first ${thisWhen}.</h2>
         <p class="lede in" style="--i:2">${b.followers.length === 1 ? `<b>${escapeHtml(b.followers[0])}</b> asked for them after you.` : `<b>${plural(b.followers.length, 'person', 'people')}</b> asked for them after you, ${escapeHtml(b.followers.slice(0, 3).join(', '))} among them.`}</p>
         ${brought.length > 1 ? `<p class="note in" style="--i:3">You also brought ${escapeHtml(brought.slice(1, 4).map(x => x.name).join(', '))}.</p>` : ''}
       </div>`, { name: 'trailblazer' }));

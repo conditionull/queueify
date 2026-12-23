@@ -1,4 +1,5 @@
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -31,6 +32,9 @@ const spotify = {
     // Only asked when a sync fails, to tell a Spotify that cannot be read
     // from one whose song changed mid-read.
     getUserQueue: async () => spotify.nextQueue,
+    // Which steps Spotify is refusing for longer than Queueify waits. See spotify.js.
+    refusing: (...steps) => steps.some(step => spotify.refused.includes(step)),
+    refused: [],
     addCalls: 0,
     nextTrack: null,
     nextQueue: { currentlyPlaying: null, queue: [] },
@@ -110,13 +114,14 @@ function freshState(overrides = {}) {
 }
 
 async function run(args = {}, state = freshState()) {
-    fs.writeFileSync(historyFile, '');
+    logFiles.write(historyFile, '');
     said.length = 0;
     syncResult = true;
     refundResult = true;
     spotify.nextTrack = rawTrack;
     spotify.nextAddResult = { status: 'ok', track: { id: rawTrack.id } };
     spotify.nextQueue = { currentlyPlaying: null, queue: [] };
+    spotify.refused = [];
 
     Object.assign(spotify, args.spotify || {});
     if (args.sync === false) syncResult = false;
@@ -335,4 +340,27 @@ test('two songs sent back to back by one viewer are both counted against the lim
 
     events = await run({ requester: { userLogin: 'nyxthecat' } }, state);
     assert.strictEqual(events[0].outcome, 'userLimit');
+});
+
+// Spotify asked for a wait longer than Queueify sits through. Whichever step
+// it showed up in, the viewer hears that Spotify is busy - not that the song
+// doesn't exist - and a redeem gets its points back.
+test('a request while Spotify is rate limiting says Spotify is busy and refunds a redeem', async () => {
+    const steps = [
+        ['reading the queue', { sync: false, spotify: { nextQueue: false, refused: ['queue'] } }],
+        ['looking the song up', { spotify: { nextTrack: null, refused: ['track'] } }],
+        ['adding the song', { spotify: { nextAddResult: { status: 'failed' }, refused: ['addToQueue'] } }]
+    ];
+    for (const [step, args] of steps) {
+        const events = await run({ ...args, isRedeem: true, redemptionId: 'RD1' });
+        assert.deepStrictEqual(said, ['queue.spotifyBusy'], step);
+        assert.strictEqual(events.length, 1, step);
+        assert.strictEqual(events[0].outcome, 'spotifyBusy', step);
+        assert.strictEqual(events[0].refunded, true, step);
+    }
+
+    // Spotify refusing some other step says nothing about this failure.
+    const events = await run({ spotify: { nextTrack: null, refused: ['addToQueue'] } });
+    assert.deepStrictEqual(said, ['queue.notFound']);
+    assert.strictEqual(events[0].outcome, 'notFound');
 });

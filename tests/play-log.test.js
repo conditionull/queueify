@@ -1,4 +1,5 @@
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -68,7 +69,7 @@ async function plays() {
 }
 
 test('a song starting is logged once, however often the queue is synced', async () => {
-    fs.writeFileSync(historyFile, '');
+    logFiles.write(historyFile, '');
 
     const state = stateReturning(playing);
     await syncQueue(state);
@@ -83,7 +84,7 @@ test('a song starting is logged once, however often the queue is synced', async 
 });
 
 test('the same song played again later is logged again', async () => {
-    fs.writeFileSync(historyFile, '');
+    logFiles.write(historyFile, '');
 
     // Its own track id: the once-only check spans the process, not the file,
     // so reusing the one above would correctly be treated as already logged.
@@ -98,7 +99,7 @@ test('the same song played again later is logged again', async () => {
 });
 
 test('nothing playing logs nothing', async () => {
-    fs.writeFileSync(historyFile, '');
+    logFiles.write(historyFile, '');
 
     await syncQueue(stateReturning(null));
 
@@ -106,7 +107,7 @@ test('nothing playing logs nothing', async () => {
 });
 
 test('a failed Spotify call still reports failure and logs nothing', async () => {
-    fs.writeFileSync(historyFile, '');
+    logFiles.write(historyFile, '');
     queueFails = true;
 
     const synced = await syncQueue(stateReturning(playing));

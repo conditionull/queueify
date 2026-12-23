@@ -18,6 +18,8 @@ async function getCurrentTheme() {
 
 module.exports = {
     name: "bottomcenter",
+    // Changing it is for mods, so a mod hears back even with bot replies off.
+    modCommand: true,
     aliases: ["bc"],
 
     async execute({ client, channel, username, isMod, args }) {

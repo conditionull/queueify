@@ -18,6 +18,8 @@ async function getCurrentTheme() {
 
 module.exports = {
     name: "topright",
+    // Changing it is for mods, so a mod hears back even with bot replies off.
+    modCommand: true,
     aliases: ["tr"],
 
     async execute({ client, channel, username, isMod, args }) {

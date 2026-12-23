@@ -91,7 +91,14 @@ const THEMES_DIR = THEME_DIRS[0];
 // nothing is emitted while it is, so a version 10 theme generates the same
 // stylesheet. The Glitch and Island song changes came with it, options a
 // saved theme cannot have yet.
-const MODEL_VERSION = 11;
+//
+// 12 let a label count the requests waiting: {queue} in its text, with
+// `countStyle` for how the number changes, `countEmpty` for what it does with
+// none waiting, and `countFont` and `countColor` for a number that looks
+// different from the words around it - null is the same as them. Nothing is
+// emitted for a label without {queue}, so a version 11 theme generates the
+// same page and stylesheet.
+const MODEL_VERSION = 12;
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,30}$/;
 
 // The modules the widget runtime knows how to fill. They are always present in
@@ -142,7 +149,10 @@ const CARD_LIMIT = 8;
 
 // Words a label can hold that are filled in while the song plays. Only one so
 // far, and it is the one a Twitch bot can say that a music app cannot.
-const LABEL_TOKENS = ['{requester}'];
+const LABEL_TOKENS = ['{requester}', '{queue}'];
+
+// How the number in a {queue} label changes. widget/public/count.js draws them.
+const COUNT_STYLES = ['roll', 'slide', 'flip', 'pop', 'fade', 'none'];
 
 // Lucide's own naming. It has to exclude "." and "/" before the name is put
 // anywhere near a file path - see iconBody().
@@ -187,19 +197,47 @@ function iconBody(name) {
 
     let body = null;
     try {
-        const file = fs.readFileSync(path.join(LUCIDE_DIR, name + '.svg'), 'utf8');
-        const open = file.indexOf('>', file.indexOf('<svg'));
-        const close = file.lastIndexOf('</svg>');
-
-        if (open !== -1 && close > open) {
-            body = file.slice(open + 1, close).replace(/\s+/g, ' ').trim();
-        }
+        body = shapesIn(fs.readFileSync(path.join(LUCIDE_DIR, name + '.svg'), 'utf8'));
     } catch (err) {
         body = null;
     }
 
     iconBodyCache.set(name, body);
     return body;
+}
+
+/** What is inside the <svg> of one of Lucide's files, or null. */
+function shapesIn(file) {
+    const open = file.indexOf('>', file.indexOf('<svg'));
+    const close = file.lastIndexOf('</svg>');
+    return open !== -1 && close > open ? file.slice(open + 1, close).replace(/\s+/g, ' ').trim() : null;
+}
+
+/** The icons a theme uses, with their shapes, for drawing just that theme. */
+function iconsOf(model) {
+    return [...new Set((model.icons || []).map(icon => icon.name))]
+        .map(name => ({ name, body: iconBody(name) }))
+        .filter(icon => icon.body);
+}
+
+/**
+ * Every icon with its shape, for the picker. Two thousand files, so they are
+ * read a few at a time without holding the bot up: read one after another,
+ * nothing else in Queueify ran for a second or more, chat included.
+ */
+async function iconLibrary() {
+    const catalog = iconCatalog();
+    const waiting = catalog.filter(icon => !iconBodyCache.has(icon.name));
+
+    const read = async () => {
+        for (let icon = waiting.pop(); icon; icon = waiting.pop()) {
+            const file = await fs.promises.readFile(path.join(LUCIDE_DIR, icon.name + '.svg'), 'utf8').catch(() => '');
+            iconBodyCache.set(icon.name, shapesIn(file));
+        }
+    };
+    await Promise.all(Array.from({ length: 16 }, read));
+
+    return catalog.map(icon => ({ ...icon, body: iconBodyCache.get(icon.name) })).filter(icon => icon.body);
 }
 
 /** The names and keywords the editor's picker searches over. */
@@ -450,6 +488,14 @@ function googleFonts(model) {
 
         if (!used.has(font.family)) used.set(font.family, new Set());
         used.get(font.family).add(module.fontWeight);
+    }
+
+    for (const label of (model.labels || []).filter(counts)) {
+        const font = !label.hidden && label.countFont && FONTS[label.countFont];
+        if (!font || !font.google) continue;
+
+        if (!used.has(font.family)) used.set(font.family, new Set());
+        used.get(font.family).add(countWeight(label));
     }
 
     return [...used.entries()].map(([family, weights]) => ({
@@ -802,7 +848,7 @@ function defaultLabel(text = 'Your text') {
         uppercase: false, italic: false, glow: 0, glowColor: 'var(--album-vibrant)',
         outline: 0, outlineColor: '#000000',
         shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)',
-        showFor: 0
+        showFor: 0, countStyle: 'roll', countEmpty: 'show', countFont: null, countColor: null
     };
 }
 
@@ -810,7 +856,8 @@ function defaultLabel(text = 'Your text') {
  * The label list, cleaned up.
  *
  * A label is a line of text of your own - "Now playing", "Live on stream",
- * or "Requested by {requester}", which the widget fills in. The text is the
+ * "Requested by {requester}", or "{queue} in queue", which the widget fills
+ * in. The text is the
  * only thing in a label that is not a number or a checked color, so it is
  * trimmed to one short line here and escaped when the page is written. The id
  * is positional, as with icons and cards, because it becomes a class name.
@@ -841,7 +888,13 @@ function normalizeLabels(raw, canvas) {
             ...textSettings(item, fallback),
             // Seconds a requester label shows for as their song starts, before
             // it tucks away. 0 is all song long, the way labels always were.
-            showFor: Math.round(number(item.showFor, fallback.showFor, 0, 30))
+            showFor: Math.round(number(item.showFor, fallback.showFor, 0, 30)),
+            // Only read when the text has {queue} in it, but kept either way:
+            // taking the number out and putting it back is not starting over.
+            countStyle: pick(item.countStyle, COUNT_STYLES, fallback.countStyle),
+            countEmpty: pick(item.countEmpty, ['show', 'hide'], fallback.countEmpty),
+            countFont: item.countFont ? fontKey(item.countFont) : null,
+            countColor: item.countColor ? color(item.countColor, null) : null
         });
     }
 
@@ -1561,11 +1614,13 @@ function fxMarkup(art) {
 /**
  * The label elements. The text as it was written goes in data-text too, so
  * app.js can fill in {requester} again for every song rather than only once.
+ * A number has not been counted yet when the page loads, so it starts empty:
+ * the first thing painted must not be the braces.
  */
 function labelMarkup(labels) {
     return labels.map(label => `
-        <div class="qlabel qlabel-${label.id}" data-text="${escapeHtml(label.text)}"${briefly(label) ? ` data-show-for="${label.showFor}"` : ''}>
-            <span class="qlabel-text">${escapeHtml(label.text)}</span>
+        <div class="qlabel qlabel-${label.id}" data-text="${escapeHtml(label.text)}"${briefly(label) ? ` data-show-for="${label.showFor}"` : ''}${counts(label) ? ` data-count="${label.countStyle}" data-count-empty="${label.countEmpty}"` : ''}>
+            <span class="qlabel-text">${counts(label) ? '' : escapeHtml(label.text)}</span>
         </div>`).join('');
 }
 
@@ -1980,6 +2035,37 @@ ${stagger}
 `;
 }
 
+/** A label with the number of requests waiting in it. */
+function counts(label) {
+    return label.text.includes('{queue}');
+}
+
+/** The number's weight: the label's, as near as the number's own font has it. */
+function countWeight(label) {
+    return fontWeight(label.fontWeight, label.countFont, label.fontWeight);
+}
+
+/**
+ * The number, where it differs from the words. Digits of one width where the
+ * font has them, so a 1 turning into a 2 does not nudge the words beside it.
+ */
+function countRules(labels) {
+    const counting = labels.filter(counts);
+    if (!counting.length) return '';
+
+    return `
+
+.qcount {
+    font-variant-numeric: tabular-nums;
+}` + counting.filter(label => label.countFont || label.countColor).map(label => `
+
+.qlabel-${label.id} .qcount {${label.countFont ? `
+    font-family: ${FONTS[label.countFont].stack};
+    font-weight: ${countWeight(label)};` : ''}${label.countColor ? `
+    color: ${label.countColor};` : ''}
+}`).join('');
+}
+
 /** A requester label that shows as the song starts, then tucks away. */
 function briefly(label) {
     return Boolean(label.showFor) && !label.hidden && label.text.includes('{requester}');
@@ -2026,7 +2112,7 @@ ${brief.map(selector => '.widget:not(.revealing) ' + selector).join(',\n')} {
 
 ${brief.map(selector => '.widget.revealing ' + selector).join(',\n')} {
     transition: opacity .3s ease .14s, translate .55s cubic-bezier(.2, .9, .3, 1.15) .1s;
-}` : ''}
+}` : ''}${countRules(labels)}
 `;
 }
 
@@ -2317,10 +2403,10 @@ function transitionRules(model) {
             art: ['to { opacity: 0; scale: .8; }', 'from, 30% { opacity: 0; scale: .85; }'],
             text: ['to { opacity: 0; scale: .94; }', 'from, 30% { opacity: 0; scale: .95; }']
         },
-        // Drawn up into the top, where the camera would be, and out again.
+        // The song waits for the ball to open.
         'island-bloom': {
-            art: ['to { opacity: 0; scale: .7; translate: 0 -16px; }', 'from, 30% { opacity: 0; scale: .8; translate: 0 -12px; }'],
-            text: ['to { opacity: 0; scale: .94; translate: 0 -10px; }', 'from, 30% { opacity: 0; scale: .95; translate: 0 -8px; }']
+            art: ['to { opacity: 0; scale: .8; }', 'from, 38% { opacity: 0; scale: .7; }'],
+            text: ['to { opacity: 0; scale: .94; }', 'from, 38% { opacity: 0; translate: 0 3px; }']
         },
         // Squashed like it was tapped, then wobbling back. The panel never closes.
         'island-bounce': {
@@ -2399,9 +2485,12 @@ ${colors}
 .widget.song-in .canvas { animation: ${spin}qf-art-in ${inn} both; }
 .widget.song-in .title-wrapper { animation: qf-text-in ${inn} .05s both; }
 .widget.song-in .artist-wrapper { animation: qf-text-in ${inn} .1s both; }
-${back}${ISLAND_TRANSITIONS.includes(style) ? islandRules(model.canvas, style) : ''}`;
+${back}${ISLAND_TRANSITIONS.includes(style) ? islandRules(model, style) : ''}`;
 
-    return paced(css, style, model.properties.transitionSpeed);
+    // Slide is long already, see PACE, so it stretches less.
+    const stretch = style === 'island-slide' ? 0.15 : 0.4;
+    const size = ISLAND_TRANSITIONS.includes(style) ? 1 + islandSize(model.canvas) * stretch : 1;
+    return paced(css, style, model.properties.transitionSpeed, size);
 }
 
 // What app.js allows for the way out and the way in, at an animation's own
@@ -2417,10 +2506,10 @@ const PACE = { 'island-slide': 1.75 };
  * Every song-change animation in `css` run at the theme's speed, and the
  * timings app.js and the editor wait on written down beside them. The spin
  * on the art is its own speed and is left alone: only the qf- animations
- * are paced.
+ * are paced. `size` is the longer an island takes the bigger it is.
  */
-function paced(css, style, speed = 1) {
-    const k = (PACE[style] || 1) / (speed || 1);
+function paced(css, style, speed = 1, size = 1) {
+    const k = (PACE[style] || 1) * size / (speed || 1);
     // At the usual pace nothing changes, so a theme saved before there was a
     // speed writes the same stylesheet, and app.js uses its own timings.
     if (k === 1) return css;
@@ -2461,94 +2550,191 @@ function glitchIn(jump) {
  *
  * - island: pinches into a small pill in the middle and opens back out past
  *   its size, then settles, the way the iPhone's Dynamic Island does
- * - island-bloom: draws up into a pill at the top, where the camera would
- *   be, and blooms back down out of it
+ * - island-bloom: closes to a ball that lifts a little as it fades, then
+ *   settles back and opens out of where it lands
  * - island-bounce: squashes as if it was tapped and wobbles back. It never
  *   closes, only the song inside it changes
  * - island-slide: its right end slides in to the left until only a ball the
  *   island's height is left, then slides back out to the right
  *
- * Clipped rather than scaled where it closes, so the corners stay round all
- * the way and nothing inside is squashed. The split is a path with the same
- * steps at both ends, which is what lets the browser move between them.
+ * Squeeze and bloom have to differ in where they go, not only in what shape
+ * they close to: on a bar 40px tall, every pill is the same pill.
  *
- * It has to land inside the widget's own timing (SONG_OUT_MS and SONG_IN_MS
- * in widget/public/app.js), or the pill is still showing when it lets go.
+ * How far each goes depends on how big the panel is: see islandSize().
+ *
+ * Clipped rather than scaled where it closes, so the corners stay round all
+ * the way and nothing inside is squashed. It has to land inside the widget's
+ * own timing (SONG_OUT_MS and SONG_IN_MS in widget/public/app.js), or the pill
+ * is still showing when it lets go.
  */
-function islandRules(canvas, style = 'island') {
+/**
+ * How big a panel is to be moving about, from 0 to 1. Up to the size of a
+ * Dynamic Island it is 0, and the panel closes all the way. A big one that
+ * shrank to the same little pill would cross half the stream in a third of a
+ * second, so the bigger it is, the less of it closes and the longer it takes:
+ * at 1 it draws in to about two thirds, like a card being picked up.
+ */
+function islandSize(canvas) {
+    const [T, R, B, L] = canvas.inset || [0, 0, 0, 0];
+    const across = Math.sqrt(Math.max(canvas.width - L - R, 1) * Math.max(canvas.height - T - B, 1));
+    return Math.min(Math.max((across - 230) / 230, 0), 1);
+}
+
+function islandRules(model, style = 'island') {
+    const { canvas } = model;
     const { width: W, height: H } = canvas;
     const [T, R, B, L] = canvas.inset || [0, 0, 0, 0];
     const w = W - L - R;
     const h = H - T - B;
     const cx = L + w / 2;
     const cy = T + h / 2;
-    const radius = Math.min(Math.max(canvas.radius || 0, 0), h / 2, w / 2);
     const px = value => Math.round(value * 10) / 10 + 'px';
-    const open = `inset(${[T, R, B, L].map(px).join(' ')} round ${px(radius)})`;
+    const open = islandOpen(model);
     const middle = `${px(cx)} ${px(cy)}`;
+    // From what a small panel does to what a big one does.
+    const size = islandSize(canvas);
+    const by = (small, big) => small + (big - small) * size;
+    const round = value => Math.round(value * 1000) / 1000;
+
+    // A pill `tall` high. Its radius is the real one, half of that: with a
+    // stand-in like 999px the corners would be round one frame in, and square
+    // off again in the last, instead of bending all the way.
+    // A big panel does not close far enough to be a pill, so it keeps corners
+    // nearer its own.
+    const pill = (top, right, bottom, left) => {
+        const half = Math.min(H - top - bottom, W - left - right) / 2;
+        const corner = Math.min(half, by(half, Math.max(canvas.radius || 0, 24)));
+        return `clip-path: inset(${[top, right, bottom, left].map(px).join(' ')} round ${px(corner)});`;
+    };
 
     // Two movements at once, which is what keeps it from feeling stiff: its
     // shape (clip-path) opens on a smooth spring, and its body (scale,
     // translate, opacity) squashes and settles on a looser one, like jelly.
     // Each runs start to finish in one stretch: keyframes part of the way are
     // eased on their own, and the island stalled at every one.
-    // With no shape of its own, it keeps the panel's: clip-path has nothing
-    // to move between from none, and would jump halfway through.
-    const motion = ({ shape = `clip-path: ${open};`, away, from = away, origin = middle, body = SOFT_SPRING, out = '.22s',
-        outEase = 'cubic-bezier(.32, .72, 0, 1)', shapeEase = SPRING }) => `
-@keyframes qf-island-out { to { ${shape} ${away} } }
+    // Both ends are always written out. The widget has no clip-path of its
+    // own, and none cannot turn into a shape a bit at a time: the panel stood
+    // still, then was a pill in a single frame.
+    // The way out leaves gently, for the same reason: at full speed from the
+    // first frame, that frame alone was a jump. It spends most of its time
+    // arriving, so the island comes to rest closed instead of hitting it.
+    const motion = ({ shape = `clip-path: ${open};`, away, origin = middle, body = SOFT_SPRING, shapeEase = SPRING,
+        outEase = 'cubic-bezier(.4, 0, .1, 1)', out = '.22s', leave = out, inn = '.62s', land = '.62s' }) => `
+@keyframes qf-island-close { from { clip-path: ${open}; } to { ${shape} } }
+@keyframes qf-island-leave { from { scale: 1; translate: 0 0; opacity: 1; } to { ${away} } }
 @keyframes qf-island-shape { from { ${shape} } to { clip-path: ${open}; } }
-@keyframes qf-island-body { from { ${from} } to { scale: 1; translate: 0 0; opacity: 1; } }
+@keyframes qf-island-body { from { ${away} } to { scale: 1; translate: 0 0; opacity: 1; } }
 .widget.song-out,
 .widget.song-in { transform-origin: ${origin}; }
-.widget.song-out { animation: qf-island-out ${out} ${outEase} both; }
-.widget.song-in { animation: qf-island-shape .62s cubic-bezier(.2, .9, .3, 1.15) both, qf-island-body .62s cubic-bezier(.2, .9, .3, 1.15) both; }
-.widget.song-in { animation: qf-island-shape .62s ${shapeEase} both, qf-island-body .62s ${body} both; }
+.widget.song-out { animation: ${timed('close', out, outEase)}, ${timed('leave', leave, outEase)}; }
+.widget.song-in { animation: ${timed('shape', inn, PLAIN)}, ${timed('body', land, PLAIN)}; }
+.widget.song-in { animation: ${timed('shape', inn, shapeEase)}, ${timed('body', land, body)}; }
+`;
+    // `time` may carry a delay: '.5s .12s'.
+    const PLAIN = 'cubic-bezier(.2, .9, .3, 1.15)';
+    const timed = (name, time, ease) => {
+        const [duration, delay] = time.split(' ');
+        return `qf-island-${name} ${duration} ${ease}${delay ? ' ' + delay : ''} both`;
+    };
+
+    // Everything else in the panel goes as it closes and comes back once it
+    // is open, so no stray icon or bit of bar is left showing in the pill.
+    const rest = ['.progress-container', '.elapsed-wrapper', '.duration-wrapper', '.icon', '.qlabel'];
+    const inside = state => rest.map(part => `.widget.${state} ${part}`).join(',\n');
+    const hideRest = `
+@keyframes qf-rest-hide { to { opacity: 0; } }
+@keyframes qf-rest-show { from, 35% { opacity: 0; } }
+${inside('song-out')} { animation: qf-rest-hide .16s ease both; }
+${inside('song-in')} { animation: qf-rest-show .5s ease both; }
 `;
 
     if (style === 'island-bloom') {
-        // A drop from the top, filling out as it falls.
-        const top = `inset(${px(T)} ${px(W - cx - 50)} ${px(H - T - 30)} ${px(cx - 50)} round 999px)`;
-        return motion({ shape: `clip-path: ${top};`, away: 'scale: .92 .8;', origin: `${px(cx)} ${px(T)}` });
+        // The ball closes first and then goes, overlapped a little so it is
+        // one movement and not two. Coming back, it starts to open while it
+        // is still settling: when it waited to land first, it came to a stop
+        // there, and then lurched open from standing still. It only
+        // lifts a little way, and fades as it does. Going its own height and
+        // more, out of the top, was a lot of up and down for a thin bar.
+        const ball = Math.min(h, w, 36);
+        const wide = by(ball, w * 0.6);
+        const tall = by(ball, h * 0.6);
+        // A little above the middle. At the very top, the bottom edge of a
+        // tall panel had the whole height to cross, and back again.
+        const top = T + (h - tall) * 0.35;
+        return motion({
+            shape: pill(top, W - cx - wide / 2, H - top - tall, cx - wide / 2),
+            away: `scale: ${round(by(.8, .96))}; translate: 0 ${px(-by(ball * 0.35, 10))}; opacity: 0;`,
+            origin: `${px(cx)} ${px(top + tall / 2)}`,
+            out: '.17s',
+            leave: '.13s .09s',
+            inn: '.58s .04s',
+            land: '.34s',
+            shapeEase: size > .5 ? CALM_SPRING : SPRING,
+            body: CALM_SPRING
+        }) + hideRest;
     }
 
     if (style === 'island-bounce') {
         // Squashed flat, then sprung back. Never wider than the room either
         // side of the panel, or the canvas edge would cut it off.
-        const wide = Math.min(1.06, 1 + (2 * Math.min(L, R)) / Math.max(w, 1) * 0.95);
-        return motion({ away: `scale: ${Math.round(wide * 1000) / 1000} .78;`, body: BOUNCY_SPRING });
+        const wide = Math.min(by(1.06, 1.02), 1 + (2 * Math.min(L, R)) / Math.max(w, 1) * 0.95);
+        return motion({ away: `scale: ${round(wide)} ${round(by(.78, .94))};`, body: size > .5 ? SOFT_SPRING : BOUNCY_SPRING });
     }
 
     if (style === 'island-slide') {
-        // A ball as tall as the island, at its left end: what is left once
-        // the right end has slid all the way in. Nothing grows or shrinks -
-        // only that edge moves, in and back out, on plain easing so it reads
-        // as one smooth slide.
-        const ball = `inset(${px(T)} ${px(W - L - h)} ${px(B)} ${px(L)} round 999px)`;
+        // Only one edge moves, in and back out, on what is left once it has
+        // slid all the way in: a ball as tall as the island at its left end.
+        // A panel taller than it is wide has no such ball, so its bottom edge
+        // slides up instead.
+        // It brakes long before it is closed and settles there, and opens
+        // from that rest on a spring with no wobble: starting back at full
+        // speed is what made the turn feel like hitting a wall.
+        const upright = h > w * 0.7;
+        const left = upright ? by(Math.min(h, w) * 0.4, h * 0.5) : Math.max(h, by(h, w * 0.45));
         return motion({
-            shape: `clip-path: ${ball};`,
+            shape: upright ? pill(T, R, H - T - left, L) : pill(T, W - L - left, B, L),
             away: 'scale: 1;',
             origin: `${px(L)} ${px(cy)}`,
             out: '.24s',
-            outEase: 'cubic-bezier(.45, 0, .55, 1)',
-            shapeEase: 'cubic-bezier(.25, 1, .5, 1)',
+            outEase: 'cubic-bezier(.35, 0, .05, 1)',
+            shapeEase: CALM_SPRING,
             body: 'linear'
-        }) + `
-/* Only a black ball at the turn: the time and the bar go too. */
-@keyframes qf-slide-hide { to { opacity: 0; } }
-@keyframes qf-slide-show { from, 25% { opacity: 0; } }
-.widget.song-out .progress-container,
-.widget.song-out .elapsed-wrapper,
-.widget.song-out .duration-wrapper { animation: qf-slide-hide .2s ease both; }
-.widget.song-in .progress-container,
-.widget.song-in .elapsed-wrapper,
-.widget.song-in .duration-wrapper { animation: qf-slide-show .5s ease both; }
-`;
+        }) + hideRest;
     }
 
     // Squeeze: drawn into a little pill in the middle, then blown back up.
-    const pill = `inset(${px(cy - 16)} ${px(W - cx - 56)} ${px(H - cy - 16)} ${px(cx - 56)} round 999px)`;
-    return motion({ shape: `clip-path: ${pill};`, away: 'scale: .94 .86;' });
+    const tall = by(Math.min(h, 32), h * 0.66);
+    const half = by(Math.min(w / 2, 56), w * 0.33);
+    return motion({
+        shape: pill(cy - tall / 2, W - cx - half, H - cy - tall / 2, cx - half),
+        away: `scale: ${round(by(.94, .98))} ${round(by(.86, .98))};`
+    }) + hideRest;
+}
+
+/**
+ * The open island as a clip: the panel, corners and all. A part that sticks
+ * out over the panel's edge takes the clip out with it, or it would be cut off
+ * in the first frame of a song change and pop back in the last. Not a brief
+ * requester label, which is put away before the song changes.
+ */
+function islandOpen(model) {
+    const { canvas } = model;
+    const { width: W, height: H } = canvas;
+    const [T, R, B, L] = canvas.inset || [0, 0, 0, 0];
+    const px = value => Math.round(value * 10) / 10 + 'px';
+    const showing = [...model.modules, ...(model.cards || []), ...(model.icons || []), ...(model.labels || [])]
+        .filter(part => !part.hidden && !briefly(part));
+    const edge = (inset, reach) => Math.max(0, Math.min(inset, ...showing.map(reach)));
+    const sides = [
+        edge(T, part => part.y),
+        edge(R, part => W - part.x - part.w),
+        edge(B, part => H - part.y - part.h),
+        edge(L, part => part.x)
+    ];
+    const past = sides.some((side, at) => side < [T, R, B, L][at]);
+    const most = Math.min(H - T - B, W - L - R) / 2;
+    const corners = (canvas.corners || [canvas.radius || 0]).map(corner => px(Math.min(Math.max(corner, 0), most)));
+    return `inset(${sides.map(px).join(' ')} round ${past ? '0px' : corners.join(' ')})`;
 }
 
 /**
@@ -2570,6 +2756,7 @@ function springEasing(damping) {
     return `linear(${points.join(', ')})`;
 }
 
+const CALM_SPRING = springEasing(0.9);
 const SPRING = springEasing(0.72);
 const SOFT_SPRING = springEasing(0.5);
 const BOUNCY_SPRING = springEasing(0.3);
@@ -2749,7 +2936,8 @@ function generateHtml(name, model) {
             <div class="duration"></div>
         </div>${iconMarkup(model ? model.icons || [] : [])}${model ? extraMarkup(model) : ''}
     </div>
-
+${model && (model.labels || []).some(counts) ? `
+    <script src="/count.js"></script>` : ''}
     <script src="/app.js"></script>
 </body>
 
@@ -2767,6 +2955,7 @@ function previewHtml(model) {
     return page
         .replace('<link id="theme" rel="stylesheet" href="/themes/preview/style.css">',
             '<style>html, body { margin: 0; background: transparent; overflow: hidden; }\n' + generateCss(model) + '</style>')
+        .replace('\n    <script src="/count.js"></script>', '')
         .replace('\n    <script src="/app.js"></script>\n', '\n');
 }
 
@@ -3032,6 +3221,7 @@ async function listThemes() {
 
         const editable = isEditable(entry.name);
         let label = entry.name;
+        let edited = null;
 
         if (editable) {
             try {
@@ -3040,9 +3230,11 @@ async function listThemes() {
                 // A damaged model still leaves a usable theme; it just cannot
                 // be reopened in the editor.
             }
+            edited = await fsPromises.stat(path.join(themeDir(entry.name), 'theme.json'))
+                .then(stat => Math.round(stat.mtimeMs), () => null);
         }
 
-        themes.push({ name: entry.name, label, editable, builtIn: !editable });
+        themes.push({ name: entry.name, label, editable, builtIn: !editable, edited });
     }
 
     return themes.sort((a, b) => a.name.localeCompare(b.name));
@@ -3089,6 +3281,24 @@ async function saveTheme(name, model) {
     ]);
 
     return { name, model: normalized };
+}
+
+/**
+ * Gives a saved theme another label, and touches nothing else. The label is
+ * only in theme.json, so the page OBS has loaded stays as it is: going through
+ * saveTheme would reload a live widget for the sake of a name.
+ */
+async function renameTheme(name, label) {
+    // For its errors: no such theme, and not one the editor owns.
+    await readModel(name);
+
+    const clean = String(label ?? '').trim().slice(0, 60);
+    if (!clean) throw new ThemeError('A theme needs a name.', 'invalid_name');
+
+    const file = path.join(themeDir(name), 'theme.json');
+    const saved = JSON.parse(await fsPromises.readFile(file, 'utf8'));
+    await fsPromises.writeFile(file, JSON.stringify({ ...saved, label: clean }, null, 2));
+    return { name, label: clean };
 }
 
 /**
@@ -3170,6 +3380,7 @@ module.exports = {
     LABEL_LIMIT,
     NEXT_LIMIT,
     LABEL_TOKENS,
+    COUNT_STYLES,
     FONTS,
     FONT_CATEGORIES,
     googleFonts,
@@ -3185,9 +3396,12 @@ module.exports = {
     previewHtml,
     iconCatalog,
     iconBody,
+    iconsOf,
+    iconLibrary,
     listThemes,
     readModel,
     saveTheme,
+    renameTheme,
     deleteTheme,
     themesWithRewardsOff,
     turnOnRewardsEverywhere,

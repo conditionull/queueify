@@ -29,6 +29,8 @@ const HELP = {
     },
     qon: { group: 'Queue', summary: 'Open the queue so viewers can request songs.' },
     qoff: { group: 'Queue', summary: 'Close the queue. Requests are turned away until it reopens.' },
+    queueifyabout: { group: 'Queue', summary: 'Say what Queueify is, with links to the website and the download page.' },
+    qclear: { group: 'Queue', summary: 'Clear the requests waiting to go into Spotify, and refund redeems. Songs already in Spotify stay.' },
     chaton: { group: 'Queue', summary: 'Allow requests typed in chat.' },
     chatoff: { group: 'Queue', summary: 'Stop taking requests from chat. Channel point redeems still work.' },
     redeemon: { group: 'Queue', summary: 'Enable the channel point reward for song requests.' },

@@ -106,6 +106,25 @@ function forWidget(item) {
     };
 }
 
+/**
+ * How many requests are waiting, not counting the one playing. The same number
+ * !q lists, so chat and the widget never disagree - with the ones still to go
+ * into Spotify (services/waitingList.js).
+ *
+ * A request leaves the list when a sync sees it start. When Spotify could not
+ * be read, the song playing can still be at the front: it is not waiting, so
+ * it is not counted - unless activeTrack already has it, when what is at the
+ * front is somebody else's copy of the same song, still to come.
+ */
+function waitingCount(state, currentId, synced = true) {
+    const held = Array.isArray(state.heldQueue) ? state.heldQueue.length : 0;
+    const list = Array.isArray(state.pendingQueue) ? state.pendingQueue.filter(Boolean) : [];
+    const started = !synced && currentId && list.length > 0 &&
+        sameTrack(list[0], { id: currentId }) && !requestPlaying(state, currentId);
+
+    return list.length - (started ? 1 : 0) + held;
+}
+
 function createUpNext({ state, syncWithQueue, now = Date.now }) {
     let cache = { key: null, at: 0, queue: null, readAt: null };
     let asking = null;
@@ -140,22 +159,29 @@ function createUpNext({ state, syncWithQueue, now = Date.now }) {
         return asking;
     }
 
-    return async function read(currentTrack) {
+    async function read(currentTrack) {
         const currentId = currentTrack && currentTrack.id;
         const { queue, readAt } = await spotifyQueue(currentId);
 
         // Spotify's queue when it answered, Queueify's own list when it did not.
         const songs = queue
             ? withRequesters(queue, state.pendingQueue, readAt).slice(0, LIMIT)
-            : upcoming(state.pendingQueue, currentId);
+            : upcoming([...state.pendingQueue, ...(state.heldQueue || [])], currentId);
 
         return {
             requester: requesterOf(state, currentId),
             // What the widget plays as this song starts. app.js plays it once.
             perk: state.perks ? perks.forSong(requestPlaying(state, currentId), state.perks) : null,
-            upNext: songs.map(forWidget)
+            upNext: songs.map(forWidget),
+            waiting: waitingCount(state, currentId, Boolean(queue))
         };
-    };
+    }
+
+    // With nothing playing there is no queue worth asking Spotify for, but
+    // requests can still come in, and a counter on screen should say so.
+    read.waiting = () => waitingCount(state, null);
+
+    return read;
 }
 
-module.exports = { createUpNext, upcoming, requesterOf, requestPlaying, withRequesters, LIMIT, QUEUE_TTL_MS };
+module.exports = { createUpNext, upcoming, waitingCount, requesterOf, requestPlaying, withRequesters, LIMIT, QUEUE_TTL_MS };

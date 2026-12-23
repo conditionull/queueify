@@ -80,6 +80,11 @@ const QUEUE_FIELDS = {
         maxLength: subOnlyReward.MAX_SUFFIX_LENGTH,
         hint: "Added to the end of the reward's description while subs only is on"
     },
+    botReplies: {
+        label: 'Bot replies in chat',
+        type: 'boolean',
+        hint: "Off, the bot only answers mods' commands, like !qoff or !delay 60. Songs still get queued and points refunded, without a word in chat. To quiet just some replies, switch them off in Chat messages"
+    },
     announceRequests: {
         label: 'Announce requests as they play',
         type: 'boolean',
@@ -94,6 +99,11 @@ const QUEUE_FIELDS = {
         label: 'Share viewer recaps as links',
         type: 'boolean',
         hint: 'When the year is over, each viewer gets a link to their recap for 14 days with !recap'
+    },
+    showChatInTerminal: {
+        label: 'Show chat in the Queueify window',
+        type: 'boolean',
+        hint: "Prints every chat message in the window Queueify runs in. Off, the window only shows what Queueify does, so its own messages don't scroll away"
     }
 };
 
@@ -441,7 +451,9 @@ function readMessages() {
                     // The bits that get replaced at runtime, so the editor can
                     // warn when one goes missing.
                     placeholders: [...new Set((fallback.match(/{{\s*[\w.]+\s*}}/g) || []))],
-                    customized: typeof current === 'string' && current !== fallback
+                    customized: typeof current === 'string' && current !== fallback,
+                    // Switched off: never said. See services/replies.js.
+                    muted: state.mutedMessages.includes(`${category}.${key}`)
                 };
             })
         });
@@ -507,9 +519,30 @@ async function writeMessages(input = {}) {
     return output;
 }
 
+/**
+ * The messages switched off in the dashboard, as "queue.added". Saved with
+ * the queue settings and read on every message, so it applies straight away.
+ */
+function writeMutedMessages(keys = []) {
+    if (!Array.isArray(keys)) throw new ConfigError('Switched-off messages must be a list.');
+    const defaults = require('./messages').defaults;
+    const muted = [];
+    for (const key of keys) {
+        const [category, name, ...rest] = String(key).split('.');
+        if (rest.length || typeof defaults[category]?.[name] !== 'string') {
+            throw new ConfigError(`There is no message called "${key}".`);
+        }
+        if (!muted.includes(`${category}.${name}`)) muted.push(`${category}.${name}`);
+    }
+    state.mutedMessages = muted;
+    state.saveSettings();
+    return muted;
+}
+
 module.exports = {
     ConfigError,
     QUEUE_FIELDS,
+    writeMutedMessages,
     MESSAGES_FILE,
     ALIASES_FILE,
     readQueueSettings,

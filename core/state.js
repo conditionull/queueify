@@ -12,6 +12,8 @@ const BLACKLIST_FILE = path.join(DATA_DIR, 'queue-blacklist.json');
 const QUEUE_STATE_FILE = path.join(DATA_DIR, 'queue-state.json');
 const QUEUE_SETTINGS_FILE = process.env.QUEUEIFY_SETTINGS_FILE || path.join(DATA_DIR, 'queue-settings.json');
 const PENDING_QUEUE_FILE = path.join(DATA_DIR, 'queue-pending.json');
+// Requests Spotify has not been given yet - see services/waitingList.js.
+const WAITING_FILE = path.join(DATA_DIR, 'queue-waiting.json');
 const RECENT_REQUESTS_FILE = path.join(DATA_DIR, 'queue-recent.json');
 // The song playing and who it belongs to. Kept on disk so restarting the bot
 // mid-song does not cost the requester their name - the request has already
@@ -29,7 +31,9 @@ const DEFAULT_SUB_ONLY_SUFFIX = '[SUBS ONLY]';
 const DEFAULT_COMMAND_COOLDOWNS = {
     active: { global: 3, user: 20 },
     // Every answer is a link in chat, so one person repeating it is noise.
-    fx: { global: 0, user: 10 }
+    fx: { global: 0, user: 10 },
+    // Two links and the same answer for everybody, so once is enough for a while.
+    queueifyabout: { global: 10, user: 30 }
 };
 const PROGRESS_RESET_GRACE_MS = 5000;
 // How near the start the playhead has to land for a jump backwards to mean the
@@ -153,6 +157,35 @@ function normalizePendingItem(item) {
         insertedAt: Number.isInteger(item.insertedAt) ? item.insertedAt : null,
         insertedInto: Number.isFinite(item.insertedInto) ? item.insertedInto : null
     };
+}
+
+/** A request held back until Spotify has room - services/waitingList.js. */
+function normalizeHeldItem(item) {
+    return {
+        ...normalizePendingItem(item),
+        // The link's id, which is what Spotify is asked to queue.
+        url: item.url,
+        // Only a redeem has these, to give the points back if it never plays.
+        redemptionId: item.redemptionId ?? null,
+        broadcasterId: item.broadcasterId ?? null,
+        rewardId: item.rewardId ?? null,
+        // Sent once with no answer, so it may be in Spotify already - see
+        // settle in services/waitingList.js.
+        maybeSent: item.maybeSent === true
+    };
+}
+
+/**
+ * The held requests on disk, without any that had already gone to Spotify: the
+ * two lists are written a moment apart, and Queueify may have stopped between.
+ */
+function loadHeld(pendingQueue) {
+    const sent = new Set(pendingQueue.map(item => `${item.id}|${item.queuedBy}|${item.queuedAt}`));
+    const saved = loadJSON(WAITING_FILE, []);
+    return (Array.isArray(saved) ? saved : [])
+        .filter(item => item?.id && item.url)
+        .map(normalizeHeldItem)
+        .filter(item => !sent.has(`${item.id}|${item.queuedBy}|${item.queuedAt}`));
 }
 
 /**
@@ -562,6 +595,7 @@ function normalizeActiveTrack(item) {
 
 const settings = loadJSON(QUEUE_SETTINGS_FILE, {});
 const playback = loadJSON(ACTIVE_TRACK_FILE, {}) || {};
+const pendingAtStart = loadJSON(PENDING_QUEUE_FILE, []).map(normalizePendingItem);
 const blacklistData = loadJSON(BLACKLIST_FILE, []);
 const legacyUsers = Array.isArray(blacklistData) ? blacklistData : blacklistData.users;
 
@@ -593,6 +627,13 @@ const state = {
     // Each viewer's yearly recap at a link for 14 days - see
     // services/recapLinks.js.
     recapLinks: settings.recapLinks ?? true,
+    // Print chat in the window Queueify runs in - see services/chatLog.js.
+    // Off unless asked for, so the window keeps to what Queueify does.
+    showChatInTerminal: settings.showChatInTerminal ?? false,
+    // Whether the bot replies in chat, and single messages switched off - see
+    // services/replies.js. On, with nothing switched off, unless asked.
+    botReplies: settings.botReplies ?? true,
+    mutedMessages: Array.isArray(settings.mutedMessages) ? settings.mutedMessages.filter(key => typeof key === 'string') : [],
     cooldownSeconds: settings.cooldownSeconds ?? DEFAULT_COOLDOWN_SECONDS,
     repeatBlockSeconds: settings.repeatBlockSeconds ?? DEFAULT_REPEAT_BLOCK_SECONDS,
     maxSongLength: settings.maxSongLength ?? DEFAULT_MAX_SONG_LENGTH,
@@ -612,7 +653,13 @@ const state = {
     // the reward still exists on Twitch, and this is the only record of which
     // one it was once the link is gone.
     previousSpotifyRewardId: settings.previousSpotifyRewardId ?? null,
-    pendingQueue: loadJSON(PENDING_QUEUE_FILE, []).map(normalizePendingItem),
+    pendingQueue: pendingAtStart,
+    // Requests waiting for room in Spotify's queue, first to go in first -
+    // see services/waitingList.js. Never mixed into pendingQueue, which only
+    // holds songs Spotify has.
+    heldQueue: loadHeld(pendingAtStart),
+    // The one being given to Spotify right now, if any.
+    sendingHeld: null,
     recentRequests: loadJSON(RECENT_REQUESTS_FILE, []),
     // Every song seen playing, requested or not - `queuedBy` says whether it
     // was. Only updateActiveTrack writes it.
@@ -663,6 +710,9 @@ const state = {
             announceRequests: this.announceRequests,
             sayWaitTime: this.sayWaitTime,
             recapLinks: this.recapLinks,
+            showChatInTerminal: this.showChatInTerminal,
+            botReplies: this.botReplies,
+            mutedMessages: this.mutedMessages,
             spotifyRewardId: this.spotifyRewardId,
             broadcasterId: this.broadcasterId,
             previousSpotifyRewardId: this.previousSpotifyRewardId,
@@ -734,10 +784,59 @@ const state = {
             ...track,
             ...perk,
             queuedBy,
-            queuedAt: new Date().toISOString(),
+            queuedAt: perk.queuedAt || new Date().toISOString(),
             playingWhenQueued: this.activeTrack ? this.activeTrack.startedAt : null
         }));
         this.savePendingQueue();
+    },
+
+    saveHeldQueue() {
+        saveJSON(WAITING_FILE, this.heldQueue);
+    },
+
+    addHeldTrack(track, queuedBy, extra = {}) {
+        if (!track?.id) return;
+
+        this.heldQueue.push(normalizeHeldItem({ ...track, ...extra, queuedBy, queuedAt: new Date().toISOString() }));
+        this.saveHeldQueue();
+    },
+
+    /**
+     * A held request that is in Spotify's queue now, `where` it went in. Moved
+     * in one go, so it is never in neither list or in both. The pending list
+     * is saved first: see loadHeld.
+     */
+    releaseHeldTrack(item, where = {}) {
+        this.addPendingTrack(item, item.queuedBy, { ...where, queuedAt: item.queuedAt });
+        this.dropHeldTrack(item);
+    },
+
+    markHeldTrack(item, maybeSent) {
+        item.maybeSent = maybeSent;
+        this.saveHeldQueue();
+    },
+
+    /** Returns whether it was still there to drop. */
+    dropHeldTrack(item) {
+        const at = this.heldQueue.indexOf(item);
+        if (at === -1) return false;
+
+        this.heldQueue.splice(at, 1);
+        this.saveHeldQueue();
+        return true;
+    },
+
+    /**
+     * Empties the list, and returns what was on it. Not one on its way to
+     * Spotify, or that may be there already: it could still play, and its
+     * points would have been given back.
+     */
+    clearHeldQueue() {
+        const mayPlay = item => item === this.sendingHeld || item.maybeSent;
+        const dropped = this.heldQueue.filter(item => !mayPlay(item));
+        this.heldQueue = this.heldQueue.filter(mayPlay);
+        this.saveHeldQueue();
+        return dropped;
     },
 
     pruneRecentRequests() {
@@ -885,6 +984,15 @@ const state = {
                 // Started again part way through: it cannot have finished, and
                 // the queue has not moved, so nothing else can have started.
                 request = active;
+            } else if (!waiting.length) {
+                // One Spotify never answered about (services/waitingList.js)
+                // did go in, if it plays once every request before it has.
+                // Off the list, or it would be sent again.
+                const sent = this.heldQueue.find(item => item.maybeSent && sameTrack(item, playing));
+                if (sent) {
+                    request = sent;
+                    this.dropHeldTrack(sent);
+                }
             }
 
             const base = request || unrequested(playing);

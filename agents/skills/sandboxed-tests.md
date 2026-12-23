@@ -19,7 +19,7 @@ replace setting one, and a test run with plain `node --test` has no net.
 | `QUEUEIFY_BUILTIN_THEMES_DIR` | `widget/themes/`, the three shipped themes. Set it with `QUEUEIFY_THEMES_DIR` to test the two folders apart |
 | `QUEUEIFY_WIDGET_CONFIG_FILE` | `data/widget-config.json` |
 | `QUEUEIFY_SETTINGS_FILE` | `data/queue-settings.json` |
-| `QUEUEIFY_HISTORY_FILE` | `queue-history.jsonl` on its own |
+| `QUEUEIFY_HISTORY_FILE` | the request log. Its folder and name are used for each year's file too: `queue-history-2027.jsonl` and `queue-history-2027.summary.json`. Write and read a test's log with `tests/log-files.js` |
 | `QUEUEIFY_VIEWER_EFFECTS_FILE` | `viewer-effects.json`, the effect each sub picked with `!fx` |
 | `QUEUEIFY_ENV_FILE` | `data/.env` |
 | `QUEUEIFY_SCENE_THEMES_FILE` | `data/scene-themes.json` |

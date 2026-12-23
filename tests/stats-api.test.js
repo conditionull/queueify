@@ -1,4 +1,5 @@
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -11,6 +12,7 @@ process.env.QUEUEIFY_WIDGET_URL = 'http://127.0.0.1:9';
 const MODULES = [
     path.join(__dirname, '..', 'services', 'history.js'),
     path.join(__dirname, '..', 'services', 'analytics.js'),
+    path.join(__dirname, '..', 'services', 'yearSummaries.js'),
     path.join(__dirname, '..', 'services', 'insights.js'),
     path.join(__dirname, '..', 'services', 'recapNotices.js'),
     path.join(__dirname, '..', 'services', 'widgetLayout.js'),
@@ -32,7 +34,7 @@ async function withServer(events, run) {
     fs.writeFileSync(process.env.QUEUEIFY_WIDGET_CONFIG_FILE, '{}');
 
     if (events) {
-        fs.writeFileSync(
+        logFiles.write(
             process.env.QUEUEIFY_HISTORY_FILE,
             events.map(event => JSON.stringify(event)).join('\n') + '\n'
         );

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="qf-home">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,7 +9,7 @@
 <script src="recap-art.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Familjen+Grotesk:wght@400..700&display=swap">
 <style>
   :root {
     --text: var(--ui-text);
@@ -243,6 +243,11 @@
 
   .note { color: var(--muted); font-size: 13px; margin-top: 10px; }
   .quiet { color: var(--muted); padding: 24px 0; }
+  .loading { padding: 28px 0; max-width: 420px; }
+  .loading .bar { height: 6px; border-radius: 99px; background: var(--raised); overflow: hidden; margin: 12px 0 8px; }
+  .loading .bar span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s ease; }
+  .loaded-at { display: flex; gap: 10px; align-items: center; }
+  .loaded-at button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
 
   /* ------------------------------------------------------------ drawer */
 
@@ -296,9 +301,9 @@
   }
   .d-aside-foot { line-height: 1.5; }
   .d-aside-foot code { font-size: 12px; }
-  .d-aside-foot .backup { display: inline-block; margin-top: 10px; padding: 7px 14px; border-radius: 99px; font-weight: 600;
-    color: var(--ui-text); background: var(--ui-bg-elevated, rgb(255 255 255 / .08)); border: 1px solid var(--ui-border, rgb(255 255 255 / .12)); text-decoration: none; }
-  .d-aside-foot .backup:hover { border-color: var(--ui-text-dimmed); }
+  .d-aside-foot .backup { display: block; width: fit-content; margin-top: 12px; padding: 9px 16px; font-size: 15px; border-radius: 99px; font-weight: 600;
+    color: var(--ui-text); background: var(--ui-bg-elevated, rgb(255 255 255 / .08)); text-decoration: none; }
+  .d-aside-foot .backup:hover { background: var(--ui-bg-accented); }
   .d-aside-foot .backup:focus-visible { outline: 2px solid var(--ui-primary, #1db954); outline-offset: 2px; }
 </style>
 </head>
@@ -309,8 +314,8 @@
   <aside class="d-aside">
     <q-nav active="stats"></q-nav>
     <div class="d-aside-foot">
-      Counted from <code>queue-history.jsonl</code> on this computer. It's the only copy of your
-      stats and recaps, so keep it when you reinstall or move.
+      Counted from the <code>queue-history</code> files on this computer, one for each year. They're the
+      only copy of your stats and recaps, so keep them when you reinstall or move.
       <a class="backup" href="/api/stats/backup" download>Back up your stats</a>
     </div>
   </aside>
@@ -644,17 +649,60 @@ function render(data) {
   fillCovers();
 }
 
+/*
+ * All time reads every year's log, so Queueify loads it in the background
+ * and this page shows how far along it is, asking again every second. Once
+ * the page leaves All time, or closes, it tells Queueify to let it all go.
+ */
+let loadToken = 0;
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function showLoading(status) {
+  const share = status.total ? Math.min(100, Math.round(status.done / status.total * 100)) : 0;
+  $('sentence').textContent = 'Reading every year of requests…';
+  $('body').innerHTML = `<div class="loading" role="status">
+    <div class="bar"><span style="width:${share}%"></span></div>
+    <p class="note">${status.step === 'songs' ? 'Getting song details from Spotify.' : `${share}%.`} A long history takes a little while. Chat and the overlay keep running meanwhile.</p></div>`;
+}
+
+function releaseAllTime() {
+  navigator.sendBeacon('/api/insights/all/release');
+}
+window.addEventListener('pagehide', () => { if (range === 'all') releaseAllTime(); });
+
+function loadedAtNote(at) {
+  if (!at) return '';
+  const when = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `<p class="note loaded-at">Read at ${escapeHtml(when)}. <button type="button" id="reload-all">Read again</button></p>`;
+}
+
 async function load() {
+  const token = ++loadToken;
   document.querySelectorAll('#ranges button').forEach(b => b.classList.toggle('active', b.dataset.range === range));
   try {
-    const [stats, list] = await Promise.all([
-      fetch('/api/insights?range=' + range).then(r => r.json()),
-      recaps ? Promise.resolve(recaps) : fetch('/api/recaps').then(r => r.json()).catch(() => null)
-    ]);
+    let stats;
+    for (;;) {
+      const answer = await fetch('/api/insights?range=' + range);
+      stats = await answer.json();
+      if (token !== loadToken) return;
+      if (answer.status !== 202) break;
+      showLoading(stats);
+      await pause(1000);
+      if (token !== loadToken) return;
+    }
+    const list = recaps || await fetch('/api/recaps').then(r => r.json()).catch(() => null);
+    if (token !== loadToken) return;
     recaps = list;
     if (stats.error) throw new Error(stats.error);
     render(stats);
+    if (range === 'all' && stats.loadedAt) {
+      $('body').insertAdjacentHTML('afterbegin', loadedAtNote(stats.loadedAt));
+      $('reload-all').addEventListener('click', () => {
+        fetch('/api/insights/all/release', { method: 'POST' }).then(load);
+      });
+    }
   } catch (err) {
+    if (token !== loadToken) return;
     $('sentence').textContent = 'The request log could not be read.';
     $('body').innerHTML = `<p class="quiet">${escapeHtml(err.message)}</p>`;
   }
@@ -680,8 +728,16 @@ async function openPerson(key) {
   $('drawer').setAttribute('aria-hidden', 'false');
   $('drawer-body').innerHTML = '<p class="quiet">Loading…</p>';
   try {
-    const v = await fetch('/api/insights/viewer/' + encodeURIComponent(key)).then(r => r.json());
+    let v;
+    for (;;) {
+      const answer = await fetch('/api/insights/viewer/' + encodeURIComponent(key) + '?range=' + range);
+      v = await answer.json();
+      if (answer.status !== 202) break;
+      await pause(1000);
+      if (!document.body.classList.contains('drawer-open')) return;
+    }
     if (v.error) throw new Error(v.error);
+    const yearWords = v.year === new Date().getFullYear() ? 'this year' : `in ${v.year}`;
     const since = new Date(v.firstAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     const years = recaps ? recaps.years.map(y => y.period) : [];
     const recapLinks = years.map(y => `<a class="btn" href="/recap.html?period=${y}&who=${encodeURIComponent(v.key)}">Their ${y} recap</a>`).join('');
@@ -690,12 +746,12 @@ async function openPerson(key) {
       <h2>${escapeHtml(v.name)}</h2>
       ${v.names.length > 1 ? `<div class="aka">Also seen as ${escapeHtml(v.names.slice(0, -1).join(', '))}</div>` : ''}
       <dl class="facts" style="grid-template-columns:repeat(2,1fr)">
-        <div><dt>Songs</dt><dd class="num">${fmt(v.songs)}</dd></div>
-        <div><dt>Streams</dt><dd class="num">${fmt(v.streams)}</dd></div>
+        <div><dt>${v.scope === 'all' ? 'Songs' : `Songs ${yearWords}`}</dt><dd class="num">${fmt(v.songs)}</dd></div>
+        <div><dt>${v.scope === 'all' ? 'Streams' : `Streams ${yearWords}`}</dt><dd class="num">${fmt(v.streams)}</dd></div>
       </dl>
       <p class="note">First request ${escapeHtml(since)}${v.firstSong ? `: ${escapeHtml(v.firstSong.name)} by ${escapeHtml(v.firstSong.artists)}` : ''}.</p>
       ${recapLinks ? `<div class="recap-links" style="margin-top:14px">${recapLinks}</div>` : ''}
-      <h3>The last 12 months</h3><div class="months">${monthsSvg(v.months)}</div>
+      <h3>${v.scope === 'all' ? 'The last 12 months' : v.year === new Date().getFullYear() ? 'This year' : v.year}</h3><div class="months">${monthsSvg(v.months)}</div>
       ${v.personas.length ? `<h3>What sets them apart</h3>${v.personas.slice(0, 3).map(p => `<div class="persona"><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.receipt.replace(/^Your /, 'Their ').replace(/^You /, 'They ').replace(/\byour\b/g, 'their').replace(/\byou\b/g, 'they'))}</span></div>`).join('')}` : ''}
       ${v.topArtists.length ? `<h3>Their artists</h3><div class="chips">${v.topArtists.map(a => `<span class="chip">${escapeHtml(a.name)}<b>${fmt(a.count)}</b></span>`).join('')}</div>` : ''}
       ${v.brought.filter(b => b.followers.length).length ? `<h3>Artists they brought here</h3><ul class="bars">${v.brought.filter(b => b.followers.length).map(b =>
@@ -723,6 +779,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') clos
 $('ranges').addEventListener('click', event => {
   const button = event.target.closest('button[data-range]');
   if (!button || button.dataset.range === range) return;
+  if (range === 'all') releaseAllTime();
   range = button.dataset.range;
   peopleShown = 12;
   history.replaceState(null, '', '?range=' + range);

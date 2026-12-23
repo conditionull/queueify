@@ -1,4 +1,5 @@
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -28,12 +29,12 @@ test.after(() => {
 
 async function events() {
     await history.flush();
-    if (!fs.existsSync(historyFile)) return [];
-    return fs.readFileSync(historyFile, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+    if (!logFiles.exists(historyFile)) return [];
+    return logFiles.read(historyFile).split('\n').filter(Boolean).map(line => JSON.parse(line));
 }
 
 function fresh(lines = []) {
-    fs.writeFileSync(historyFile, lines.map(line => JSON.stringify(line) + '\n').join(''));
+    logFiles.write(historyFile, lines.map(line => JSON.stringify(line) + '\n').join(''));
     streamLog.reset();
 }
 
@@ -66,7 +67,8 @@ test('an offline closes the stream that was open, and only once', async () => {
 });
 
 test('a stream that ended while the bot was closed is closed late, before the next opens', async () => {
-    fresh([{ v: 1, t: '2027-01-04T20:00:01Z', type: 'stream', state: 'online', startedAt: '2027-01-04T20:00:00Z' }]);
+    // Dated before any clock this runs on: each year has its own file, read oldest first.
+    fresh([{ v: 1, t: '2025-01-04T20:00:01Z', type: 'stream', state: 'online', startedAt: '2025-01-04T20:00:00Z' }]);
     await streamLog.checkLive('1', live('2027-01-06T19:00:00Z'));
 
     const written = await events();
@@ -78,7 +80,8 @@ test('a stream that ended while the bot was closed is closed late, before the ne
 });
 
 test('booting offline after a stream that was never closed closes it late', async () => {
-    fresh([{ v: 1, t: '2027-01-04T20:00:01Z', type: 'stream', state: 'online', startedAt: '2027-01-04T20:00:00Z' }]);
+    // Dated before any clock this runs on: each year has its own file, read oldest first.
+    fresh([{ v: 1, t: '2025-01-04T20:00:01Z', type: 'stream', state: 'online', startedAt: '2025-01-04T20:00:00Z' }]);
     await streamLog.checkLive('1', offline);
     await streamLog.checkLive('1', offline);
 

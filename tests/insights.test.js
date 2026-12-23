@@ -1,4 +1,5 @@
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -8,7 +9,7 @@ const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-insights-'));
 process.env.QUEUEIFY_DATA_DIR = sandbox;
 process.env.QUEUEIFY_HISTORY_FILE = path.join(sandbox, 'queue-history.jsonl');
 
-for (const mod of ['../services/history', '../services/analytics', '../services/insights']) delete require.cache[require.resolve(mod)];
+for (const mod of ['../services/history', '../services/analytics', '../services/yearSummaries', '../services/insights']) delete require.cache[require.resolve(mod)];
 const insights = require('../services/insights');
 
 test.after(() => {
@@ -95,13 +96,16 @@ test('a recap finds request twins, the busiest hour, top albums, and the song ch
     events.push({ v: 1, t: '2027-03-02T21:31:00', type: 'ask', trackId: 'a0', by: 'cal' });
     events.push({ v: 1, t: '2027-03-02T21:32:00', type: 'ask', trackId: 'a0', by: 'ben' });
     events.push({ v: 1, t: '2027-03-02T21:35:00', type: 'viewers', count: 88 });
-    fs.writeFileSync(process.env.QUEUEIFY_HISTORY_FILE, events.map(event => JSON.stringify(event)).join('\n') + '\n');
+    logFiles.write(process.env.QUEUEIFY_HISTORY_FILE, events.map(event => JSON.stringify(event)).join('\n') + '\n');
     insights.clearCache();
 
     const now = Date.parse('2027-04-10T12:00:00');
     const recap = insights.getRecap('2027-03', now);
-    assert.deepStrictEqual(recap.twins.names, ['ada', 'ben']);
-    assert.strictEqual(recap.twins.shared, 4);
+    // Twins are a year's slide: a month shows only its top songs and artists.
+    assert.strictEqual(recap.twins, null);
+    const year = insights.getRecap('2027', Date.parse('2028-01-10T12:00:00'));
+    assert.deepStrictEqual(year.twins.names, ['ada', 'ben']);
+    assert.strictEqual(year.twins.shared, 4);
     assert.strictEqual(recap.hours[21], 16);
     assert.strictEqual(recap.hours[9], 8);
     assert.strictEqual(recap.topAlbums[0].albumId, 'al-big');

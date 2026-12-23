@@ -67,16 +67,20 @@ test('an unknown animation from a doctored file is none', () => {
 test('the island squeezes the panel into a pill round its own middle and opens it back to its shape', () => {
     const model = withTransition('island');
     Object.assign(model.canvas, { width: 420, height: 158, radius: 44, inset: [6, 10, 36, 10] });
+    // Inside the panel, so it is the panel alone that is measured.
+    for (const part of model.modules) Object.assign(part, { x: 40, y: 40, w: 60, h: 40 });
     const css = store.generateCss(model);
 
     // The panel runs 6 to 122 down, so its middle is at 64, not the canvas's 79.
-    assert.match(css, /@keyframes qf-island-out \{ to \{ clip-path: inset\(48px 154px 78px 154px round 999px\); scale: \.94 \.86; \} \}/);
-    assert.match(css, /@keyframes qf-island-shape \{ from \{ clip-path: inset\(48px 154px 78px 154px round 999px\); \} to \{ clip-path: inset\(6px 10px 36px 10px round 44px\); \} \}/);
+    const open = String.raw`clip-path: inset\(6px 10px 36px 10px round 44px\);`;
+    const pill = String.raw`clip-path: inset\(48px 154px 78px 154px round 16px\);`;
+    assert.match(css, new RegExp(`@keyframes qf-island-close \\{ from \\{ ${open} \\} to \\{ ${pill} \\} \\}`));
+    assert.match(css, new RegExp(`@keyframes qf-island-shape \\{ from \\{ ${pill} \\} to \\{ ${open} \\} \\}`));
     assert.match(css, /transform-origin: 210px 64px;/);
     // The shape and the body each move in one spring, with a plain ease
     // before them for a browser that does not know linear().
     assert.match(css, /\.widget\.song-in \{ animation: qf-island-shape \.62s cubic-bezier\([^)]+\) both, qf-island-body \.62s cubic-bezier\([^)]+\) both; \}\n\.widget\.song-in \{ animation: qf-island-shape \.62s linear\(0, [^)]+, 1\) both, qf-island-body \.62s linear\(0, [^)]+, 1\) both; \}/);
-    assert.ok(!/@keyframes qf-island-(shape|body) \{[^}]*%/.test(css), 'no stops part of the way');
+    assert.ok(!/@keyframes qf-island-(shape|body|close|leave) \{[^}]*%/.test(css), 'no stops part of the way');
     // The other animations leave the panel alone.
     assert.ok(!store.generateCss(withTransition('slide')).includes('qf-island'));
 });
@@ -86,9 +90,12 @@ test('every island fits the time the widget gives it, and stays inside its canva
         const css = store.generateCss(withTransition(style));
         const timing = css.match(/--qf-out-ms: (\d+); --qf-in-ms: (\d+);/);
         const [outMs, inMs] = timing ? [Number(timing[1]), Number(timing[2])] : [240, 640];
-        const out = Number(css.match(/\.widget\.song-out \{ animation: qf-island-out ([\d.]+)s/)[1]);
-        const shape = Number(css.match(/\.widget\.song-in \{ animation: qf-island-shape ([\d.]+)s/)[1]);
-        assert.ok(out * 1000 <= outMs + 10 && shape * 1000 <= inMs, style);
+        // Each animation's length, and the delay some start with.
+        const longest = state => Math.max(...css.split('\n').filter(line => line.startsWith(`.widget.${state} { animation: qf-island`))
+            .flatMap(line => [...line.matchAll(/qf-island-[a-z]+ ([\d.]+)s (?:[^,;()]|\([^)]*\))*?(?: ([\d.]+)s)? both/g)])
+            .map(found => (Number(found[1]) + Number(found[2] || 0)) * 1000));
+        assert.ok(longest('song-out') > 100 && longest('song-out') <= outMs + 10, style);
+        assert.ok(longest('song-in') > 100 && longest('song-in') <= inMs, style);
     }
 
     // Dynamic Island's panel: 400 wide, with 10px either side. Bounce never
@@ -98,14 +105,97 @@ test('every island fits the time the widget gives it, and stays inside its canva
         canvas: { ...store.defaultModel().canvas, width: 420, height: 158, inset: [6, 10, 36, 10], radius: 44 }
     });
     const bounce = store.generateCss(island('island-bounce'));
-    const wide = Number(bounce.match(/qf-island-out \{ to \{ clip-path: [^;]+; scale: ([\d.]+) /)[1]);
+    const wide = Number(bounce.match(/qf-island-leave \{ from \{[^}]*\} to \{ scale: ([\d.]+) /)[1]);
     assert.ok(wide > 1 && (wide - 1) * 400 / 2 <= 10, `bounce reaches ${(wide - 1) * 200}px out`);
 
     // Slide closes to a ball as tall as the island, at its left end, and
     // never moves or scales the island itself.
     const slide = store.generateCss(island('island-slide'));
-    assert.match(slide, /qf-island-out \{ to \{ clip-path: inset\(6px 294px 36px 10px round 999px\); scale: 1; \} \}/);
-    assert.ok(!/qf-island-(out|body)[^}]*translate: calc/.test(slide));
+    assert.match(slide, /qf-island-close \{ from \{[^}]*\} to \{ clip-path: inset\(6px 294px 36px 10px round 58px\); \} \}/);
+    assert.match(slide, /qf-island-leave \{ from \{[^}]*\} to \{ scale: 1; \} \}/);
+});
+
+test('no island jumps: every move says where it starts, in shapes that blend', () => {
+    for (const style of store.ISLAND_TRANSITIONS) {
+        const css = store.generateCss(withTransition(style));
+        const moves = [...css.matchAll(/@keyframes (qf-island-[a-z]+) \{ from \{ ([^}]*) \} to \{ ([^}]*) \} \}/g)];
+        assert.strictEqual(moves.length, 4, style);
+
+        for (const [, name, from, to] of moves) {
+            // Without a start, clip-path begins at none, which cannot turn
+            // into a shape gradually: the panel became a pill in one frame.
+            assert.strictEqual(from.includes('clip-path'), to.includes('clip-path'), `${style} ${name}`);
+            // 999px corners are round after one frame, whatever they came from.
+            assert.ok(!/999px/.test(from + to), `${style} ${name}`);
+        }
+        // One ends where the next begins.
+        const at = name => moves.find(move => move[1] === 'qf-island-' + name);
+        assert.strictEqual(at('close')[3], at('shape')[2], style);
+        assert.strictEqual(at('leave')[3], at('body')[2], style);
+        assert.strictEqual(at('close')[2], at('shape')[3], style);
+    }
+});
+
+test('a part sticking out over the panel is not cut off when the island moves', () => {
+    const model = withTransition('island-bounce');
+    Object.assign(model.canvas, { width: 420, height: 158, radius: 44, inset: [20, 10, 36, 10] });
+    for (const part of model.modules) Object.assign(part, { x: 40, y: 40, w: 60, h: 40 });
+    const open = () => store.generateCss(model).match(/qf-island-close \{ from \{ clip-path: ([^;]+);/)[1];
+    assert.strictEqual(open(), 'inset(20px 10px 36px 10px round 44px)');
+
+    // The art 4px from the top, over an edge that is 20px down.
+    const art = model.modules.find(part => part.type === 'art');
+    Object.assign(art, { y: 4, hidden: false });
+    assert.strictEqual(open(), 'inset(4px 10px 36px 10px round 0px)');
+    art.hidden = true;
+    assert.strictEqual(open(), 'inset(20px 10px 36px 10px round 44px)');
+});
+
+test('squeeze and bloom go different ways, on a thin bar too', () => {
+    const bar = style => {
+        const model = withTransition(style);
+        Object.assign(model.canvas, { width: 414, height: 40, radius: 28 });
+        return store.generateCss(model).match(/@keyframes qf-island-leave \{ from \{[^}]*\} to \{ ([^}]*) \} \}/)[1];
+    };
+
+    // Squeeze stays where it is; bloom lifts a little, well short of the bar's height, and fades.
+    assert.ok(!/translate|opacity/.test(bar('island')));
+    const lift = Number(bar('island-bloom').match(/translate: 0 -([\d.]+)px/)[1]);
+    assert.ok(lift >= 8 && lift <= 16, lift + 'px');
+    assert.match(bar('island-bloom'), /opacity: 0;/);
+});
+
+test('bloom starts to open before the ball has settled, so it never stops in between', () => {
+    const css = store.generateCss(withTransition('island-bloom'));
+    const line = css.split('\n').filter(row => row.startsWith('.widget.song-in {') && row.includes('linear(')).pop();
+    const [, wait] = line.match(/qf-island-shape [\d.]+s linear\([^)]*\) ([\d.]+)s both/);
+    const [, land] = line.match(/qf-island-body ([\d.]+)s linear\([^)]*\) both/);
+    assert.ok(Number(wait) <= Number(land) * 0.2, `opens ${wait}s in, lands over ${land}s`);
+});
+
+test('the bigger the panel, the less of it an island closes, and the longer it takes', () => {
+    const sized = (style, width, height) => {
+        const model = withTransition(style);
+        Object.assign(model.canvas, { width, height, radius: 28 });
+        for (const part of model.modules) Object.assign(part, { x: 10, y: 10, w: 60, h: 20 });
+        const css = store.generateCss(model);
+        const [top, right, bottom, left] = css.match(/qf-island-close \{ from \{[^}]*\} to \{ clip-path: inset\(([^)]*) round/)[1].split(' ').map(parseFloat);
+        return { wide: (width - left - right) / width, tall: (height - top - bottom) / height, out: Number((css.match(/--qf-out-ms: (\d+)/) || [0, 240])[1]) };
+    };
+
+    for (const style of ['island', 'island-bloom']) {
+        const [bar, middle, big] = [[414, 40], [680, 160], [560, 380]].map(([w, h]) => sized(style, w, h));
+        assert.ok(bar.wide < 0.3 && bar.out === 240, style);
+        assert.ok(bar.wide < middle.wide && middle.wide < big.wide && big.wide > 0.55 && big.tall > 0.55, style);
+        assert.ok(bar.out < middle.out && middle.out < big.out, style);
+    }
+
+    // Slide leaves a ball on a bar. On a panel taller than it is wide it goes
+    // up instead, where it used to have nowhere to go.
+    const ball = sized('island-slide', 414, 40);
+    assert.ok(Math.abs(ball.wide * 414 - 40) < 1 && ball.tall === 1);
+    const tall = sized('island-slide', 300, 400);
+    assert.ok(tall.wide === 1 && tall.tall < 0.6);
 });
 
 test('glitch tears the parts into slices without a filter', () => {
@@ -154,10 +244,17 @@ test('the song change runs at the theme\'s speed, and tells the widget how long 
     assert.match(fast, /--qf-out-ms: 120; --qf-in-ms: 320;/);
 
     // Slide on the island is slower at its own pace, and a speed scales that.
-    assert.match(at('island-slide', 1), /--qf-out-ms: 420; --qf-in-ms: 1120;/);
-    assert.match(at('island-slide', 2), /--qf-out-ms: 210; --qf-in-ms: 560;/);
+    // On a small panel: a bigger one takes longer, see the test for that.
+    const slide = speed => {
+        const model = withTransition('island-slide');
+        Object.assign(model.canvas, { width: 414, height: 40 });
+        model.properties.transitionSpeed = speed;
+        return store.generateCss(model);
+    };
+    assert.match(slide(1), /--qf-out-ms: 420; --qf-in-ms: 1120;/);
+    assert.match(slide(2), /--qf-out-ms: 210; --qf-in-ms: 560;/);
     // Sped back up to the usual pace, it needs no timings of its own.
-    assert.ok(!at('island-slide', 1.75).includes('--qf-out-ms'));
+    assert.ok(!slide(1.75).includes('--qf-out-ms'));
 
     // A speed out of range is brought back into it; none at all is 1.
     assert.strictEqual(store.normalizeModel({ properties: { transitionSpeed: 9 } }).properties.transitionSpeed, 2.5);

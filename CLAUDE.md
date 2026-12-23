@@ -59,6 +59,12 @@ thousands of made-up streams against a fake Spotify that knows the real
 answer. Keep it green, and add a scenario there for any new way a name could
 go wrong.
 
+**The request log is one file per year.** `services/history.js` reads and writes
+`queue-history-YYYY.jsonl`. Anything that runs during a stream reads this year's
+file only; what it needs from before comes from the small summaries in
+`services/yearSummaries.js`. Only All time on the stats page reads every year, in
+a worker thread. The old `queue-history.jsonl` is never changed or deleted.
+
 **Themes are user data.** Adding a field to the theme model means bumping
 `MODEL_VERSION` in `services/themeStore.js` *and* giving `normalizeModel` a
 fallback, so a theme somebody already saved does not change under them.

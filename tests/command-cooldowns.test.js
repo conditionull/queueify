@@ -115,6 +115,7 @@ test('!np is given a wait out of the box, and a saved 0 is kept', () => {
 
         const fresh = require('../core/state');
         assert.deepStrictEqual(fresh.commandCooldowns.active, { global: 3, user: 20 });
+        assert.deepStrictEqual(fresh.commandCooldowns.queueifyabout, { global: 10, user: 30 });
 
         // Somebody has deliberately turned it off. A 0 has to survive, or the
         // default would quietly put the wait back on every restart.

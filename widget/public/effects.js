@@ -2603,6 +2603,9 @@
     const running = new Set();
     // Widgets a takeover has stepped aside, so stop() can bring them back.
     const stepped = new Set();
+    // How to end each takeover early. Its timers go too: left running, they
+    // bring the widget back a second time, in the middle of what plays next.
+    const early = new Set();
     let takeovers = 0;
 
     const STYLE_DEFAULTS = { colors: 'album', amount: 1, size: 1, speed: 1 };
@@ -3015,6 +3018,7 @@
         const end = () => {
             if (over) return;
             over = true;
+            early.delete(remove);
             // stop() may have cleared the count already.
             takeovers = Math.max(0, takeovers - 1);
             unhush();
@@ -3043,6 +3047,7 @@
             end();
         };
 
+        early.add(remove);
         return { origin: num, done, element: card, remove };
     }
 
@@ -3338,6 +3343,7 @@
     /** Clears every effect and milestone off every host, mid-flight. Ambience stays. */
     function stop() {
         for (const token of [...running]) token.stop();
+        for (const remove of [...early]) remove();
         for (const element of document.querySelectorAll('.qfx-take')) {
             const layer = element.parentElement;
             element.remove();

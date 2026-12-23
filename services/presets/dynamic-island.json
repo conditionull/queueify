@@ -135,7 +135,7 @@
     }
   ],
   "model": {
-    "version": 11,
+    "version": 12,
     "label": "Dynamic Island",
     "canvas": {
       "width": 420,
@@ -402,7 +402,11 @@
         "shadowAngle": 135,
         "shadowBlur": 0,
         "shadowColor": "rgba(0,0,0,0.55)",
-        "showFor": 5
+        "showFor": 5,
+        "countStyle": "roll",
+        "countEmpty": "show",
+        "countFont": null,
+        "countColor": null
       }
     ],
     "properties": {

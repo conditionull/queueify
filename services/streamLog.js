@@ -19,10 +19,8 @@ let last;
 /** The newest stream event on disk, read once. */
 function lastEvent() {
     if (last === undefined) {
-        last = null;
-        for (const event of history.readEvents()) {
-            if (event.type === 'stream') last = event;
-        }
+        // Read from the end, back only as far as the last one.
+        last = history.lastEvent(event => event.type === 'stream');
     }
     return last;
 }

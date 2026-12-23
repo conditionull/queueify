@@ -1,4 +1,5 @@
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -24,12 +25,12 @@ test.after(() => {
 });
 
 function lines() {
-    if (!fs.existsSync(historyFile)) return [];
-    return fs.readFileSync(historyFile, 'utf8').split('\n').filter(Boolean);
+    if (!logFiles.exists(historyFile)) return [];
+    return logFiles.read(historyFile).split('\n').filter(Boolean);
 }
 
 function reset() {
-    fs.writeFileSync(historyFile, '');
+    logFiles.write(historyFile, '');
 }
 
 // A raw Spotify track, trimmed to the shape the real API returns - including
@@ -61,7 +62,7 @@ test('appends one newline-terminated line per event', async () => {
     await history.recordRequest({ outcome: 'ok', source: 'chat', username: 'Nyx', track: rawTrack });
     await history.recordRequest({ outcome: 'cooldown', source: 'chat', username: 'Nyx' });
 
-    const written = fs.readFileSync(historyFile, 'utf8');
+    const written = logFiles.read(historyFile);
     assert.ok(written.endsWith('\n'), 'file should end with a newline');
     assert.strictEqual(lines().length, 2);
 });
@@ -170,9 +171,9 @@ test('concurrent appends never interleave', async () => {
 
 test('readEvents skips a torn last line instead of throwing', () => {
     reset();
-    fs.appendFileSync(historyFile, '{"v":1,"type":"request","outcome":"ok"}\n');
-    fs.appendFileSync(historyFile, 'not json at all\n');
-    fs.appendFileSync(historyFile, '{"v":1,"type":"request","outcome":"cool');
+    logFiles.append(historyFile, '{"v":1,"type":"request","outcome":"ok"}\n');
+    logFiles.append(historyFile, 'not json at all\n');
+    logFiles.append(historyFile, '{"v":1,"type":"request","outcome":"cool');
 
     const events = history.readEvents();
 
@@ -181,7 +182,7 @@ test('readEvents skips a torn last line instead of throwing', () => {
 });
 
 test('a missing file reads as no events', () => {
-    fs.rmSync(historyFile, { force: true });
+    logFiles.remove(historyFile);
     assert.deepStrictEqual(history.readEvents(), []);
 });
 

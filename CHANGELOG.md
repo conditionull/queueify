@@ -5,6 +5,88 @@ What has changed in Queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 45.1.0
+
+### Added
+
+- **The bot can stay quiet in chat.** Turn off **Admin panel → Settings → Bot replies in chat**
+  - Requests and commands still work, without any reply
+  - Mods still get answers to their own commands
+- **Switch off single chat messages.** In **Admin panel → Chat messages**, use the switch next to a
+  message, and the bot never says it
+- **Show how many requests are waiting on the widget.** In the theme editor, open
+  **Parts → Add a widget** and press **Add** on **Requests waiting**
+  - Choose how the number changes: roll, slide, flip, pop, fade, or none
+  - The number can have its own font and color
+  - It can hide when nobody is waiting
+- **Long queues wait their turn.** Once 50 requests are in Spotify, Queueify keeps the rest in order
+  and adds them as songs play
+  - `!q` and the widget still count all of them, and they survive a restart
+  - They don't show in the Spotify app until it's their turn, and only move while Queueify is open
+- **`!queueifyabout` tells chat what Queueify is.** It links to the website and the download page
+  - Add a shorter name or change how often it can run in **Admin panel → Commands**
+  - Change what it says in **Admin panel → Chat messages**
+- **`!qclear` clears the requests waiting their turn.** Channel point redeems get their points back
+  - Songs already in Spotify stay there
+- **Add widgets to a theme from Parts.** Open **Parts → Add a widget** for who requested the song, how
+  many are waiting, what's up next, your own text, icons, and cards
+  - Each picture is your own theme with that widget on it. Point at one to see it on the preview
+  - Text, icons, and **Up next** start in your title's color, so you can read them on light themes
+  - What you add shows up under **On your theme**
+- **Ask the theme editor a question.** Open **Help** and type it in your own words
+  - **Show me** opens the setting it's about
+- **Try a theme on other songs in the editor.** Pick a long title, a bright cover, or a dark cover
+  under the preview
+- **Tips and shortcuts under the preview in the editor.** The arrow on the right folds them away
+
+### Changed
+
+- **The theme editor has a new layout.** Every setting is still there, sorted by the icons on the
+  right: Parts, Words, Colors, Shape, Motion, Rewards, OBS, and Help
+  - Less used settings are folded under **Border** and **Effects**. Click one to open it
+  - Point at a **?** to see what a setting does
+- **Pick a theme by its picture.** Click the theme's name at the top of the editor
+  - Rename, duplicate, export, or delete a theme from its **⋯** menu
+  - **Premade**, **Import**, and **New theme** are there too
+- **The editor asks for a theme's name when you first save it**
+- **Island: bloom has a new animation**
+- **The Island song changes are gentler on big widgets**
+- **Chat no longer shows in the Queueify window.** The window only shows what Queueify does
+  - To see chat there again, turn on **Admin panel → Settings → Show chat in the Queueify window**
+- **The bot's replies are paced to stay inside Twitch's chat limits.** When many requests come in
+  at once, their replies go out together in one message, and everyone is still tagged
+- **The setup pages, Admin panel, and Stats have a new look, in dark and light**
+- **The dashboard tells you when the bot isn't a mod.** A bot that isn't a mod or VIP can be
+  blocked by Twitch for an hour if it replies too often
+  - Type `/mod` and the bot's name in your Twitch chat to fix it
+- **Stats and recaps open much faster on busy channels**
+- **Your request history is now one file for each year.** Queueify sorts it the first time it starts
+  - Your old `queue-history.jsonl` stays in the `data` folder
+- **All time on the Stats page shows a loading bar while it reads every year**
+- **A year's recap only counts that year.** Tickets, first songs, and who brought an artist first
+  all start fresh each year
+
+### Removed
+
+- **The Spiffy premade theme.** Themes you already made from it are not changed
+
+### Fixed
+
+- **The Island song changes no longer skip as they close**
+- **Island: slide now works on tall widgets**
+- **The widget no longer blinks when you try a milestone and then another effect**
+- **Queueify no longer stops if it replies while Twitch chat is reconnecting**
+- **Queueify no longer freezes while it makes the year's recap links**
+- **A long request history no longer slows Queueify down during streams.** A very long one no
+  longer shows up as empty in stats, recaps, and perks
+- **A song far back in a long queue can't be requested again** while **Turn away songs already in
+  the queue** is on
+- **A dropped connection no longer puts a request in Spotify twice**
+- **Songs that played no longer show up in stats without their artist** when Spotify can't be
+  reached
+- **When Spotify is too busy to answer, viewers are told so.** Channel point redeems get their
+  points back. Before, the request could wait for a long time
+
 ## 45.0.0
 
 ### New

@@ -13,7 +13,7 @@ const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-recap-tracking-'
 process.env.QUEUEIFY_DATA_DIR = sandbox;
 process.env.QUEUEIFY_HISTORY_FILE = path.join(sandbox, 'queue-history.jsonl');
 process.env.QUEUEIFY_VIEWER_EFFECTS_FILE = path.join(sandbox, 'viewer-effects.json');
-for (const mod of ['../services/history', '../services/streamLog', '../services/insights', '../services/perks', '../services/catalog']) delete require.cache[require.resolve(mod)];
+for (const mod of ['../services/history', '../services/streamLog', '../services/yearSummaries', '../services/insights', '../services/perks', '../services/catalog']) delete require.cache[require.resolve(mod)];
 const history = require('../services/history');
 const streamLog = require('../services/streamLog');
 const insights = require('../services/insights');
@@ -142,7 +142,8 @@ test('every recap slide gets its numbers from what the bot records', async t => 
         assert.strictEqual(r.hours[20], songs.length, `${where}: busiest hour`);
         assert.ok(r.artistCount >= 4 && r.debuts.count >= 4, `${where}: artists brought`);
         assert.deepStrictEqual(r.music.countries.map(c => c.code).sort(), ['GB', 'SE', 'US'], `${where}: countries`);
-        assert.deepStrictEqual([...r.twins.names].sort(), ['ada', 'ben'], `${where}: request twins`);
+        if (period === '2027') assert.deepStrictEqual([...r.twins.names].sort(), ['ada', 'ben'], `${where}: request twins`);
+        else assert.strictEqual(r.twins, null, `${where}: no twins search for a month`);
         assert.deepStrictEqual([r.asks.total, r.asks.top?.id], [2, 'a0'], `${where}: !np`);
         assert.strictEqual(r.crowd.count, 88, `${where}: biggest crowd`);
         assert.deepStrictEqual([r.effects.total, r.effects.people, r.effects.favorite.effect, r.effects.most.name, r.effects.most.count], [4, 2, 'neon', 'ada', 3], `${where}: effect changes`);

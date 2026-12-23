@@ -17,6 +17,9 @@ const commandCooldowns = require('./services/commandCooldowns');
 const userSettings = require('./config/userSettings');
 const { getVerifiedAccessToken } = require('./services/twitchAuth');
 const openBrowser = require('./helpers/openBrowser');
+const { createChatLogger } = require('./services/chatLog');
+const chatSender = require('./services/chatSender');
+const runCommand = require('./services/runCommand');
 
 // Wording saved before messages.local.json existed is in messages.json, which
 // git tracks. Copied out once, so that file can go back to how it shipped.
@@ -70,7 +73,13 @@ let recapNotices = null;
 // Built after ensureSetup(), since setup may be what writes these env values.
 function createClient() {
   return new tmi.Client({
-    options: { debug: true },
+    // debug turns on tmi.js's own log, and the logger decides which of it
+    // reaches the window: chat only when the streamer asked for it.
+    // skipUpdatingEmotesets: tmi.js otherwise asks Twitch's retired v5
+    // emote API for the bot's emote sets, with its login, every 60 s. That
+    // API answers 404, and Queueify never uses emote sets.
+    options: { debug: true, skipUpdatingEmotesets: true },
+    logger: createChatLogger({ showChat: () => state.showChatInTerminal }),
     identity: {
       username: process.env.TWITCH_BOT_USERNAME,
       password: async () => `oauth:${await getVerifiedAccessToken()}`
@@ -353,14 +362,23 @@ async function main() {
   });
 
   const client = createClient();
+  // Before anything can say a word: every reply, announcement, and reminder
+  // shares the one rate limit Twitch gives the bot account.
+  chatSender.pace(client);
+  chatSender.watchStanding(client);
   client.on('message', (channel, tags, message, self) => handleMessage(client, channel, tags, message, self));
 
+  // What every viewer has queued so far, ahead of chat asking for songs.
+  require('./services/yearSummaries').start().then(() => perks.prepare())
+    .catch(err => console.warn('Could not count earlier requests ahead of time:', err.message));
   await client.connect();
   fxReminder = require('./services/fxReminder').start(client);
   recapNotices = require('./services/recapNotices').start(client);
   require('./services/tokenCheck').start();
   require('./services/recapLinks').start(state);
   require('./services/requestAnnouncer').start(client);
+  // Sends the requests past Spotify's room in as songs play.
+  const waitingList = require('./services/waitingList').start(client, state);
   const eventSub = startEventSub(client);
 
   const dashboard = await openDashboard(startedDashboard);
@@ -375,6 +393,7 @@ async function main() {
     keys?.close();
     eventSub.stop();
     playbackWatcher.stop();
+    waitingList.stop();
     if (dashboard.close) await dashboard.close().catch(() => {});
     await client.disconnect().catch(() => {});
     // Request-log appends are handed over without being waited for, so the
@@ -457,17 +476,7 @@ async function handleMessage(client, channel, tags, message, self) {
     cooldowns
   };
 
-  try {
-    await handler.execute(context);
-  } catch (err) {
-    const networkCode = err?.code || err?.cause?.code;
-    if (networkCode) {
-      console.error(`Command ${command} failed: could not reach Twitch (${networkCode}). Try again in a moment.`);
-    } else {
-      console.error(`Command ${command} failed:`, err);
-    }
-    sayMessage(client, channel, 'general.commandFailed', { username });
-  }
+  await runCommand(handler, command, context);
 }
 
 function sanitizeChatMessage(msg) {

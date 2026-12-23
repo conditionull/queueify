@@ -115,7 +115,8 @@ test('the widget gets the real queue, requests named, and nothing else', async (
         upNext: [
             { title: 'Song b', artist: 'Artist b', cover: 'smallb', requester: 'lena' },
             { title: 'Song z', artist: 'Artist z', cover: 'smallz', requester: null }
-        ]
+        ],
+        waiting: 1
     });
 });
 
@@ -207,6 +208,7 @@ test('the widget asks for the queue only when it shows one', async () => {
         assert.strictEqual(song.title, 'Now');
         assert.strictEqual(song.requester, 'nightowl');
         assert.deepStrictEqual(song.upNext, [{ title: 'Next', artist: 'Up', cover: null, requester: 'lena' }]);
+        assert.strictEqual(song.waiting, null, 'not known is not none');
     } finally {
         await new Promise(done => server.close(done));
         delete require.cache[serverPath];

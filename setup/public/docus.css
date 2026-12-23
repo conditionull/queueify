@@ -340,3 +340,96 @@ body:has(.d-shell) .d-header {
   .d-ribbon-words { font-size: 19px; flex-basis: 100%; }
 }
 
+/* ------------------------------------------------------------- home look */
+
+/* The pages with the sidebar (setup, Admin panel, Stats) keep the docs site's
+   home page's typeface and filled shapes, but not its colors. That page is
+   looked at for a minute; these are worked in, often in a dark room mid-stream,
+   so they are slate with a little blue, no pure white, and nothing bright. The
+   theme editor does not take this class: it stays neutral, so the theme being
+   made is the only color in it. */
+:root.qf-home {
+  --ui-bg: #191c24;
+  --ui-bg-muted: #222631;
+  --ui-bg-elevated: #222631;
+  --ui-bg-accented: #333a4a;
+  --ui-border: #2b303d;
+  --ui-border-muted: #2b303d;
+  --ui-border-accented: #333a4a;
+  --ui-text: #d3d7e0;
+  --ui-text-toned: #d3d7e0;
+  --ui-text-muted: #a6adbd;
+  --ui-text-dimmed: #9097a9;
+  --ui-text-highlighted: #e6e9ef;
+  --ui-primary: #a8b7dd;
+  --ui-primary-strong: #cfd6e6;
+  --ui-on-primary: #1c2029;
+  --qf-switch: #93a6d6;
+  --qf-knob: #191c24;
+  --ui-success: #7fc4a0;
+  --ui-success-text: #a3d8bd;
+  --ui-header-bg: #191c24;
+  --ui-shadow: 0 16px 40px rgba(0, 0, 0, .36);
+  --ui-scrim: rgba(12, 14, 19, .62);
+  --font-sans: "Familjen Grotesk", "Segoe UI", system-ui, sans-serif;
+}
+:root.qf-home.light {
+  --ui-bg: #f6f7f9;
+  --ui-bg-muted: #e9ecf1;
+  --ui-bg-elevated: #e9ecf1;
+  --ui-bg-accented: #d5dae4;
+  --ui-border: #e0e4ea;
+  --ui-border-muted: #e0e4ea;
+  --ui-border-accented: #d5dae4;
+  --ui-text: #303646;
+  --ui-text-toned: #303646;
+  --ui-text-muted: #525a6d;
+  --ui-text-dimmed: #5f677a;
+  --ui-text-highlighted: #262c3a;
+  --ui-primary: #465c9e;
+  --ui-primary-strong: #3a4560;
+  --ui-on-primary: #f6f7f9;
+  --qf-switch: #5a70ad;
+  --qf-knob: #ffffff;
+  --ui-success: #2f8a61;
+  --ui-success-text: #246c4c;
+  --ui-header-bg: #f6f7f9;
+  --ui-shadow: 0 16px 40px rgba(38, 44, 58, .16);
+  --ui-scrim: rgba(38, 44, 58, .36);
+}
+
+.qf-home .d-header { border-bottom: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.qf-home .d-wordmark { font-size: 26px; }
+.qf-home .d-icon-btn { height: 40px; min-width: 40px; border-radius: 999px; font-size: 16px; }
+.qf-home .d-icon-btn.with-label { padding: 0 16px; }
+.qf-home .d-version { border: 0; border-radius: 999px; padding: 3px 10px; background: var(--ui-bg-elevated); }
+
+.qf-home .d-shell { border-inline: 0; }
+.qf-home .d-main { border-left: 0; padding-left: calc(var(--d-gutter) + 16px); }
+.qf-home .d-group + .d-group { margin-top: 26px; }
+.qf-home .d-group-title { padding: 6px 12px; font-size: 15px; font-weight: 700; }
+.qf-home .d-links { display: grid; gap: 2px; margin-left: 0; border-left: 0; }
+.qf-home .d-link {
+  gap: 10px; margin: 0; padding: 8px 12px; border: 0; border-radius: 999px;
+  font-size: 16px; line-height: 22px;
+}
+.qf-home .d-link .d-link-tag { font-size: 13px; }
+.qf-home .d-aside .d-link:hover { background: color-mix(in srgb, var(--ui-bg-elevated) 60%, transparent); }
+.qf-home .d-aside .d-link.active, .qf-home .d-aside .d-link.active:hover {
+  background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); font-weight: 600;
+}
+.qf-home .d-link:focus-visible { border-radius: 999px; }
+.qf-home .dot { width: 20px; height: 20px; font-size: 12px; box-shadow: none; background: var(--ui-bg-accented); color: var(--ui-text); }
+.qf-home .dot.done { background: var(--ui-success); color: #14201a; }
+.qf-home.light .dot.done { color: #fff; }
+.qf-home .d-aside-foot { padding-inline: 12px; font-size: 14px; }
+
+@media (max-width: 860px) {
+  .qf-home .d-main { padding-left: var(--d-gutter); }
+  /* A short page would share its spare height out above the tabs. */
+  .qf-home .d-shell { align-content: start; }
+  .qf-home .d-aside { border-bottom: 0; padding-bottom: 4px; }
+  .qf-home .d-links { display: flex; }
+  .qf-home .d-group + .d-group { margin-top: 0; }
+  .qf-home .d-link { padding: 6px 12px; font-size: 15px; }
+}

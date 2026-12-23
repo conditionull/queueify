@@ -80,7 +80,9 @@ function noteHeard(activeTrack, playing) {
     // is allowed to stop the sync that decides who the song belongs to.
     try {
         history.recordHeard({
-            track: activeTrack,
+            // With Spotify's details from this read. Without them the stats
+            // had to ask Spotify for every song again after each start.
+            track: same && playing.details ? { ...activeTrack, details: playing.details } : activeTrack,
             startedAt: activeTrack.startedAt,
             progressMs: activeTrack.lastProgressMs,
             queuedBy: activeTrack.queuedBy,

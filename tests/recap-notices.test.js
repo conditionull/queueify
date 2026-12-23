@@ -2,6 +2,7 @@
 // told when one opens: in chat while live, in the terminal, on up to three
 // days, until they have seen it.
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -10,7 +11,7 @@ const path = require('path');
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-recap-notices-'));
 process.env.QUEUEIFY_DATA_DIR = sandbox;
 process.env.QUEUEIFY_HISTORY_FILE = path.join(sandbox, 'queue-history.jsonl');
-for (const mod of ['../services/history', '../services/insights', '../services/recapNotices']) delete require.cache[require.resolve(mod)];
+for (const mod of ['../services/history', '../services/yearSummaries', '../services/insights', '../services/recapNotices']) delete require.cache[require.resolve(mod)];
 const insights = require('../services/insights');
 const notices = require('../services/recapNotices');
 
@@ -23,7 +24,7 @@ test.after(() => {
 const request = (t, login, id) => ({ v: 1, t, type: 'request', outcome: 'ok', source: 'chat', user: { id: login, login, display: login }, track: { id, name: id, artists: [{ id: 'a', name: 'A' }], durationMs: 180000, albumId: 'al' } });
 
 function log(events) {
-    fs.writeFileSync(process.env.QUEUEIFY_HISTORY_FILE, events.map(event => JSON.stringify(event)).join('\n') + '\n');
+    logFiles.write(process.env.QUEUEIFY_HISTORY_FILE, events.map(event => JSON.stringify(event)).join('\n') + '\n');
     fs.rmSync(path.join(sandbox, 'recap-notices.json'), { force: true });
     insights.clearCache();
 }
@@ -202,7 +203,7 @@ test('restarting the bot many times in a day reminds once, and still takes the s
 test('a damaged log or reminder file doesn\'t break the recaps or the reminders', () => {
     log([request('2027-03-03T20:00:00', 'ada', 's1'), request('2027-03-04T20:00:00', 'ada', 's2')]);
     // A crash halfway through a line, and junk: both skipped, the rest kept.
-    fs.appendFileSync(process.env.QUEUEIFY_HISTORY_FILE, 'not json at all\n{"v":1,"t":"2027-03-05T20:00:00","type":"requ');
+    logFiles.append(process.env.QUEUEIFY_HISTORY_FILE, 'not json at all\n{"v":1,"t":"2027-03-05T20:00:00","type":"requ');
     insights.clearCache();
     const recap = insights.getRecap('2027-03', at('2027-04-02T20:00:00'));
     assert.strictEqual(recap.totals.songs, 2);
@@ -220,4 +221,36 @@ test('a damaged log or reminder file doesn\'t break the recaps or the reminders'
     assert.strictEqual(half.said.length, 0, 'chat already heard it today');
     assert.strictEqual(half.printed.length, 1);
     assert.ok(!fs.existsSync(path.join(sandbox, 'recap-notices.json.tmp')), 'no temp file left behind');
+});
+
+// The check runs every minute. Rebuilding every recap from the whole log each
+// time held everything up for seconds per minute once the log was big.
+test('an hour of streaming rebuilds the recap list once, not every minute', () => {
+    log([request('2027-10-12T20:00:00Z', 'ada', 't1'), request('2027-10-13T20:00:00Z', 'bob', 't2')]);
+    const realList = insights.listRecaps;
+    let rebuilt = 0;
+    insights.listRecaps = (...args) => { rebuilt += 1; return realList(...args); };
+    try {
+        const start = at('2027-11-04T18:00:00Z');
+        for (let minute = 0; minute < 60; minute += 1) {
+            const now = start + minute * 60000;
+            // What a live stream adds every minute.
+            logFiles.append(process.env.QUEUEIFY_HISTORY_FILE, JSON.stringify({ v: 1, t: new Date(now).toISOString(), type: 'chat', minute: new Date(now).toISOString(), messages: 5, chatters: 3 }) + '\n');
+            const waiting = notices.unseen(now);
+            assert.deepStrictEqual(waiting.map(n => n.period), ['2027-10'], `minute ${minute}`);
+        }
+        assert.strictEqual(rebuilt, 1);
+
+        // A new day asks again.
+        notices.unseen(at('2027-11-05T18:00:00Z'));
+        assert.strictEqual(rebuilt, 2);
+
+        // So does a log that was replaced rather than added to.
+        log([request('2027-09-12T20:00:00Z', 'cy', 't3')]);
+        assert.deepStrictEqual(notices.unseen(at('2027-11-05T18:05:00Z')).map(n => n.period), []);
+        logFiles.write(process.env.QUEUEIFY_HISTORY_FILE, JSON.stringify(request('2027-10-01T20:00:00Z', 'dee', 't4')) + '\n');
+        assert.deepStrictEqual(notices.unseen(at('2027-11-05T18:06:00Z')).map(n => n.period), ['2027-10']);
+    } finally {
+        insights.listRecaps = realList;
+    }
 });

@@ -6,7 +6,7 @@
   ],
   "order": 30,
   "model": {
-    "version": 11,
+    "version": 12,
     "label": "Stacked",
     "canvas": {
       "width": 300,

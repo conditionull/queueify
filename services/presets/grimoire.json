@@ -7,7 +7,7 @@
   ],
   "order": 125,
   "model": {
-    "version": 11,
+    "version": 12,
     "label": "Grimoire",
     "canvas": {
       "width": 680,
@@ -451,7 +451,11 @@
         "shadowAngle": 135,
         "shadowBlur": 0,
         "shadowColor": "rgba(0,0,0,0.55)",
-        "showFor": 0
+        "showFor": 0,
+        "countStyle": "roll",
+        "countEmpty": "show",
+        "countFont": null,
+        "countColor": null
       }
     ],
     "properties": {

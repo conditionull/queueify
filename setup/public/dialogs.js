@@ -44,6 +44,24 @@
     .qask button.danger { background: #dc2626; color: #fff; }
     .qask button.danger:hover { background: #ef4444; }
 
+    .qask input {
+        width: 100%; box-sizing: border-box; margin: 6px 0 10px; padding: 9px 12px; min-height: 40px;
+        font: inherit; font-size: 15px; color: inherit;
+        background: var(--ui-bg, #16161f); border: 1px solid var(--ui-border-accented, #3f3f46); border-radius: 8px;
+    }
+    .qask input:focus { outline: none; border-color: var(--ui-primary, #a061ff); box-shadow: 0 0 0 1px var(--ui-primary, #a061ff); }
+    .qask .qask-wrong { margin-top: 6px; color: var(--ui-error-text, #ffa2a2); }
+    .qask .qask-wrong:empty { display: none; }
+
+    /* The setup, Admin panel, and Stats pages: the shapes docus.css gives them. */
+    .qf-home .qask { border-radius: 28px; box-shadow: var(--ui-shadow); }
+    .qf-home .qask-body { padding: 28px 28px 6px; }
+    .qf-home .qask h2 { font-size: 26px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; }
+    .qf-home .qask p { font-size: 16.5px; line-height: 1.5; }
+    .qf-home .qask-buttons { padding: 20px 28px 26px; }
+    .qf-home .qask button { padding: 10px 20px; border-radius: 999px; font-size: 16px; font-weight: 600; }
+    .qf-home .qask input { padding: 11px 16px; border: 0; border-radius: 14px; font-size: 16px; background: var(--ui-bg-elevated); }
+
     /* Opening from nothing, so it does not simply blink into existence. */
     .qask[open] { animation: qask-in .16s ease-out; }
     @keyframes qask-in {
@@ -192,6 +210,104 @@
 
             dialog.showModal();
             no.focus();
+        });
+    };
+
+    /**
+     * Asks for a line of text. Resolves to it, trimmed, or null for cancel,
+     * Escape, and clicking outside.
+     *
+     * `check` is given what was typed and answers with what is wrong with it,
+     * or nothing. The question stays open until the answer is a good one.
+     */
+    window.askText = function askText(message, options = {}) {
+        const { title = '', value = '', confirm = 'OK', cancel = 'Cancel', max = 200, check = () => '' } = options;
+
+        if (!supported) {
+            let text = value;
+            let problem = '';
+            for (;;) {
+                text = window.prompt([title, problem || message].filter(Boolean).join('\n\n'), text);
+                if (text === null) return Promise.resolve(null);
+                text = text.trim().slice(0, max);
+                problem = text ? check(text) : 'It needs a name.';
+                if (!problem) return Promise.resolve(text);
+            }
+        }
+
+        return new Promise(resolve => {
+            const dialog = document.createElement('dialog');
+            dialog.className = 'qask';
+            const form = document.createElement('form');
+            form.noValidate = true;
+
+            const body = document.createElement('div');
+            body.className = 'qask-body';
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = max;
+            input.value = value;
+            input.autocomplete = 'off';
+            input.setAttribute('aria-label', title || message);
+
+            if (title) {
+                const heading = document.createElement('h2');
+                heading.textContent = title;
+                body.append(heading);
+            }
+
+            const text = document.createElement('p');
+            text.textContent = message;
+            const wrong = document.createElement('p');
+            wrong.className = 'qask-wrong';
+            wrong.setAttribute('role', 'alert');
+            body.append(input, text, wrong);
+
+            const buttons = document.createElement('div');
+            buttons.className = 'qask-buttons';
+            const no = document.createElement('button');
+            no.type = 'button';
+            no.className = 'quiet';
+            no.textContent = cancel;
+            const yes = document.createElement('button');
+            yes.type = 'submit';
+            yes.textContent = confirm;
+            buttons.append(no, yes);
+
+            form.append(body, buttons);
+            dialog.append(form);
+            document.body.appendChild(dialog);
+
+            let answer = null;
+            no.addEventListener('click', () => dialog.close());
+            input.addEventListener('input', () => { wrong.textContent = ''; });
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                const typed = input.value.trim();
+                const problem = typed ? check(typed) : 'It needs a name.';
+                if (problem) {
+                    wrong.textContent = problem;
+                    input.focus();
+                    return;
+                }
+                answer = typed;
+                dialog.close();
+            });
+
+            // From the press, not the click: selecting the text and letting go
+            // outside the box is a click on what is behind it.
+            dialog.addEventListener('pointerdown', event => {
+                if (event.target === dialog) dialog.close();
+            });
+            dialog.addEventListener('close', () => {
+                dialog.remove();
+                resolve(answer);
+            });
+
+            dialog.showModal();
+            input.focus();
+            input.select();
         });
     };
 })();

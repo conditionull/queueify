@@ -59,6 +59,7 @@ const { syncWithQueue, placeRequest, takeTurn } = require('../services/syncQueue
 const active = require('../commands/active');
 const { createPlaybackWatcher } = require('../services/playbackWatcher');
 const { sameTrack } = require('../core/sameTrack');
+const { mustWait, alreadyWaiting, createFeeder } = require('../services/waitingList');
 
 test.after(async () => {
     Date.now = realNow;
@@ -70,8 +71,8 @@ test.after(async () => {
     // core/state debounces its writes by 100ms, and the random sessions never
     // give those timers a turn - every one of them fires here. Let them land
     // (with their retries) before the folder goes.
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    fs.rmSync(sandbox, { recursive: true, force: true });
+    await new Promise(resolve => setTimeout(resolve, 4000));
+    fs.rmSync(sandbox, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /* ------------------------------------------------------------ the player */
@@ -283,6 +284,9 @@ const sync = state => syncWithQueue(state);
 
 // Whether request() turns away songs already in the queue - see request().
 let turnAwayQueued = false;
+// How many requests Spotify is given before the rest wait in Queueify, or null
+// for no waiting list - see services/waitingList.js.
+let spotifyRoom = null;
 
 /**
  * A viewer's request, the way services/queueSong.js takes one: read Spotify
@@ -297,7 +301,14 @@ async function request(state, by, track, meanwhile = null) {
     const { placed, before } = await takeTurn(state);
     // The setting on by default in services/queueSong.js: a song Spotify's
     // queue already has is turned away.
-    if (turnAwayQueued && before && before.queue.some(item => sameTrack(item, asRequested(track)))) {
+    if (turnAwayQueued && ((before && before.queue.some(item => sameTrack(item, asRequested(track)))) ||
+        alreadyWaiting(state, asRequested(track)))) {
+        placed();
+        return;
+    }
+    if (spotifyRoom !== null && mustWait(state, spotifyRoom)) {
+        waitingTracks.set(track.id, track);
+        state.addHeldTrack(asRequested(track), by, { url: track.id });
         placed();
         return;
     }
@@ -307,6 +318,25 @@ async function request(state, by, track, meanwhile = null) {
     state.addPendingTrack(asRequested(track), by, where);
     placed();
     await alongside;
+}
+
+const waitingTracks = new Map();
+
+/** What services/waitingList.js does every few seconds, once. */
+async function sendWaiting(state) {
+    let next = null;
+    await createFeeder({
+        state,
+        room: spotifyRoom,
+        refusing: () => false,
+        takeTurn: async s => { next = s.heldQueue[0]; return takeTurn(s); },
+        placeRequest,
+        addToQueue: async url => {
+            if (fake.idle) return { status: 'failed' };
+            fake.userQueue.push({ track: waitingTracks.get(url), by: next.queuedBy });
+            return { status: 'ok' };
+        }
+    }).feed();
 }
 
 /** Who Queueify would credit for the song playing right now, by !np's rule. */
@@ -759,8 +789,9 @@ const VIEWERS = ['ada', 'ben', 'cy', 'dot'];
  * played by hand. Without, every song is a new one - a stream where no song is
  * queued twice.
  */
-async function session(seed, { steps, actions, look, repeats = true, catalogSize = 6, turnAway = false, trace = null }) {
+async function session(seed, { steps, actions, look, repeats = true, catalogSize = 6, turnAway = false, room = null, trace = null }) {
     turnAwayQueued = turnAway;
+    spotifyRoom = room;
     const rand = random(seed);
     const pick = list => list[Math.floor(rand() * list.length)];
 
@@ -827,6 +858,10 @@ async function session(seed, { steps, actions, look, repeats = true, catalogSize
 
         if (look(rand)) {
             await sync(state);
+            if (room !== null) {
+                await sendWaiting(state);
+                await sync(state);
+            }
             if (trace) trace({ step, action, fake, state });
             const truth = fake.truth();
             if (truth !== undefined) results.push({ truth, credited: credited(state), step, log: log.slice(-12) });
@@ -834,6 +869,7 @@ async function session(seed, { steps, actions, look, repeats = true, catalogSize
     }
 
     turnAwayQueued = false;
+    spotifyRoom = null;
     return results;
 }
 
@@ -892,6 +928,48 @@ for (const { catalogSize, share, turnAway } of NAMED_AT_LEAST) {
         assert.ok(named / requested >= share, `named ${named} of ${requested}`);
     });
 }
+
+// The waiting list (services/waitingList.js) sends songs in later than they
+// were asked for. That must not cost a name either.
+test('random streams with requests waiting their turn: never a wrong name', async () => {
+    let requested = 0;
+    for (let seed = 1; seed <= 60; seed += 1) {
+        for (const options of [{ repeats: false }, { catalogSize: 25, turnAway: true }]) {
+            const actions = [...EVERYTHING, 'request', 'request', 'restart bot'];
+            for (const result of await session(seed, { steps: 120, actions, look: () => true, room: 2, ...options })) {
+                if (result.credited !== null) assert.strictEqual(result.credited, result.truth, wrong(seed, result));
+                if (result.truth !== null) requested += 1;
+            }
+        }
+    }
+    assert.ok(requested > 2500, `only ${requested} checks of a request playing`);
+});
+
+// More requests in Spotify than the twenty songs it shows: the ones further
+// back are followed without being seen.
+test('random streams with more requests than Spotify shows: never a wrong name, and every one named', async () => {
+    let requested = 0;
+    let deepest = 0;
+    for (let seed = 1; seed <= 40; seed += 1) {
+        const actions = [...EVERYTHING, ...Array(8).fill('request')];
+        const trace = ({ state }) => { deepest = Math.max(deepest, state.pendingQueue.length); };
+        for (const result of await session(seed, { steps: 200, actions, look: () => true, room: 50, repeats: false, trace })) {
+            assert.strictEqual(result.credited, result.truth, wrong(seed, result));
+            if (result.truth !== null) requested += 1;
+        }
+    }
+    assert.ok(requested > 1500, `only ${requested} checks of a request playing`);
+    assert.ok(deepest > 40, `only ${deepest} requests at once`);
+});
+
+test('random streams with requests waiting, and the bot never restarted: every request is named', async () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+        const actions = [...EVERYTHING, 'request', 'request'];
+        for (const result of await session(seed, { steps: 120, actions, look: () => true, room: 2, repeats: false })) {
+            assert.strictEqual(result.credited, result.truth, wrong(seed, result));
+        }
+    }
+});
 
 test('random streams with long blind spots: a name, when given, is always the right one', async () => {
     // Everything that can be told apart after the fact. Skipping, removing

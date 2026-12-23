@@ -46,6 +46,13 @@ function createFxReminder({ say, settings = () => require('../core/state').perks
 
         if (now() - lastSaid < reminder.minutes * 60 * 1000) return null;
         if (chatSince < reminder.chatLines) return null;
+        // Bot replies off: quiet too, and counted as said, so switching
+        // replies back on doesn't set it off straight away.
+        if (!require('./replies').allowed(null, state, { reply: false })) {
+            lastSaid = now();
+            chatSince = 0;
+            return null;
+        }
 
         const text = reminder.message.replace(/{{\s*url\s*}}/g, perks.pickerLink('fx', current));
         lastSaid = now();

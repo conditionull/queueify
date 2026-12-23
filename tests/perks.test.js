@@ -1,4 +1,5 @@
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -53,7 +54,7 @@ const request = (user, outcome = 'ok') => JSON.stringify({ v: 1, t: new Date().t
 // Starts again from this log, once the last test's picks are on disk.
 async function writeLog(lines) {
     await perks.flush();
-    fs.writeFileSync(historyFile, lines.join(''));
+    logFiles.write(historyFile, lines.join(''));
     perks.reset();
 }
 

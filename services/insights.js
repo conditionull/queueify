@@ -4,6 +4,7 @@ const history = require('./history');
 const facts = require('./recapFacts');
 const { buildLoginIndex, identityKey, SESSION_GAP_MS } = require('./analytics');
 const catalog = require('./catalog');
+const yearSummaries = require('./yearSummaries');
 
 /**
  * The stats page and the recaps, worked out from the request log.
@@ -33,7 +34,6 @@ const MIN_FOR_PERSONA = 5;
 // the music stopping, not the song being listened to for longer.
 const PLAYED_SLACK_MS = 10000;
 
-let cache = { key: null, model: null };
 
 /* ------------------------------------------------------------------ time */
 
@@ -81,9 +81,16 @@ function trackKey(track) {
 /**
  * The log, read into the shapes everything else filters.
  * `now` only decides whether a stream that has not ended is still live.
+ *
+ * `past` (yearSummaries.past) is the years before these events, for this
+ * year's model on the stats page: who is new, who is back, ticket numbers,
+ * and first requests still count every year, without reading them. A
+ * recap's model has none: a recap is about its own year.
  */
-function buildModel(events, now = Date.now()) {
-    const loginToId = buildLoginIndex(events);
+function buildModel(events, now = Date.now(), { past = null } = {}) {
+    // The first login seen with an id wins, and earlier years come first.
+    const loginToId = new Map(past?.loginToId || []);
+    for (const [login, id] of buildLoginIndex(events)) if (!loginToId.has(login)) loginToId.set(login, id);
     const keyForLogin = login => {
         if (!login) return null;
         const id = loginToId.get(login);
@@ -168,12 +175,39 @@ function buildModel(events, now = Date.now()) {
     sortedBy(heard, 'at');
     sortedBy(streamEvents, 'at');
 
-    // Ticket numbers: the order people made their first request in.
-    const arrivals = [...people.values()].sort((a, b) => a.firstAt - b.firstAt);
-    arrivals.forEach((person, index) => {
-        person.ticket = index + 1;
+    // Each person's first request, in one pass rather than a search of every
+    // request per person, which a channel with thousands of viewers notices.
+    const firstRequests = new Map();
+    for (const request of requests) if (!firstRequests.has(request.key)) firstRequests.set(request.key, request);
+    for (const person of people.values()) {
         person.name = person.names.at(-1) || person.key;
-        person.firstRequest = requests.find(request => request.key === person.key) || null;
+        person.firstRequest = firstRequests.get(person.key) || null;
+    }
+
+    // Ticket numbers: the order people made their first request in - over
+    // every year there is when the past is given.
+    const arrivals = [...people.values()].map(person => ({ firstAt: person.firstAt, person }));
+    if (past) {
+        for (const [key, before] of yearSummaries.resolved(past.raw, loginToId)) {
+            if (before.firstAt === null) continue;
+            const person = people.get(key);
+            if (!person) {
+                arrivals.push({ firstAt: before.firstAt, person: null });
+                continue;
+            }
+            person.lastBeforeThisYear = before.lastAt;
+            if (before.firstAt < person.firstAt) {
+                person.firstAt = before.firstAt;
+                // As the log has it, for prepare to look up if it needs to.
+                person.firstTrackBefore = before.firstTrack;
+                person.firstRequest = { at: before.firstAt, key, track: catalog.hydrate([{ track: before.firstTrack }], now)[0].track };
+            }
+        }
+        for (const arrival of arrivals) if (arrival.person) arrival.firstAt = arrival.person.firstAt;
+    }
+    arrivals.sort((a, b) => a.firstAt - b.firstAt);
+    arrivals.forEach((arrival, index) => {
+        if (arrival.person) arrival.person.ticket = index + 1;
     });
 
     deriveListening(heard);
@@ -267,39 +301,330 @@ function markInStream(heard, streams) {
     }
 }
 
-function cachedModel() {
-    let key = 'missing';
-    try {
-        const stat = fs.statSync(history.HISTORY_FILE);
-        key = `${stat.size}:${stat.mtimeMs}`;
-    } catch {
-        // No log yet: an empty model.
-    }
+/*
+ * One model per year, built from that year's log alone (see history.js).
+ * The stats page and the monthly recaps use this year's; a finished year's
+ * recap builds that year's when it is opened. A year nobody has asked about
+ * for a couple of minutes is let go, so an old year opened once doesn't
+ * stay in memory for the rest of the stream.
+ */
+const yearModels = new Map();
+const RELEASE_AFTER_MS = 2 * 60 * 1000;
 
-    // A live stream's end is "now", so a cached model goes stale on its own.
-    if (cache.key === key && cache.model && Date.now() - cache.model.builtAt < 60000) return cache.model;
+// Counts clearCache calls, so a cache kept elsewhere (services/recapNotices.js)
+// knows to start over when this one did.
+let generation = 0;
 
-    const model = buildModel(catalog.hydrate(history.readEvents()));
-    cache = { key, model };
-    return model;
+function keepFor(id, held) {
+    clearTimeout(held.timer);
+    held.timer = setTimeout(() => {
+        if (yearModels.get(id) === held) yearModels.delete(id);
+    }, RELEASE_AFTER_MS);
+    held.timer.unref?.();
 }
 
-function clearCache() {
-    cache = { key: null, model: null };
+/*
+ * A stream still live at midnight on New Year's Eve starts in last year's
+ * file and ends in this one's. Last year's end is read backwards, and only as
+ * far as its last stream event, so this costs almost nothing; it is kept
+ * until that file changes.
+ */
+const tails = new Map();
+function openStreamBefore(year) {
+    const stat = history.statOf(year - 1);
+    const key = `${stat.size}:${stat.mtimeMs}`;
+    const held = tails.get(year);
+    if (held?.key === key) return held.tail;
+    const found = stat.size ? history.tailFrom(year - 1, event => event.type === 'stream') : null;
+    const tail = found && found[0].state === 'online' ? found : null;
+    tails.set(year, { key, tail });
+    return tail;
+}
+
+function eventsAround(year, isCurrent, events) {
+    const tail = openStreamBefore(year);
+    // This year's model shows the whole stream on the stats page. A recap's
+    // only needs to know a stream was going: it counts its own year.
+    const before = tail ? (isCurrent ? tail : [tail[0]]) : [];
+    let after = [];
+    if (!isCurrent) {
+        let last = null;
+        for (let index = events.length - 1; index >= 0 && !last; index -= 1) if (events[index].type === 'stream') last = events[index];
+        if (last?.state === 'online') {
+            const end = history.firstEventIn(year + 1, event => event.type === 'stream');
+            if (end?.state === 'offline') after = [end];
+        }
+    }
+    return before.length || after.length ? [...before, ...events, ...after] : events;
 }
 
 /**
- * Looks up Spotify's details for every song in the log that isn't known yet,
- * before the stats or a recap are built. Call it first; the getters stay
- * synchronous. Without Spotify, what's known is used and the rest is
- * "Unknown song" - see services/catalog.js.
+ * What identifies a year's model, and the one held if it still fits: until
+ * the year's file changes, and for this year at most a minute, because a live
+ * stream's end is "now". `forStats` is the stats page's kind, which knows who
+ * came before that year (`past`); a recap's doesn't. This year's always is.
  */
-async function prepare() {
+function heldModel(year, now, forStats) {
+    const past = forStats ? yearSummaries.past(year) : null;
+    const stat = history.statOf(year);
+    const id = `${year}${forStats ? ' stats' : ''}`;
+    const key = `${stat.size}:${stat.mtimeMs}`;
+    const held = yearModels.get(id);
+    const fits = held && held.past === past && held.generation === generation
+        && (year !== history.currentYear(now) || now - held.model.builtAt < 60000);
+    return { id, key, past, held, fits, exact: fits && held.key === key };
+}
+
+function holdModel({ id, key, past, held }, year, now, events) {
+    // Song ids saved without their details, for prepare to look up.
+    const missing = catalog.idsIn(events);
+    const model = buildModel(catalog.hydrate(events, now), now, { past });
+    model.year = year;
+    model.missing = [...missing, ...catalog.idsIn([...model.people.values()].map(person => ({ track: person.firstTrackBefore })))];
+    const entry = { key, past, generation, model, timer: null, preparedAt: 0 };
+    if (held) clearTimeout(held.timer);
+    yearModels.set(id, entry);
+    keepFor(id, entry);
+    return entry;
+}
+
+const isThisYear = (year, now) => year === history.currentYear(now);
+
+/** A year's model, read and built now unless it is held. */
+function modelFor(year, now = Date.now(), forStats = isThisYear(year, now)) {
+    const wanted = heldModel(year, now, forStats);
+    // One prepareModel just built answers the page it was built for, even if
+    // a busy chat has added to the log since: reading it all again right here
+    // is what prepareModel is there to avoid.
+    if (wanted.exact || (wanted.fits && Date.now() - wanted.held.preparedAt < PREPARED_FOR_MS)) {
+        keepFor(wanted.id, wanted.held);
+        return wanted.held.model;
+    }
+    return holdModel(wanted, year, now, eventsAround(year, forStats, history.readEvents({ years: [year] }))).model;
+}
+const PREPARED_FOR_MS = 5000;
+
+/** modelFor for a page being opened: the log is read a slice at a time. */
+async function prepareModel(year, now = Date.now(), forStats = isThisYear(year, now)) {
+    const wanted = heldModel(year, now, forStats);
+    if (!wanted.exact) {
+        const events = await history.readEventsAsync({ years: [year] });
+        // Another page may have built it meanwhile.
+        const again = heldModel(year, now, forStats);
+        if (!again.exact) {
+            // Known by the file as it was before the read: a line added since
+            // means it is read again next time, never missed.
+            holdModel({ ...again, key: wanted.key }, year, now, eventsAround(year, forStats, events));
+        }
+    }
+    const held = yearModels.get(wanted.id);
+    held.preparedAt = Date.now();
+    keepFor(wanted.id, held);
+    return held.model;
+}
+
+const currentModel = (now = Date.now()) => modelFor(history.currentYear(now), now);
+
+/** The newest year before this one with a log, or null. */
+const yearBefore = now => history.yearsOnDisk().filter(year => year < history.currentYear(now)).at(-1) ?? null;
+
+/**
+ * The model with the last stream in it. Until the first stream of a new year
+ * that is last year's: without it, "Last stream" was empty every January.
+ */
+function streamModel(now = Date.now()) {
+    const model = currentModel(now);
+    const year = model.streams.length ? null : yearBefore(now);
+    return year === null ? model : modelFor(year, now, true);
+}
+
+/*
+ * All time on the stats page: every year, read in the background with
+ * progress for a loading bar, never on the request that asks for it. It is
+ * the log as it was when it loaded (the page says when, and can load it
+ * again), so a stream going on meanwhile doesn't read every year again each
+ * minute. Let go when the page says it has left All time, and after ten
+ * minutes nobody asked, in case the page closed without saying.
+ *
+ * Read and built in a worker thread (services/logWorker.js): building
+ * three years of a big channel's log in one piece held chat and the overlay
+ * up for six seconds. The worker keeps every year in its own memory, sends
+ * the stats here, and answers for a profile; letting go ends it, and all of
+ * that memory with it. In the worker, this same code reads and builds.
+ */
+const { isMainThread, Worker } = require('worker_threads');
+const ALL_TIME_IDLE_MS = 10 * 60 * 1000;
+let allTime = { state: 'idle' };
+
+/** Song details for every year, a batch at a time (services/catalog.js). */
+const lookUpHere = (ids, signal) => catalog.lookup(ids, Date.now(), { signal });
+
+function keepAllTime() {
+    if (!isMainThread) return;
+    clearTimeout(allTime.timer);
+    allTime.timer = setTimeout(releaseAllTime, ALL_TIME_IDLE_MS);
+    allTime.timer.unref?.();
+}
+
+function allTimeStatus() {
+    const { state, done = 0, total = 0, loadedAt = null, error = null, step = 'reading' } = allTime;
+    return { state, step, done, total, loadedAt, error };
+}
+
+/** Starts loading every year, unless that is under way or done. */
+function loadAllTime() {
+    if (allTime.state === 'loading' || allTime.state === 'ready') {
+        keepAllTime();
+        return allTime.promise;
+    }
+    return isMainThread ? loadAllTimeInWorker() : loadAllTimeHere();
+}
+
+function loadAllTimeInWorker() {
+    // Sorted into years here first, never by two threads at once.
+    history.yearsOnDisk();
+    const worker = new Worker(require.resolve('./logWorker'), { workerData: { task: 'allTime', catalog: catalog.snapshot() } });
+    const signal = { aborted: false };
+    const loading = { state: 'loading', done: 0, total: 0, worker, signal, timer: null, asked: new Map(), nextId: 1 };
+    allTime = loading;
+    keepAllTime();
+    const failed = message => {
+        if (allTime === loading && loading.state !== 'failed') Object.assign(loading, { state: 'failed', error: message });
+        for (const { reject } of loading.asked.values()) reject(new Error(message));
+        loading.asked.clear();
+    };
+    loading.promise = new Promise(resolve => {
+        worker.on('message', message => {
+            if (message.type === 'progress') Object.assign(loading, { done: message.done, total: message.total });
+            if (message.type === 'lookup') {
+                // Spotify is asked from here, where the login and the rate
+                // limit are. Without an answer, what's known is used.
+                loading.step = 'songs';
+                lookUpHere(message.ids, signal)
+                    .catch(err => console.warn('Could not look up song details from Spotify:', err.message))
+                    .then(() => {
+                        if (!signal.aborted) worker.postMessage({ op: 'details', entries: catalog.snapshot(message.ids) });
+                    });
+            }
+            if (message.type === 'ready') {
+                Object.assign(loading, { state: 'ready', stats: message.stats, loadedAt: message.loadedAt, done: loading.total });
+                resolve();
+            }
+            if (message.type === 'failed') {
+                failed(message.error);
+                resolve();
+            }
+            if (message.type === 'answer') {
+                const asked = loading.asked.get(message.id);
+                loading.asked.delete(message.id);
+                asked?.resolve(message.value);
+            }
+        });
+        worker.on('error', err => {
+            failed(err.message);
+            resolve();
+        });
+        worker.on('exit', () => {
+            // Let go on purpose too: a profile asked for just before would
+            // otherwise never be answered.
+            failed('The request log reader stopped.');
+            resolve();
+        });
+    });
+    worker.unref();
+    return loading.promise;
+}
+
+/** A profile from every year, asked of the worker that has them. */
+function getViewerAllTime(query, now = Date.now()) {
+    const loaded = allTime;
+    if (loaded.state !== 'ready' || !loaded.worker) return getViewer(query, now, { allTime: true });
+    keepAllTime();
+    const id = loaded.nextId++;
+    return new Promise((resolve, reject) => {
+        loaded.asked.set(id, { resolve, reject });
+        loaded.worker.postMessage({ id, op: 'viewer', query, now });
+    });
+}
+
+function loadAllTimeHere({ onProgress = null, lookUp = lookUpHere } = {}) {
+    const signal = { aborted: false };
+    const loading = { state: 'loading', done: 0, total: 0, signal, timer: null };
+    allTime = loading;
+    keepAllTime();
+    loading.promise = (async () => {
+        const events = await history.readEventsAsync({
+            signal,
+            onProgress: (done, total) => {
+                loading.done = done;
+                loading.total = total;
+                onProgress?.(done, total);
+            }
+        });
+        if (!events || signal.aborted) return;
+        const missing = catalog.missing(catalog.idsIn(events));
+        if (missing.length) await Promise.resolve(lookUp(missing, signal)).catch(() => {});
+        if (signal.aborted) return;
+        const now = Date.now();
+        const model = buildModel(catalog.hydrate(events, now), now);
+        if (signal.aborted) return;
+        Object.assign(loading, { state: 'ready', model, loadedAt: now });
+    })().catch(err => {
+        if (allTime === loading) Object.assign(loading, { state: 'failed', error: err.message });
+    });
+    return loading.promise;
+}
+
+function allTimeModel() {
+    if (allTime.state !== 'ready') {
+        const err = new Error('All time is still loading.');
+        err.code = 'LOADING';
+        throw err;
+    }
+    keepAllTime();
+    return allTime.model;
+}
+
+function releaseAllTime() {
+    const loaded = allTime;
+    allTime = { state: 'idle' };
+    if (loaded.signal) loaded.signal.aborted = true;
+    clearTimeout(loaded.timer);
+    loaded.worker?.terminate();
+}
+
+function clearCache() {
+    for (const held of yearModels.values()) clearTimeout(held.timer);
+    yearModels.clear();
+    generation += 1;
+}
+
+/**
+ * Looks up Spotify's details for the songs in a year's log that came without
+ * them, before the stats or a recap are built. Call it first; the getters
+ * stay synchronous. Only the year being shown, never every year, and only
+ * songs not looked up in the last day (services/catalog.js). Without
+ * Spotify, what's known is used and the rest is "Unknown song".
+ */
+async function prepare({ year, now = Date.now(), range = null } = {}) {
+    const wanted = year ?? history.currentYear(now);
+    const model = await prepareWithDetails(wanted, now);
+    if (range === 'stream' && !model.streams.length) {
+        const before = yearBefore(now);
+        if (before !== null) await prepareWithDetails(before, now, true);
+    }
+}
+
+async function prepareWithDetails(year, now, forStats) {
+    const model = await prepareModel(year, now, forStats);
     try {
-        if (await catalog.lookup(catalog.idsIn(history.readEvents()))) clearCache();
+        if (!model.missing.length || !await catalog.lookup(model.missing)) return model;
     } catch (err) {
         console.warn('Could not look up song details from Spotify:', err.message);
+        return model;
     }
+    generation += 1;
+    return prepareModel(year, now, forStats);
 }
 
 /* -------------------------------------------------------------- helpers */
@@ -371,15 +696,14 @@ function summarizeRange(model, range) {
     for (const request of requests) {
         const entry = byPerson.get(request.key) || { key: request.key, songs: 0, streams: new Set(), firstAt: request.at, minutesMs: 0 };
         entry.songs += 1;
-        const stream = streams.find(s => request.at >= s.start - 60000 && request.at <= s.end + 60000);
+        const stream = streamAt(streams, request.at);
         if (stream) entry.streams.add(stream.id);
         byPerson.set(request.key, entry);
     }
 
     const people = [...byPerson.values()].map(entry => {
         const person = model.people.get(entry.key);
-        const before = model.requests.filter(request => request.key === entry.key && request.at < range.from);
-        const lastBefore = before.at(-1)?.at ?? null;
+        const lastBefore = lastBeforeOf(entriesOf(model, 'requests', entry.key), range.from) ?? person?.lastBeforeThisYear ?? null;
         return {
             key: entry.key,
             name: nameOf(model, entry.key),
@@ -504,7 +828,23 @@ function hoursOf(requests) {
  * with a fair few requests count: two people with three songs each sharing
  * one artist is luck, not taste.
  */
-function twinsOf(model, requests, { minSongs = 8, minShared = 4 } = {}) {
+/*
+ * Every pair of people is compared, so this grows with the square of a
+ * period's requesters: about five seconds for 3,800. The search is written
+ * once, as steps; twinsOf runs it straight through, and twinsInSlices runs
+ * it a slice at a time with a turn for chat and the overlay in between. Same
+ * steps, same order, same answer.
+ */
+const TWIN_CHECK_EVERY = 4096;
+
+function twinsOf(model, requests, options) {
+    const search = twinSearch(model, requests, options);
+    let step = search.next();
+    while (!step.done) step = search.next();
+    return step.value;
+}
+
+function* twinSearch(model, requests, { minSongs = 8, minShared = 4 } = {}) {
     const artistsBy = new Map();
     const counts = countBy(requests, request => request.key);
     for (const request of requests) {
@@ -517,8 +857,10 @@ function twinsOf(model, requests, { minSongs = 8, minShared = 4 } = {}) {
     }
     const keys = [...artistsBy.keys()];
     const pairs = [];
+    let compared = 0;
     for (let i = 0; i < keys.length; i += 1) {
         for (let j = i + 1; j < keys.length; j += 1) {
+            if (++compared % TWIN_CHECK_EVERY === 0) yield;
             const a = artistsBy.get(keys[i]), b = artistsBy.get(keys[j]);
             const shared = [...a.keys()].filter(id => b.has(id));
             if (shared.length < minShared) continue;
@@ -532,6 +874,126 @@ function twinsOf(model, requests, { minSongs = 8, minShared = 4 } = {}) {
         }
     }
     return pairs.sort((x, y) => y.match - x.match || y.shared - x.shared);
+}
+
+/**
+ * Everybody's twins for a period, worked out once and kept on the model.
+ *
+ * twinsOf compares every pair of people, and each viewer's recap needs the
+ * whole list to find their own pair. Done afresh for each viewer, the yearly
+ * recap links for 1,140 viewers took almost eight minutes with nothing else
+ * able to run. The answer is the same for everyone in the period.
+ */
+function twinsIn(model, bounds) {
+    model.twins = model.twins || new Map();
+    const cacheKey = `${bounds.from}:${bounds.to}`;
+    if (!model.twins.has(cacheKey)) {
+        model.twins.set(cacheKey, twinsOf(model, model.requests.filter(request => inRange(request.at, bounds))));
+    }
+    return model.twins.get(cacheKey);
+}
+
+/**
+ * twinsIn without holding everything else up: at most `sliceMs` of searching
+ * at a time. Kept where twinsIn looks, so the recap built after it is quick.
+ */
+async function twinsInSlices(model, bounds, { sliceMs = 12 } = {}) {
+    model.twins = model.twins || new Map();
+    const cacheKey = `${bounds.from}:${bounds.to}`;
+    if (model.twins.has(cacheKey)) return model.twins.get(cacheKey);
+    const search = twinSearch(model, model.requests.filter(request => inRange(request.at, bounds)));
+    let started = performance.now();
+    let step = search.next();
+    while (!step.done) {
+        if (performance.now() - started >= sliceMs) {
+            await new Promise(resolve => setImmediate(resolve));
+            started = performance.now();
+        }
+        step = search.next();
+    }
+    // Another caller may have finished first; theirs is the same answer.
+    if (!model.twins.has(cacheKey)) model.twins.set(cacheKey, step.value);
+    return model.twins.get(cacheKey);
+}
+
+/**
+ * Everything a recap needs before it is built: its year's model, song
+ * details, and its twins, searched in slices. Then getRecap,
+ * getViewerRecap, and peopleIn answer straight away.
+ */
+async function prepareRecap(period, now = Date.now()) {
+    const bounds = recapPeriod(period, now);
+    if (!bounds) return;
+    await prepare({ year: bounds.year, now });
+    if (bounds.kind === 'year') await twinsInSlices(modelFor(bounds.year, now), bounds);
+}
+
+/** The first pair in twinsIn's order that has this person in it, or null. */
+function twinPairOf(model, bounds, key) {
+    model.twinPairs = model.twinPairs || new Map();
+    const cacheKey = `${bounds.from}:${bounds.to}`;
+    if (!model.twinPairs.has(cacheKey)) {
+        const byKey = new Map();
+        for (const pair of twinsIn(model, bounds)) {
+            for (const member of pair.keys) if (!byKey.has(member)) byKey.set(member, pair);
+        }
+        model.twinPairs.set(cacheKey, byKey);
+    }
+    return model.twinPairs.get(cacheKey).get(key) || null;
+}
+
+/**
+ * One person's entries from a list on the model, in the list's order. The
+ * list is split by person once, not searched in full for every viewer.
+ */
+function entriesOf(model, list, key) {
+    model.byPerson = model.byPerson || new Map();
+    if (!model.byPerson.has(list)) {
+        const split = new Map();
+        for (const entry of model[list]) {
+            if (!split.has(entry.key)) split.set(entry.key, []);
+            split.get(entry.key).push(entry);
+        }
+        model.byPerson.set(list, split);
+    }
+    return model.byPerson.get(list).get(key) || [];
+}
+
+/**
+ * The stream a moment belongs to: the first, in order, that it falls inside
+ * with a minute to spare either side.
+ *
+ * Asked once per request in a range, so a search of every stream each time
+ * was requests × streams: seconds on a big channel's month. Streams come
+ * sorted by start, and real and guessed ones don't overlap, so their ends are
+ * in order too and a binary search finds the same one. If they ever aren't,
+ * the plain search runs, so the answer is the same either way.
+ */
+const SLACK_MS = 60000;
+function streamAt(streams, at) {
+    if (streams.ordered === undefined) {
+        streams.ordered = streams.every((stream, index) => index === 0 || (stream.start >= streams[index - 1].start && stream.end >= streams[index - 1].end));
+    }
+    if (!streams.ordered) return streams.find(s => at >= s.start - SLACK_MS && at <= s.end + SLACK_MS);
+    let lo = 0, hi = streams.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (streams[mid].end + SLACK_MS < at) lo = mid + 1;
+        else hi = mid;
+    }
+    const found = streams[lo];
+    return found && at >= found.start - SLACK_MS ? found : undefined;
+}
+
+/** When someone last asked before `from`, from their own requests, oldest first. */
+function lastBeforeOf(requests, from) {
+    let lo = 0, hi = requests.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (requests[mid].at < from) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo > 0 ? requests[lo - 1].at : null;
 }
 
 /** What chat asked !np about most in a range, and how often it asked at all. */
@@ -641,13 +1103,19 @@ function rangeFor(model, range, now = Date.now()) {
 }
 
 function getStats(range = 'month', now = Date.now()) {
-    const model = cachedModel();
+    // Worked out by the worker when it loaded.
+    if (range === 'all' && allTime.state === 'ready' && allTime.stats) {
+        keepAllTime();
+        return allTime.stats;
+    }
+    const model = range === 'all' ? allTimeModel() : range === 'stream' ? streamModel(now) : currentModel(now);
     const bounds = rangeFor(model, range, now);
     const summary = summarizeRange(model, bounds);
     return {
         range,
         label: bounds.label,
-        empty: model.requests.length === 0,
+        // Nothing yet this year is not nothing ever.
+        empty: model.requests.length === 0 && (range === 'all' || yearSummaries.past(history.currentYear(now)).raw.size === 0),
         ...summary,
         from: Number.isFinite(summary.from) ? summary.from : null,
         to: Number.isFinite(summary.to) ? summary.to : null
@@ -796,10 +1264,14 @@ function personasFor(model, key, requests, streamsInRange, range = null) {
 }
 
 /**
- * Artists this person was first to request on the channel, and who asked for
- * them afterwards.
+ * Who first asked for each artist before `until`, and who asked after them.
+ * The same for every viewer, so worked out once per `until` and kept on the
+ * model rather than once for each of the viewers a recap is built for.
  */
-function artistsBroughtBy(model, key, until = Infinity) {
+function firstRequestsOf(model, until) {
+    model.firstRequests = model.firstRequests || new Map();
+    if (model.firstRequests.has(until)) return model.firstRequests.get(until);
+
     const firstBy = new Map();
     const later = new Map();
 
@@ -815,6 +1287,18 @@ function artistsBroughtBy(model, key, until = Infinity) {
             }
         }
     }
+
+    const found = { firstBy, later };
+    model.firstRequests.set(until, found);
+    return found;
+}
+
+/**
+ * Artists this person was first to request on the channel, and who asked for
+ * them afterwards.
+ */
+function artistsBroughtBy(model, key, until = Infinity) {
+    const { firstBy, later } = firstRequestsOf(model, until);
 
     return [...firstBy.values()]
         .filter(entry => entry.key === key)
@@ -837,24 +1321,35 @@ function findPerson(model, query) {
  * they last used. For the recap links (services/recapLinks.js).
  */
 function peopleIn(period, now = Date.now()) {
-    const model = cachedModel();
     const bounds = recapPeriod(period, now);
     if (!bounds) return [];
+    const model = modelFor(bounds.year, now);
     const keys = new Set(model.requests.filter(request => inRange(request.at, bounds)).map(request => request.key));
     return [...keys].map(key => model.people.get(key)).filter(person => person?.login).map(person => ({ key: person.key, login: person.login, lastAt: person.lastAt }));
 }
 
-/** Everything about one requester, all time - the stats page's profile. */
-function getViewer(query, now = Date.now()) {
-    const model = cachedModel();
+/**
+ * One requester - the stats page's profile. Their ticket, first request,
+ * and songs count every year. The rest is this year's, or every year's
+ * when All time is loaded and `allTime` asks for it.
+ */
+function getViewer(query, now = Date.now(), { allTime = false } = {}) {
+    const wholeLog = allTime && allTimeStatus().state === 'ready';
+    let model = wholeLog ? allTimeModel() : currentModel(now);
+    // In January, "Last stream" is last year's, and so are the people in it.
+    if (!wholeLog && !findPerson(model, query)) model = streamModel(now);
     const person = findPerson(model, query);
     if (!person) return null;
 
-    const requests = model.requests.filter(request => request.key === person.key);
-    const rejections = model.rejections.filter(rejection => rejection.key === person.key);
-    const today = new Date(now);
+    // A stream live at midnight on New Year's Eve is in this year's model
+    // from its start; its songs from before midnight are last year's.
+    const from = wholeLog ? -Infinity : new Date(model.year, 0, 1).getTime();
+    const requests = entriesOf(model, 'requests', person.key).filter(request => request.at >= from);
+    const rejections = model.rejections.filter(rejection => rejection.key === person.key && rejection.at >= from);
+    const today = wholeLog || model.year === history.currentYear(now) ? new Date(now) : new Date(model.year, 11, 31);
+    // The last twelve months, or this year's months when only this year is read.
     const months = [];
-    for (let back = 11; back >= 0; back -= 1) {
+    for (let back = wholeLog ? 11 : today.getMonth(); back >= 0; back -= 1) {
         const start = new Date(today.getFullYear(), today.getMonth() - back, 1).getTime();
         const end = new Date(today.getFullYear(), today.getMonth() - back + 1, 1).getTime();
         months.push({ month: monthKey(start), songs: requests.filter(request => request.at >= start && request.at < end).length });
@@ -863,10 +1358,12 @@ function getViewer(query, now = Date.now()) {
     const all = { from: -Infinity, to: Infinity };
     const streams = model.streams;
     const attended = new Set(requests
-        .map(request => streams.find(s => request.at >= s.start - 60000 && request.at <= s.end + 60000)?.id)
+        .map(request => streamAt(streams, request.at)?.id)
         .filter(Boolean));
 
     return {
+        scope: wholeLog ? 'all' : 'year',
+        year: wholeLog ? null : model.year,
         key: person.key,
         name: person.name,
         names: person.names,
@@ -889,53 +1386,60 @@ function getViewer(query, now = Date.now()) {
 
 /* ---------------------------------------------------------------- recaps */
 
+/** A shelf entry: what a recap is about, for the list of them. */
+function shelfEntry(model, period, kind) {
+    const bounds = periodBounds(period);
+    const summary = summarizeRange(model, bounds);
+    return {
+        period,
+        kind,
+        label: kind === 'year' ? period : periodLabel(bounds),
+        songs: summary.totals.songs,
+        people: summary.totals.people,
+        albumId: topAlbum(model, bounds)
+    };
+}
+
+/** The finished months with anything in them, in one year, newest first. */
+function monthsOnShelf(model, year, now) {
+    const first = new Date(RECAP_FIRST_YEAR, 0, 1).getTime();
+    const months = new Set();
+    for (const list of [model.requests, model.heard]) {
+        for (const { at } of list) {
+            if (at < first || at > now || new Date(at).getFullYear() !== year) continue;
+            months.add(monthKey(at));
+        }
+    }
+    months.delete(monthKey(now));
+    return [...months].sort().reverse().map(period => shelfEntry(model, period, 'month'));
+}
+
+/**
+ * A finished year's part of the shelf, worked out once into its summary
+ * (services/yearSummaries.js), so the shelf never reads an old year.
+ */
+function shelfOfYear(year, events, now = Date.now()) {
+    const model = buildModel(catalog.hydrate(events, now), now);
+    // The year is over, so every month in it is: measured from its end.
+    const months = monthsOnShelf(model, year, new Date(year + 1, 0, 1).getTime());
+    return { months, year: months.length ? shelfEntry(model, String(year), 'year') : null };
+}
+
 /** Every month and year there is a recap for, newest first. */
 function listRecaps(now = Date.now()) {
-    const model = cachedModel();
-    const activity = [...model.requests.map(r => r.at), ...model.heard.map(h => h.at)];
-    const first = new Date(RECAP_FIRST_YEAR, 0, 1).getTime();
-    const months = new Map();
-
-    for (const at of activity) {
-        if (at < first || at > now) continue;
-        const key = monthKey(at);
-        months.set(key, (months.get(key) || 0) + 1);
-    }
+    const thisYear = history.currentYear(now);
+    const shelves = yearSummaries.past(thisYear).shelves;
+    const recaps = [...monthsOnShelf(currentModel(now), thisYear, now), ...shelves.flatMap(shelf => shelf.months)]
+        .sort((a, b) => (a.period < b.period ? 1 : -1));
+    const years = shelves.map(shelf => shelf.year).filter(Boolean).sort((a, b) => (a.period < b.period ? 1 : -1));
 
     const current = monthKey(now);
     // Only finished months and years open. The ones still running are listed
     // with when they unlock, and nothing else.
     const upcoming = [{ period: current, kind: 'month', label: periodLabel(periodBounds(current)), unlocksAt: periodBounds(current).to }];
-    const thisYear = String(new Date(now).getFullYear());
-    if (Number(thisYear) >= RECAP_FIRST_YEAR) {
-        upcoming.unshift({ period: thisYear, kind: 'year', label: thisYear, unlocksAt: periodBounds(thisYear).to });
+    if (thisYear >= RECAP_FIRST_YEAR) {
+        upcoming.unshift({ period: String(thisYear), kind: 'year', label: String(thisYear), unlocksAt: periodBounds(String(thisYear)).to });
     }
-    months.delete(current);
-    const recaps = [...months.keys()].sort().reverse().map(period => {
-        const bounds = periodBounds(period);
-        const summary = summarizeRange(model, bounds);
-        return {
-            period,
-            kind: 'month',
-            label: periodLabel(bounds),
-            songs: summary.totals.songs,
-            people: summary.totals.people,
-            albumId: topAlbum(model, bounds)
-        };
-    });
-
-    const years = [...new Set(recaps.map(recap => recap.period.slice(0, 4)))].filter(year => year !== thisYear).sort().reverse().map(year => {
-        const bounds = periodBounds(year);
-        const summary = summarizeRange(model, bounds);
-        return {
-            period: year,
-            kind: 'year',
-            label: year,
-            songs: summary.totals.songs,
-            people: summary.totals.people,
-            albumId: topAlbum(model, bounds)
-        };
-    });
 
     return {
         firstYear: RECAP_FIRST_YEAR,
@@ -973,9 +1477,9 @@ function recapLocked(period, now = Date.now()) {
  * stories that only make sense looking back.
  */
 function getRecap(period, now = Date.now()) {
-    const model = cachedModel();
     const bounds = recapPeriod(period, now);
     if (!bounds) return null;
+    const model = modelFor(bounds.year, now);
 
     const summary = summarizeRange(model, bounds);
     const requests = model.requests.filter(request => inRange(request.at, bounds));
@@ -1024,13 +1528,15 @@ function getRecap(period, now = Date.now()) {
 
     const busiest = [...summary.streams].sort((a, b) => b.people - a.people || b.queued - a.queued)[0] || null;
 
-    // Who first brought each top artist to the channel, ever.
+    // Who first asked for each top artist in this period.
     const artistCards = summary.topArtists.slice(0, 5).map(artist => {
         const id = artist.id || artist.name;
-        const first = model.requests.find(request => (request.track.artists || []).some(a => (a.id || a.name) === id));
+        const first = requests.find(request => (request.track.artists || []).some(a => (a.id || a.name) === id));
         return { ...artist, firstBy: first ? nameOf(model, first.key) : null };
     });
-    const twins = twinsOf(model, requests).slice(0, 1).map(({ keys, ...pair }) => pair)[0] || null;
+    // Twins are a year's slide: a month shows only its top songs and artists,
+    // so it skips the one search that grows with the square of its viewers.
+    const twins = bounds.kind === 'year' ? twinsIn(model, bounds).slice(0, 1).map(({ keys, ...pair }) => pair)[0] || null : null;
 
     // The streamer's own music: what they played, skipped, and kept.
     const own = heard.filter(song => !song.key);
@@ -1093,19 +1599,20 @@ function getRecap(period, now = Date.now()) {
 
 /** One viewer's recap for a month or a year. */
 function getViewerRecap(period, query, now = Date.now()) {
-    const model = cachedModel();
     const bounds = recapPeriod(period, now);
+    if (!bounds) return null;
+    const model = modelFor(bounds.year, now);
     const person = findPerson(model, query);
-    if (!bounds || !person) return null;
+    if (!person) return null;
 
-    const requests = model.requests.filter(request => request.key === person.key && inRange(request.at, bounds));
+    const requests = entriesOf(model, 'requests', person.key).filter(request => inRange(request.at, bounds));
     if (!requests.length) return null;
 
     const streams = model.streams.filter(stream => stream.end >= bounds.from && stream.start < bounds.to);
     const attended = new Set(requests
-        .map(request => streams.find(s => request.at >= s.start - 60000 && request.at <= s.end + 60000)?.id)
+        .map(request => streamAt(streams, request.at)?.id)
         .filter(Boolean));
-    const heard = model.heard.filter(song => song.key === person.key && song.inStream && inRange(song.at, bounds));
+    const heard = entriesOf(model, 'heard', person.key).filter(song => song.inStream && inRange(song.at, bounds));
 
     const artistAlbum = new Map();
     for (const request of requests) for (const name of artistNames(request.track)) if (!artistAlbum.has(name)) artistAlbum.set(name, request.track.albumId || null);
@@ -1120,8 +1627,7 @@ function getViewerRecap(period, query, now = Date.now()) {
     }
     const topSongs = [...byTrack.values()].sort((a, b) => b.count - a.count).slice(0, 5);
     // Their twin is looked for among everyone who asked this period.
-    const everyone = model.requests.filter(request => inRange(request.at, bounds));
-    const twinPair = twinsOf(model, everyone).find(pair => pair.keys.includes(person.key)) || null;
+    const twinPair = twinPairOf(model, bounds, person.key);
     const twin = twinPair ? {
         name: twinPair.names[twinPair.keys[0] === person.key ? 1 : 0],
         shared: twinPair.shared,
@@ -1162,6 +1668,15 @@ function getViewerRecap(period, query, now = Date.now()) {
 
 module.exports = {
     prepare,
+    prepareModel,
+    prepareRecap,
+    loadAllTime,
+    loadAllTimeHere,
+    getViewerAllTime,
+    allTimeStatus,
+    releaseAllTime,
+    shelfOfYear,
+    currentModel,
     peopleIn,
     getStats,
     getViewer,
@@ -1170,6 +1685,7 @@ module.exports = {
     getViewerRecap,
     recapLocked,
     clearCache,
+    cacheGeneration: () => generation,
     // For tests.
     buildModel,
     summarizeRange,

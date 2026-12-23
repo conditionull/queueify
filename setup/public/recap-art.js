@@ -168,6 +168,7 @@
         notFound: ['Spotify had no such song', null],
         addFailed: ['Spotify refused it', null],
         syncFailed: ['Spotify could not be reached', null],
+        spotifyBusy: ['Spotify was too busy to answer', null],
         notSub: ['Not a sub, while subs only was on', 'Subs only'],
         subOnly: ['Not a sub, while subs only was on', 'Subs only'],
         subOnlyUnconfirmed: ['Could not confirm they were a sub', 'Subs only'],

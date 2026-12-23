@@ -1,13 +1,19 @@
-const { addToQueue, getTrackId, getTrack, getUserQueue, getCurrentTrack } = require("../spotify.js");
+const { addToQueue, getTrackId, getTrack, getUserQueue, getCurrentTrack, refusing, refusedBySettings, formatTrack } = require("../spotify.js");
 const { syncWithQueue, placeRequest, takeTurn } = require("./syncQueue.js")
 const { sayMessage, isReworded } = require('./messages');
 const refundRedeem = require('./refundRedeem');
 const history = require('./history');
 const perks = require('./perks');
+const { mustWait, alreadyWaiting, allWaiting, msAheadOfNext } = require('./waitingList');
 const { sameTrack } = require('../core/sameTrack');
 const { subStatus, isStreamer } = require('./subOnly');
 
 const activeQueueRequests = new Set();
+
+// Spotify is refusing this step for longer than Queueify waits (a rate limit,
+// or a used-up quota - see spotify.js), so the true answer is that Spotify is
+// busy - not that the song doesn't exist or the queue can't be read.
+const spotifyBusy = (...steps) => refusing(...steps);
 
 async function rejectRequest({ client, channel, key, values = {}, isRedeem, redemptionId, broadcasterId, state }) {
     if (isRedeem && redemptionId) {
@@ -52,6 +58,15 @@ async function queueSongInternal({
     // readSnapshot in syncQueue.js). That is no reason to turn a viewer away,
     // so only a Spotify that cannot be read at all is.
     if (!synced && (await getUserQueue()) === false) {
+        if (spotifyBusy('queue', 'player')) {
+            const refunded = await rejectRequest({
+                client, channel, key: 'queue.spotifyBusy', values: { username },
+                isRedeem, redemptionId, broadcasterId, state
+            });
+            log('spotifyBusy', { input: url, refunded });
+            return;
+        }
+
         sayMessage(client, channel, 'queue.spotifyQueueCheckFailed', { username });
 
         let refunded;
@@ -137,11 +152,12 @@ async function queueSongInternal({
     const track = await getTrack(url);
 
     if (!track) {
+        const busy = spotifyBusy('track');
         const refunded = await rejectRequest({
             client,
             channel,
             username,
-            key: 'queue.notFound',
+            key: busy ? 'queue.spotifyBusy' : 'queue.notFound',
             values: { username },
             isRedeem,
             redemptionId,
@@ -149,7 +165,7 @@ async function queueSongInternal({
             state
         });
 
-        log('notFound', { input: url, refunded });
+        log(busy ? 'spotifyBusy' : 'notFound', { input: url, refunded });
         return;
     }
 
@@ -228,7 +244,13 @@ async function queueSongInternal({
     // One request goes into Spotify at a time, and from the moment it may be
     // in Spotify's queue until it is in the pending list, nothing reads the
     // queue - see takeTurn. `before` is the queue just before it goes in.
-    const { placed, before } = await takeTurn(state);
+    //
+    // With requests already held back, this one joins them and nothing goes
+    // into Spotify, so it needs no turn: nothing below is waited for until it
+    // is on the list, which keeps the checks as safe as a turn does.
+    const { placed, before } = (state.heldQueue || []).length
+        ? { placed: () => {}, before: null }
+        : await takeTurn(state);
     const queueBefore = before ? before.queue : synced ? synced.queue : null;
 
     // Checked here, inside the turn, against the queue as it is right before
@@ -237,7 +259,11 @@ async function queueSongInternal({
     // it impossible to tell later whose copy is playing, so by default it is
     // never let in - nobody's name is then ever in doubt over it.
     const asked = { id: track.id, ids: [trackId, track.id, track.linked_from?.id].filter(Boolean) };
-    if (state.blockQueuedSongs !== false && (queueBefore || []).some(item => sameTrack(item, asked))) {
+    //
+    // Queueify's own lists are asked too: Spotify only shows the next twenty
+    // songs, so one further back is not in its answer.
+    if (state.blockQueuedSongs !== false &&
+        ((queueBefore || []).some(item => sameTrack(item, asked)) || alreadyWaiting(state, asked))) {
         placed();
         const refunded = await rejectRequest({
             client, channel, key: 'queue.alreadyQueued', values: { username, refundSuffix: '' },
@@ -253,7 +279,7 @@ async function queueSongInternal({
     // together are both counted. The streamer is never held to it.
     const limit = state.maxSongsPerViewer;
     if (limit > 0 && !isStreamer({ requester, username, channel, state }) &&
-        waitingFor(state.pendingQueue, { requester, username }) >= limit) {
+        waitingFor(allWaiting(state), { requester, username }) >= limit) {
         placed();
         const refunded = await rejectRequest({
             client, channel, key: 'queue.userLimit',
@@ -263,6 +289,70 @@ async function queueSongInternal({
 
         log('userLimit', { track, refunded });
         return;
+    }
+
+    // Counted before it is logged, so the count and the log agree.
+    const hold = (extra = {}) => state.addHeldTrack(formatTrack(track), username, {
+        ...perks.accept(requester, username),
+        url: `https://open.spotify.com/track/${trackId}`,
+        ...(isRedeem ? { redemptionId, broadcasterId, rewardId: state.spotifyRewardId } : {}),
+        ...extra
+    });
+
+    // Said and logged the same way whether the song went into Spotify or is
+    // waiting its turn: to the viewer it is in the queue either way.
+    const accepted = async aheadMs => {
+        // The link's id, which is what getRecentRequest is asked with above.
+        state.rememberRecentRequest(username, trackId);
+
+        // Taken now: another request can come in while the wait is worked out.
+        const count = allWaiting(state).length;
+
+        // Roughly when it plays: the songs ahead of it, plus what is left
+        // of the one on now. Only when the streamer switched it on, and a
+        // reworded `added` is their own wording, so it is kept as it is.
+        const wanted = state.sayWaitTime === true && !isReworded('queue.added');
+        const minutes = wanted ? await minutesUntil(aheadMs) : null;
+        const withWait = minutes !== null;
+        sayMessage(client, channel, withWait ? 'queue.addedWithWait' : 'queue.added', {
+            username,
+            count,
+            ...(withWait ? { minutes } : {})
+        });
+
+        // Logged here rather than next to addToQueue below, so a request
+        // Spotify ends up refusing is never recorded as a success. The
+        // queue depth is only true at this moment and cannot be worked out
+        // from the log afterwards, so it is stored rather than derived.
+        log('ok', { track, queuePosition: count });
+    };
+
+    const turnedAway = async status => {
+        const tooLong = status === 'toolong';
+        const refunded = await rejectRequest({
+            client, channel, key: tooLong ? 'queue.tooLong' : 'queue.explicit',
+            values: { username, ...(tooLong ? { maxSeconds: state.maxSongLength } : {}) },
+            isRedeem, redemptionId, broadcasterId, state
+        });
+
+        log(tooLong ? 'tooLong' : 'explicit', { track, refunded });
+    };
+
+    // Spotify has as many requests as it is given at once - see
+    // services/waitingList.js. addToQueue checks the length and explicit
+    // settings for a song going in now, so they are checked here for this one.
+    if (mustWait(state)) {
+        const refused = refusedBySettings(track, state.maxSongLength, state.allowExplicit);
+        if (refused) {
+            placed();
+            return turnedAway(refused);
+        }
+
+        const aheadMs = msAheadOfNext(state, queueBefore);
+        state.cooldowns.set(cooldownKey, Date.now());
+        hold();
+        placed();
+        return accepted(aheadMs);
     }
 
     let result;
@@ -280,62 +370,43 @@ async function queueSongInternal({
         placed();
     }
 
+    // It may be in Spotify's queue already. It waits here, and is looked for
+    // before it is ever sent again - see settle in services/waitingList.js.
+    if (status === "failed" && result.answerLost) {
+        state.cooldowns.set(cooldownKey, Date.now());
+        const aheadMs = msAheadOfNext(state, queueBefore);
+        hold({ maybeSent: true });
+        return accepted(aheadMs);
+    }
+
     setTimeout(async () => {
         if (status === "ok") {
             let aheadMs = null;
             try {
                 const where = await placeRequest(state, queueBefore, result.track).catch(() => ({ copiesAhead: null }));
-                aheadMs = where.aheadMs ?? null;
+                // Behind more songs than Spotify shows, its place cannot be
+                // seen. It is still behind every other request.
+                const outOfSight = state.pendingQueue.some(item => !Number.isInteger(item.queueAt));
+                aheadMs = where.aheadMs ?? (outOfSight ? msAheadOfNext(state, queueBefore) : null);
 
                 // Counted before it is logged, so the count and the log agree.
                 state.addPendingTrack(result.track, username, { ...perks.accept(requester, username), ...where });
             } finally {
                 placed();
             }
-            // The link's id, which is what getRecentRequest is asked with above.
-            state.rememberRecentRequest(username, trackId);
-
-            // Roughly when it plays: the songs ahead of it, plus what is left
-            // of the one on now. Only when the streamer switched it on, and a
-            // reworded `added` is their own wording, so it is kept as it is.
-            const wanted = state.sayWaitTime === true && !isReworded('queue.added');
-            const minutes = wanted ? await minutesUntil(aheadMs) : null;
-            const withWait = minutes !== null;
-            sayMessage(client, channel, withWait ? 'queue.addedWithWait' : 'queue.added', {
-                username,
-                count: state.pendingQueue.length,
-                ...(withWait ? { minutes } : {})
-            });
-
-            // Logged here rather than next to addToQueue above, so a request
-            // Spotify ends up refusing is never recorded as a success. The
-            // queue depth is only true at this moment and cannot be worked out
-            // from the log afterwards, so it is stored rather than derived.
-            log('ok', { track, queuePosition: state.pendingQueue.length });
-        } else if (status === "toolong") {
-            const refunded = await rejectRequest({
-                client, channel, key: 'queue.tooLong',
-                values: { username, maxSeconds: state.maxSongLength },
-                isRedeem, redemptionId, broadcasterId, state
-            });
-
-            log('tooLong', { track, refunded });
-        } else if (status === "explicit") {
-            const refunded = await rejectRequest({
-                client, channel, key: 'queue.explicit', values: { username },
-                isRedeem, redemptionId, broadcasterId, state
-            });
-
-            log('explicit', { track, refunded });
+            await accepted(aheadMs);
+        } else if (status === "toolong" || status === "explicit") {
+            await turnedAway(status);
         } else if (status === "failed") {
             if (result.message) {
                 console.error(`Failed to add song for @${username}:`, result.message);
             }
 
+            const busy = spotifyBusy('addToQueue');
             const refunded = await rejectRequest({
                 client,
                 channel,
-                key: 'queue.addFailed',
+                key: busy ? 'queue.spotifyBusy' : 'queue.addFailed',
                 values: { username },
                 isRedeem,
                 redemptionId,
@@ -343,7 +414,7 @@ async function queueSongInternal({
                 state
             });
 
-            log('addFailed', { track, refunded });
+            log(busy ? 'spotifyBusy' : 'addFailed', { track, refunded });
         }
     }, 1000);
 }

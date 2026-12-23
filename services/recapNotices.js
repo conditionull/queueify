@@ -62,12 +62,44 @@ const dayOf = at => {
 };
 
 /**
- * The recaps that are news now: the newest finished month, and the newest
- * finished year, if they ended lately and have any requests in them. Each is
- * written down the first time it is seen, which is when its three days start.
+ * Which finished recaps are news on this day, worked out once a day.
+ *
+ * This is asked every minute, and the answer needs this year's log read and
+ * rebuilt: on a big channel that held everything up for seconds, every
+ * minute of every stream.
+ * Only finished months and years count, and what a stream adds goes into the
+ * month still running, so the answer only changes with the day. It is
+ * worked out again sooner if the log was replaced rather than added to, or
+ * the stats were thrown away (services/insights.js clearCache).
  */
-function ready(now = Date.now()) {
+let newsCache = { key: null, size: 0, fresh: null };
+
+function logIdentity(now) {
+    // This year's file: finished years only change through their summaries,
+    // which insights.cacheGeneration and the day already cover.
+    const history = require('./history');
+    const file = history.fileOf(history.currentYear(now));
+    try {
+        const size = fs.statSync(file).size;
+        const head = Buffer.alloc(Math.min(size, 256));
+        const fd = fs.openSync(file, 'r');
+        try {
+            fs.readSync(fd, head, 0, head.length, 0);
+        } finally {
+            fs.closeSync(fd);
+        }
+        return { head: head.toString('utf8').split('\n')[0], size };
+    } catch {
+        return { head: '', size: 0 };
+    }
+}
+
+function newsOn(now) {
     const insights = require('./insights');
+    const log = logIdentity(now);
+    const key = `${dayOf(now)}|${insights.cacheGeneration()}|${log.head}`;
+    if (newsCache.key === key && log.size >= newsCache.size) return newsCache.fresh;
+
     const list = insights.listRecaps(now);
     const fresh = [list.months[0], list.years[0]]
         .filter(Boolean)
@@ -75,6 +107,17 @@ function ready(now = Date.now()) {
         .filter(recap => recap.kind === 'year'
             ? insights.periodBounds(recap.period).year === new Date(now).getFullYear() - 1
             : now - insights.periodBounds(recap.period).to < NEWS_FOR_MS);
+    newsCache = { key, size: log.size, fresh };
+    return fresh;
+}
+
+/**
+ * The recaps that are news now: the newest finished month, and the newest
+ * finished year, if they ended lately and have any requests in them. Each is
+ * written down the first time it is seen, which is when its three days start.
+ */
+function ready(now = Date.now()) {
+    const fresh = newsOn(now);
 
     const all = read();
     let changed = false;
@@ -156,7 +199,10 @@ function createRecapNotices({ say, log = console.log, isLive, liveSince, now = D
 
         const since = liveSince();
         const forChat = waiting.filter(n => !n.chatDays.includes(today) && n.chatDays.length < DAYS);
-        if (forChat.length && isLive() && since && at - since >= LIVE_FOR_MS) {
+        // Bot replies off, or this message switched off: the window and the
+        // dashboard still say it, and chat hears it if replies come back on.
+        const mayTellChat = require('./replies').allowed('recaps.ready', undefined, { reply: false });
+        if (mayTellChat && forChat.length && isLive() && since && at - since >= LIVE_FOR_MS) {
             const { message } = require('./messages');
             const text = message('recaps.ready', { username: broadcaster() || '', recaps: names(forChat) });
             if (text) {
@@ -201,6 +247,17 @@ function createRecapNotices({ say, log = console.log, isLive, liveSince, now = D
     return { tick, noteChat };
 }
 
+/** Whether newsOn has today's answer already. */
+function isWorkedOut(now) {
+    const log = logIdentity(now);
+    return newsCache.key === `${dayOf(now)}|${require('./insights').cacheGeneration()}|${log.head}` && log.size >= newsCache.size;
+}
+
+/** The reply to "yes", unless it or every reply is switched off. */
+function sayThanks(say, reply) {
+    if (require('./replies').allowed('recaps.seen')) say(reply);
+}
+
 /** Starts it for the bot's chat client. */
 function start(client) {
     const streamLog = require('./streamLog');
@@ -211,8 +268,12 @@ function start(client) {
     });
     const notices = createRecapNotices({ say, isLive: streamLog.isLive, liveSince: streamLog.liveSince });
 
-    const tick = () => {
+    const tick = async () => {
         try {
+            // Once a day the answer is worked out from this year's log. Read
+            // a slice at a time first, so chat never waits for it.
+            const now = Date.now();
+            if (!isWorkedOut(now)) await require('./insights').prepareModel(new Date(now).getFullYear(), now);
             notices.tick();
         } catch (err) {
             console.warn('Could not check for a finished recap:', err.message);
@@ -223,10 +284,10 @@ function start(client) {
     return {
         noteChat(username, text) {
             const reply = notices.noteChat(username, text);
-            if (reply) say(reply);
+            if (reply) sayThanks(say, reply);
             return reply;
         }
     };
 }
 
-module.exports = { createRecapNotices, start, ready, unseen, forDashboard, markSeen, names, DAYS, TICK_MS };
+module.exports = { createRecapNotices, start, sayThanks, ready, unseen, forDashboard, markSeen, names, DAYS, TICK_MS };

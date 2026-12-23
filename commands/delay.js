@@ -3,6 +3,8 @@ const { sayMessage } = require('../services/messages');
 
 module.exports = {
     name: 'delay',
+    // Changing it is for mods, so a mod hears back even with bot replies off.
+    modCommand: true,
     aliases: ['cooldown'],
     modOnly: false,
 

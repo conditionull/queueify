@@ -305,8 +305,9 @@ const widgetSongCache = {
 /**
  * What is playing, for the widget.
  *
- * `?queue=1` adds the queue: what plays next, who requested the song
- * playing, and the perk their song plays as it starts. Only a theme that
+ * `?queue=1` adds the queue: what plays next, how many requests are waiting,
+ * who requested the song playing, and the perk their song plays as it starts.
+ * Only a theme that
  * shows one of those asks for it (app.js decides from the page), because
  * reading Spotify's queue is a request of its own and a theme without Up
  * next, a {requester} label, or perks has no use for it.
@@ -314,7 +315,10 @@ const widgetSongCache = {
 app.get("/api/widget/song", async (req, res) => {
     try {
         const song = await currentSong();
-        if (req.query.queue !== "1" || !song.isPlaying) return res.json(song);
+        if (req.query.queue !== "1") return res.json(song);
+        if (!song.isPlaying) {
+            return res.json({ ...song, waiting: queueSource && queueSource.waiting ? queueSource.waiting() : null });
+        }
 
         let queue = { requester: null, upNext: [] };
         try {
@@ -327,7 +331,9 @@ app.get("/api/widget/song", async (req, res) => {
             ...song,
             requester: queue.requester || null,
             perk: queue.perk || null,
-            upNext: Array.isArray(queue.upNext) ? queue.upNext : []
+            upNext: Array.isArray(queue.upNext) ? queue.upNext : [],
+            // Null when it could not be read: the widget keeps the last one.
+            waiting: Number.isFinite(queue.waiting) ? queue.waiting : null
         });
     } catch (err) {
         console.error("Widget API failed:", err);

@@ -1,6 +1,7 @@
 // Queueify's side of the recap links: uploading each viewer's yearly recap
 // once the year is over, and what !recap says. The service is faked.
 const test = require('node:test');
+const logFiles = require('./log-files');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
@@ -10,7 +11,7 @@ const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-recap-links-'));
 process.env.QUEUEIFY_DATA_DIR = sandbox;
 process.env.QUEUEIFY_HISTORY_FILE = path.join(sandbox, 'queue-history.jsonl');
 process.env.QUEUEIFY_RECAP_LINKS_URL = 'https://links.test';
-for (const mod of ['../services/history', '../services/insights', '../services/recapLinks', '../services/catalog']) delete require.cache[require.resolve(mod)];
+for (const mod of ['../services/history', '../services/yearSummaries', '../services/insights', '../services/recapLinks', '../services/catalog']) delete require.cache[require.resolve(mod)];
 const insights = require('../services/insights');
 const recapLinks = require('../services/recapLinks');
 
@@ -25,7 +26,7 @@ const track = id => ({ id, name: `Song ${id}`, artists: [{ id: 'a', name: 'Artis
 const request = (t, login, id) => ({ v: 1, t, type: 'request', outcome: 'ok', source: 'chat', user: { id: `id-${login}`, login, display: login }, track: track(id) });
 
 function reset(events) {
-    fs.writeFileSync(process.env.QUEUEIFY_HISTORY_FILE, events.map(event => JSON.stringify(event)).join('\n') + '\n');
+    logFiles.write(process.env.QUEUEIFY_HISTORY_FILE, events.map(event => JSON.stringify(event)).join('\n') + '\n');
     fs.rmSync(path.join(sandbox, 'recap-links.json'), { force: true });
     insights.clearCache();
 }
@@ -262,4 +263,31 @@ test('no character the links service refuses survives the swap: HTML, backslashe
     const text = JSON.stringify(cleaned);
     assert.doesNotMatch(text.replace(/^\{|\}$/g, ''), /[<>`\\]/, 'nothing for the service to refuse');
     assert.strictEqual(cleaned.name, 'AC\u29F5DC \u20393 \u201Dx\u201D \u2018y\u2018 z ');
+});
+
+// Built on the first start of a year, often mid-stream. A channel with
+// thousands of viewers must not hold chat and the overlay up while it runs.
+test('building the links lets other work run between viewers', async () => {
+    const people = Array.from({ length: 50 }, (_, i) => ({ key: `u:${i}`, login: `viewer${i}`, lastAt: i }));
+    let calls = 0;
+    const fakeInsights = {
+        prepare: async () => {},
+        peopleIn: () => people,
+        getViewerRecap: () => {
+            calls += 1;
+            // Long enough per viewer that a timer is due by the next one.
+            const until = Date.now() + 2;
+            while (Date.now() < until) { /* busy */ }
+            return { name: 'x', list: [] };
+        }
+    };
+    let turns = 0;
+    const ticking = setInterval(() => { turns += 1; }, 0);
+    try {
+        await recapLinks.buildUpload('2027', { insights: fakeInsights, getAlbums: async () => ({}), now: Date.parse('2028-01-05T12:00:00Z') });
+    } finally {
+        clearInterval(ticking);
+    }
+    assert.strictEqual(calls, 50);
+    assert.ok(turns >= 10, `a timer ran ${turns} times during 50 viewers`);
 });

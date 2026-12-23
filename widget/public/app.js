@@ -467,6 +467,10 @@ async function updateSong() {
     widget.classList.toggle("paused", !song.isPlaying);
 
     if (!song.isPlaying) {
+        // Paused, a widget can still be on screen, and requests still come in.
+        // Only the count is new: whoever is named stays named.
+        renderLabels({ requester: labelsNamed, waiting: song.waiting });
+
         if (isPlaying) {
             isPlaying = false;
             scheduleHide();
@@ -499,6 +503,7 @@ async function updateSong() {
     const title = document.querySelector(".title");
     const titleContainer = document.querySelector(".title-container");
 
+    labelsNamed = song.requester || null;
     renderLabels(song);
     renderUpNext(song);
 
@@ -758,32 +763,50 @@ function maybeReveal(song, delay) {
 
 /**
  * Whether this theme shows anything from the queue - an Up next row, a label
- * naming the requester, or perks. Reading the queue costs a Spotify request,
+ * naming the requester or counting the requests waiting, or perks. Reading the queue costs a Spotify request,
  * so a theme that shows none of them never asks for it.
  */
 function wantsQueue() {
     if (themeProperties && (themeProperties.perks || (themeProperties.milestone || {}).enabled)) return true;
     if (document.querySelector(".next-wrapper")) return true;
-    return [...document.querySelectorAll(".qlabel")].some(label => (label.dataset.text || "").includes("{requester}"));
+    return [...document.querySelectorAll(".qlabel")].some(label => /\{(requester|queue)\}/.test(label.dataset.text || ""));
 }
 
+// The last answer to how many requests are waiting. An answer without one is
+// Spotify or the bot being slow, not an empty queue.
+let waitingShown = null;
+// Who the labels name, kept for the answers that come in while paused.
+let labelsNamed = null;
+
 /**
- * Labels: text the theme wrote, with {requester} filled in for this song.
+ * Labels: text the theme wrote, with {requester} filled in for this song, and
+ * {queue} with how many requests are waiting (see count.js).
  *
  * The text as written lives in data-text, so every song starts from it again.
  * A label that asks for the requester fades out when nobody requested the
  * song, rather than saying "Requested by" and then nothing.
  */
 function renderLabels(song) {
+    if (Number.isFinite(song.waiting)) waitingShown = song.waiting;
+
     for (const label of document.querySelectorAll(".qlabel")) {
         const template = label.dataset.text || "";
         const wantsRequester = template.includes("{requester}");
         const value = template.replace(/\{requester\}/g, song.requester || "");
 
-        const text = label.querySelector(".qlabel-text");
-        if (text && text.textContent !== value) text.textContent = value;
+        const counts = template.includes("{queue}");
+        const waiting = waitingShown || 0;
 
-        label.classList.toggle("is-empty", wantsRequester && !song.requester);
+        const text = label.querySelector(".qlabel-text");
+        if (counts && window.QueueifyCount) {
+            QueueifyCount.write(label, { requester: song.requester || "", waiting });
+        } else if (text) {
+            const plain = value.replace(/\{queue\}/g, waiting);
+            if (text.textContent !== plain) text.textContent = plain;
+        }
+
+        label.classList.toggle("is-empty", (wantsRequester && !song.requester) ||
+            (counts && (waitingShown === null || (waiting === 0 && label.dataset.countEmpty === "hide"))));
     }
 }
 

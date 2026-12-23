@@ -1,4 +1,3 @@
-const fs = require('fs');
 
 const history = require('./history');
 
@@ -545,14 +544,11 @@ function sessionRow(session, loginToId) {
  * thing worth trusting.
  */
 function cachedSummary() {
-    let key = 'missing';
-
-    try {
-        const stat = fs.statSync(history.HISTORY_FILE);
-        key = `${stat.size}:${stat.mtimeMs}`;
-    } catch {
-        // No log yet. Falls through to the empty summary below.
-    }
+    // Every year's file (services/history.js): these are all-time numbers.
+    const key = history.yearsOnDisk().map(year => {
+        const stat = history.statOf(year);
+        return `${year}:${stat.size}:${stat.mtimeMs}`;
+    }).join('|') || 'missing';
 
     if (cache.key === key && cache.value) return cache.value;
 

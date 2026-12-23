@@ -178,3 +178,108 @@ test('the preview always has a song to draw, even with no widget server', async 
         assert.ok(song.palette.vibrant);
     });
 });
+
+/* ------------------------------------------------------ the themes popup */
+
+const post = (url, body, base) => fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify(body)
+});
+
+test('the list says when each theme was last edited, so the popup can', async () => {
+    await withServer(async ({ base }) => {
+        const before = Date.now() - 2000;
+        await put(base, 'neon', { ...await defaults(base), label: 'Neon' });
+
+        const { themes } = await (await fetch(`${base}/api/themes`)).json();
+        assert.ok(themes.find(theme => theme.name === 'neon').edited >= before);
+        assert.strictEqual(themes.find(theme => theme.name === 'default').edited, null, 'a built-in one is not edited');
+    });
+});
+
+test('a theme can be drawn without opening it', async () => {
+    await withServer(async ({ base }) => {
+        await put(base, 'neon', { ...await defaults(base), label: 'Neon' });
+
+        const preview = await (await fetch(`${base}/api/themes/neon/preview`)).json();
+        assert.strictEqual(preview.model.label, 'Neon');
+        assert.match(preview.page, /<div class="widget">/);
+        assert.ok(!preview.page.includes('<script'), 'a picture runs nothing');
+        assert.ok((await fetch(`${base}/api/themes/nope/preview`)).status >= 400);
+    });
+});
+
+test('renaming changes the name people see and nothing else', async () => {
+    await withServer(async ({ base, themesDir }) => {
+        await put(base, 'neon', { ...await defaults(base), label: 'Neon' });
+        const read = file => fs.readFileSync(path.join(themesDir, 'neon', file), 'utf8');
+        const was = { css: read('style.css'), html: read('index.html'), model: JSON.parse(read('theme.json')) };
+
+        const res = await post(`${base}/api/themes/neon/label`, { label: '  Neon "Nights"  ' }, base);
+        assert.strictEqual(res.status, 200);
+        assert.deepStrictEqual(JSON.parse(read('theme.json')), { ...was.model, label: 'Neon "Nights"' });
+        assert.strictEqual(read('style.css'), was.css);
+        assert.strictEqual(read('index.html'), was.html);
+    });
+});
+
+test('a theme cannot be renamed to nothing, and a built-in or missing one not at all', async () => {
+    await withServer(async ({ base, themesDir }) => {
+        await put(base, 'neon', { ...await defaults(base), label: 'Neon' });
+
+        assert.ok((await post(`${base}/api/themes/neon/label`, { label: '   ' }, base)).status >= 400);
+        assert.ok((await post(`${base}/api/themes/neon/label`, {}, base)).status >= 400);
+        assert.ok((await post(`${base}/api/themes/default/label`, { label: 'Mine' }, base)).status >= 400);
+        assert.ok((await post(`${base}/api/themes/nope/label`, { label: 'Mine' }, base)).status >= 400);
+        assert.strictEqual(JSON.parse(fs.readFileSync(path.join(themesDir, 'neon', 'theme.json'), 'utf8')).label, 'Neon');
+        assert.ok(!fs.existsSync(path.join(themesDir, 'nope')));
+    });
+});
+
+test('a theme brings the shapes of its own icons, so it never waits for the whole library', async () => {
+    await withServer(async ({ base }) => {
+        const model = { ...await defaults(base), label: 'Festive', icons: [{ name: 'gift' }, { name: 'candy-cane' }, { name: 'gift' }] };
+        await put(base, 'festive', model);
+
+        const opened = await (await fetch(`${base}/api/themes/festive`)).json();
+        assert.deepStrictEqual(opened.icons.map(icon => icon.name), ['gift', 'candy-cane']);
+        assert.ok(opened.icons.every(icon => icon.body.includes('<path')));
+
+        // A premade or an imported file only goes through here.
+        const drawn = await (await post(`${base}/api/themes-preview/css`, { model }, base)).json();
+        assert.deepStrictEqual(drawn.icons, opened.icons);
+    });
+});
+
+test('the icon library is read without holding the bot up', async () => {
+    await withServer(async ({ base }) => {
+        let longest = 0;
+        let last = performance.now();
+        const tick = setInterval(() => { longest = Math.max(longest, performance.now() - last); last = performance.now(); }, 5);
+
+        const { icons } = await (await fetch(`${base}/api/icons`)).json();
+        clearInterval(tick);
+
+        assert.ok(icons.length > 1500 && icons.every(icon => icon.name && icon.body && Array.isArray(icon.tags)));
+        // Generous for a busy machine: one after another it was about a second.
+        assert.ok(longest < 500, `nothing else ran for ${Math.round(longest)} ms`);
+    });
+});
+
+test('every element the editor looks up is on its page', () => {
+    const page = fs.readFileSync(path.join(__dirname, '..', 'setup', 'public', 'editor.html'), 'utf8');
+    const ids = new Set([...page.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
+    const missing = [...new Set([...page.matchAll(/\$\('([\w-]+)'\)/g)].map(match => match[1]))].filter(id => !ids.has(id));
+    assert.deepStrictEqual(missing, []);
+});
+
+test('a remembered zoom is set before any theme is open, without stopping the editor', () => {
+    // It did: with 200% saved, the editor always opened on a blank theme.
+    const page = fs.readFileSync(path.join(__dirname, '..', 'setup', 'public', 'editor.html'), 'utf8');
+    const lift = name => page.match(new RegExp('^function ' + name + '\\([\\s\\S]*?^}', 'm'))[0];
+    const box = { style: { setProperty() {} }, value: '' };
+    const state = { model: null };
+
+    new Function('state', '$', 'drag', `const STAGE_ROOM = 88;\n${['applyZoom', 'sizeStage', 'fitZoom', 'setZoomMode'].map(lift).join('\n')}
+        for (const mode of ['fit', 0.5, 2]) setZoomMode(mode);`)(state, () => box, null);
+    assert.strictEqual(state.zoom, 2);
+});

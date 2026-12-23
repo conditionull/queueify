@@ -294,6 +294,9 @@ function buildStatus() {
         // A pre-existing install still pinned to its own Twitch app: it works,
         // but it misses out on the built-in app's tokenless setup.
         legacyClientId: Boolean(customClientId && customClientId !== DEFAULT_TWITCH_CLIENT_ID),
+        // Whether the bot is a mod or VIP in the channel, as Twitch last said.
+        // Null until the bot has joined chat. See services/chatSender.js.
+        chatBot: require('../services/chatSender').currentStanding(),
         twitch: twitchStatus(),
         spotify: spotifyStatus(),
         reward: rewardStatus(),
@@ -832,6 +835,7 @@ function createApp() {
     app.put('/api/admin/messages', async (req, res) => {
         try {
             await adminConfig.writeMessages(req.body?.messages || {});
+            if (req.body && 'muted' in req.body) adminConfig.writeMutedMessages(req.body.muted);
             res.json({ ok: true, groups: adminConfig.readMessages() });
         } catch (err) {
             adminError(res, err);
@@ -857,7 +861,27 @@ function createApp() {
 
     app.get('/api/themes/:name', async (req, res) => {
         try {
-            res.json({ name: req.params.name, model: await themeStore.readModel(req.params.name) });
+            const model = await themeStore.readModel(req.params.name);
+            res.json({ name: req.params.name, model, icons: themeStore.iconsOf(model) });
+        } catch (err) {
+            themeError(res, err);
+        }
+    });
+
+    // A saved theme, ready to draw. One at a time and only as its card comes
+    // into view: somebody with thirty themes sees nine of them at once.
+    app.get('/api/themes/:name/preview', async (req, res) => {
+        try {
+            const model = await themeStore.readModel(req.params.name);
+            res.json({ name: req.params.name, model, page: themeStore.previewHtml(model) });
+        } catch (err) {
+            themeError(res, err);
+        }
+    });
+
+    app.post('/api/themes/:name/label', async (req, res) => {
+        try {
+            res.json(await themeStore.renameTheme(req.params.name, req.body?.label));
         } catch (err) {
             themeError(res, err);
         }
@@ -936,16 +960,17 @@ function createApp() {
      * the lot in one request and then searches and draws without going back
      * to the network on every keystroke.
      */
-    let iconPayload = null;
+    let iconLibrary = null;
 
-    app.get('/api/icons', (req, res) => {
-        if (!iconPayload) {
-            iconPayload = themeStore.iconCatalog()
-                .map(icon => ({ ...icon, body: themeStore.iconBody(icon.name) }))
-                .filter(icon => icon.body);
+    app.get('/api/icons', async (req, res) => {
+        try {
+            iconLibrary = iconLibrary || themeStore.iconLibrary();
+            res.json({ icons: await iconLibrary });
+        } catch (err) {
+            // Asked again, it is read again, rather than failing for good.
+            iconLibrary = null;
+            themeError(res, err);
         }
-
-        res.json({ icons: iconPayload });
     });
 
     // The preview is styled by the very same generator that writes the file,
@@ -956,7 +981,15 @@ function createApp() {
             // The markup too, for the parts that only exist when a theme uses
             // them - labels, Up next, the knob - so the preview is built from
             // the same generator as the page OBS loads.
-            res.json({ css: themeStore.generateCss(model), markup: themeStore.extraMarkup(model), model });
+            res.json({
+                css: themeStore.generateCss(model),
+                markup: themeStore.extraMarkup(model),
+                icons: themeStore.iconsOf(model),
+                model,
+                // The whole page, for the small pictures of the theme as it
+                // stands, saved or not.
+                ...(req.body?.page ? { page: themeStore.previewHtml(model) } : {})
+            });
         } catch (err) {
             themeError(res, err);
         }
@@ -1098,12 +1131,39 @@ function createApp() {
      */
     // A copy of the request log, to keep somewhere safe. It is the only record
     // of every request; the stats and every year's recaps are read from it.
-    app.get('/api/stats/backup', (req, res) => {
-        const file = require('../services/history').HISTORY_FILE;
-        if (!fs.existsSync(file)) return res.status(404).json({ error: 'Nothing has been requested yet, so there is nothing to back up.' });
+    // Every year's file one after the other, oldest first: one .jsonl, the
+    // same shape the log always had.
+    app.get('/api/stats/backup', async (req, res) => {
+        const history = require('../services/history');
+        const files = history.yearsOnDisk().map(history.fileOf).filter(file => fs.existsSync(file));
+        if (!files.length) return res.status(404).json({ error: 'Nothing has been requested yet, so there is nothing to back up.' });
         const now = new Date();
         const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        res.download(file, `queueify-stats-${day}.jsonl`);
+        res.attachment(`queueify-stats-${day}.jsonl`);
+        res.type('application/x-ndjson');
+        try {
+            for (const file of files) {
+                await new Promise((resolve, reject) => {
+                    const stream = fs.createReadStream(file);
+                    // A download canceled partway: nothing more is read.
+                    const canceled = () => {
+                        stream.destroy();
+                        reject(new Error('The download was canceled.'));
+                    };
+                    res.once('close', canceled);
+                    stream.on('error', reject);
+                    stream.on('end', () => {
+                        res.off('close', canceled);
+                        resolve();
+                    });
+                    stream.pipe(res, { end: false });
+                });
+            }
+            res.end();
+        } catch (err) {
+            console.warn('The stats backup stopped partway:', err.message);
+            res.destroy();
+        }
     });
 
     app.get('/api/stats/overview', (req, res) => {
@@ -1137,10 +1197,14 @@ function createApp() {
     const insights = require('../services/insights');
     const STAT_RANGES = new Set(['stream', 'month', 'year', 'all']);
     // Song names and the rest come from Spotify each time, not the log.
-    const readLog = async (res, read) => {
-        await insights.prepare();
+    // `period` is a recap's: its own year is read, and its twins searched
+    // a slice at a time, before it is built (insights.prepareRecap).
+    // All time has its own reader, so `range` 'all' prepares nothing here.
+    const readLog = async (res, read, { period = null, range = null } = {}) => {
         try {
-            const value = read();
+            if (period) await insights.prepareRecap(period);
+            else if (range !== 'all') await insights.prepare({ range });
+            const value = await read();
             if (value === null) return res.status(404).json({ error: 'Nothing recorded for that.' });
             res.json(value);
         } catch (err) {
@@ -1148,11 +1212,37 @@ function createApp() {
         }
     };
 
+    // All time reads every year, so it loads in the background: until it's
+    // ready the page gets 202 and how far along it is, and shows that.
+    const allTimeLoading = res => {
+        const status = insights.allTimeStatus();
+        if (status.state === 'ready') return false;
+        if (status.state === 'failed') {
+            insights.releaseAllTime();
+            res.status(500).json({ error: `Could not read the request log: ${status.error}` });
+            return true;
+        }
+        insights.loadAllTime();
+        res.status(202).json({ loading: true, ...insights.allTimeStatus() });
+        return true;
+    };
+
     app.get('/api/insights', (req, res) => {
         const range = STAT_RANGES.has(req.query.range) ? req.query.range : 'month';
-        readLog(res, () => insights.getStats(range));
+        if (range === 'all' && allTimeLoading(res)) return;
+        readLog(res, () => ({ ...insights.getStats(range), loadedAt: range === 'all' ? insights.allTimeStatus().loadedAt : null }), { range });
     });
-    app.get('/api/insights/viewer/:who', (req, res) => readLog(res, () => insights.getViewer(req.params.who)));
+    // The page leaving All time, or closing: every year it read is let go.
+    app.post('/api/insights/all/release', (req, res) => {
+        insights.releaseAllTime();
+        res.json({ ok: true });
+    });
+    app.get('/api/insights/viewer/:who', (req, res) => {
+        const range = STAT_RANGES.has(req.query.range) ? req.query.range : null;
+        // Let go after a while with the page still open: loaded again.
+        if (range === 'all' && allTimeLoading(res)) return;
+        readLog(res, () => (range === 'all' ? insights.getViewerAllTime(req.params.who) : insights.getViewer(req.params.who)), { range });
+    });
     app.get('/api/recaps', (req, res) => readLog(res, () => insights.listRecaps()));
     // A month or year still running has no recap yet, for anyone. Said
     // apart from "nothing recorded", so the page can say when it opens.
@@ -1160,7 +1250,7 @@ function createApp() {
         if (!insights.recapLocked(req.params.period)) return next();
         res.status(423).json({ error: 'Not over yet.', locked: true, unlocksAt: insights.periodBounds(req.params.period).to });
     };
-    app.get('/api/recaps/:period', unlessLocked, (req, res) => readLog(res, () => insights.getRecap(req.params.period)));
+    app.get('/api/recaps/:period', unlessLocked, (req, res) => readLog(res, () => insights.getRecap(req.params.period), { period: req.params.period }));
 
     // A finished recap the streamer has not opened yet, for the banner on
     // every dashboard page. Opening any recap, dismissing the banner, or "yes"
@@ -1179,7 +1269,7 @@ function createApp() {
         res.json({ ok: true });
     });
     app.get('/api/recaps/:period/viewer/:who', unlessLocked, (req, res) =>
-        readLog(res, () => insights.getViewerRecap(req.params.period, req.params.who)));
+        readLog(res, () => insights.getViewerRecap(req.params.period, req.params.who), { period: req.params.period }));
 
     // Covers and labels for the albums the pages show. Spotify's links expire,
     // so they are looked up when wanted rather than kept in the log.
@@ -1198,6 +1288,10 @@ function createApp() {
     // page's previews. One file, so a preview is the real thing.
     app.get('/effects.js', (req, res) => {
         res.sendFile(path.join(__dirname, '..', 'widget', 'public', 'effects.js'));
+    });
+    // The number in a {queue} label, for the same reason.
+    app.get('/count.js', (req, res) => {
+        res.sendFile(path.join(__dirname, '..', 'widget', 'public', 'count.js'));
     });
     // The Glow effects' textures, which effects.js loads from beside itself.
     app.use('/fx-textures', express.static(path.join(__dirname, '..', 'widget', 'public', 'fx-textures')));

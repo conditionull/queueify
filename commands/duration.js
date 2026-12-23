@@ -3,6 +3,8 @@ const { sayMessage } = require('../services/messages');
 
 module.exports = {
     name: 'duration',
+    // Changing it is for mods, so a mod hears back even with bot replies off.
+    modCommand: true,
     aliases: ['length', 'maxlength', 'maxduration'],
     modOnly: false, // user can check duration, but only mods can change it
 

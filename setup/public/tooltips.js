@@ -39,6 +39,17 @@
     }
     .qtip.show { opacity: 1; transform: none; }
 
+    /* The setup, Admin panel, and Stats pages: read at arm's length, and set
+       off from the page by its fill. */
+    .qf-home .qtip {
+        max-width: min(360px, calc(100vw - 16px)); padding: 13px 17px; border: 0; border-radius: 16px;
+        font-size: 16.5px; line-height: 1.45;
+        --tip: #465069; background: var(--tip); color: #f0f2f6;
+    }
+    .qf-home.light .qtip { --tip: #3a4560; }
+    .qf-home .qtip:not(.below)::after { border-top-color: var(--tip); }
+    .qf-home .qtip.below::after { border-bottom-color: var(--tip); }
+
     /* The little arrow, pointed at whatever is being explained. */
     .qtip::after {
         content: ''; position: absolute; left: var(--arrow, 50%); margin-left: -5px;

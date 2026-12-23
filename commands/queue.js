@@ -2,6 +2,7 @@ const queueSong = require("../services/queueSong");
 const syncQueue = require("../services/syncQueue");
 const { sayMessage, message } = require('../services/messages');
 const { subTierFrom } = require('../services/perks');
+const { allWaiting } = require('../services/waitingList');
 
 function cleanArg(arg) {
     return arg.replace(/[\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '');
@@ -47,8 +48,9 @@ module.exports = {
 
             // Ten, so a long queue is not a wall of chat messages - and the
             // rest are counted, so nobody thinks their song fell out.
-            const visibleQueue = state.pendingQueue.slice(0, 10);
-            const hidden = state.pendingQueue.length - visibleQueue.length;
+            const waiting = allWaiting(state);
+            const visibleQueue = waiting.slice(0, 10);
+            const hidden = waiting.length - visibleQueue.length;
 
             if (visibleQueue.length === 0) {
                 sayMessage(client, channel, 'queue.empty');

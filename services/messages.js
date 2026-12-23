@@ -18,7 +18,10 @@ const RELOAD_DELAY_MS = 100;
 const defaultMessages = {
     general: {
         permissionDenied: '@{{username}} you don\'t have permission to use this command. wuh',
-        commandFailed: '@{{username}} command failed. umm'
+        commandFailed: '@{{username}} command failed. umm',
+        // !queueifyabout. The links have a space on both sides: Twitch takes
+        // whatever touches one as part of it.
+        about: 'Queueify is an advanced Twitch and Spotify queue bot! Check it out here: https://queueify-docs.vercel.app DinoDance | One-click install: https://queueify-docs.vercel.app/download'
     },
     queue: {
         chatDisabledRedeemEnabled: '@{{username}} Chat requests are disabled. Use the channel point redeem instead :)',
@@ -50,6 +53,10 @@ const defaultMessages = {
         explicit: '@{{username}} no explicit songs allowed{{refundSuffix}}',
         alreadyQueued: '@{{username}} that song is already in the queue{{refundSuffix}}',
         addFailed: '@{{username}} couldn\'t add that song to the queue right now.',
+        // A song that was waiting its turn, which Spotify then would not take.
+        lost: '@{{username}} Spotify wouldn\'t play {{name}}, so it\'s off the queue{{refundSuffix}}',
+        // Spotify asked Queueify to wait longer than it will - see spotify.js.
+        spotifyBusy: '@{{username}} Spotify is busy right now. Try again in a few minutes{{refundSuffix}}',
         subOnly: '@{{username}} song requests are for subs only right now{{refundSuffix}}',
         // A redeem says nothing of a sub. Saying anything in chat shows their
         // badge, which is what lets the next try through.
@@ -66,6 +73,10 @@ const defaultMessages = {
     settings: {
         queueAlreadyClosed: 'Queue is already closed', queueClosed: 'Song queue is now closed! DinoDance',
         queueAlreadyOpen: 'Queue is already open', queueOpened: 'Song queue is now open! DinoDance',
+        // !qclear. The rest of the queue is in Spotify, which Queueify cannot
+        // take songs out of.
+        waitingCleared: 'Cleared {{count}} waiting. What\'s already in Spotify still plays',
+        waitingEmpty: 'Nothing to clear. Every request is already in Spotify',
         chatAlreadyDisabled: 'Chat queue is already disabled', chatDisabled: 'Chat song requests disabled',
         chatAlreadyEnabled: 'Chat queue is already enabled', chatEnabled: 'Chat song requests enabled',
         redeemsDisabled: 'Spotify redeems are now disabled Aware', redeemsEnabled: 'Spotify redeems are now enabled YIPPIE',
@@ -251,8 +262,28 @@ function message(key, values = {}) {
     return formatMessage(template, values);
 }
 
+/**
+ * Says a message in chat. Never throws and never rejects: tmi.js rejects a
+ * message sent while chat is disconnected (Twitch reconnects every bot now and
+ * then), and a rejection nobody handles ends the whole process on Node 15 and
+ * later. A missed reply is worth a line in the window, not the bot.
+ * Resolves true once sent, false if it could not be.
+ */
 function sayMessage(client, channel, key, values = {}) {
-    client.say(channel, message(key, values));
+    // Switched off in the dashboard, for everyone or for this message alone.
+    // See services/replies.js. Resolves false like any reply that wasn't sent.
+    if (!require('./replies').allowed(key)) return Promise.resolve(false);
+    const text = message(key, values);
+    let sending;
+    try {
+        sending = Promise.resolve(client.say(channel, text));
+    } catch (err) {
+        sending = Promise.reject(err);
+    }
+    return sending.then(() => true, err => {
+        console.warn(`Could not say in chat (${err?.message || err}): ${text}`);
+        return false;
+    });
 }
 
 function watchMessages() {

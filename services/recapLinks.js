@@ -110,10 +110,17 @@ function plainText(value) {
 }
 
 async function buildUpload(year, { insights = require('./insights'), getAlbums = require('../spotify').getAlbums, now = Date.now() } = {}) {
-    await insights.prepare();
+    // That year's log, its song details, and its twins searched a slice at a
+    // time: the viewer recaps below are then quick.
+    if (insights.prepareRecap) await insights.prepareRecap(String(year), now);
+    else await insights.prepare();
     const viewers = [];
     const ids = new Set();
     for (const { key, login, lastAt } of insights.peopleIn(year, now)) {
+        // A turn for everything else between viewers: this runs on the first
+        // start of a year, often with a stream going, and a channel with
+        // thousands of viewers must not hold up chat and the overlay meanwhile.
+        await new Promise(resolve => setImmediate(resolve));
         const full = insights.getViewerRecap(year, key, now);
         if (!full) continue;
         // Every song they asked for: no slide shows it, and it's most of the size.

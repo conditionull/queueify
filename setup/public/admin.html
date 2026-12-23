@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="qf-home">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,28 +7,25 @@
 <link rel="stylesheet" href="docus.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Familjen+Grotesk:wght@400..700&display=swap">
 <script src="docus.js"></script>
 <style>
-  /* The page's own names for things, pointed at the docs site's palette in
-     docus.css - light and dark both come from there. */
+  /* The page's own names for things, pointed at the shared palette in
+     docus.css - light and dark both come from there. The page is the docs
+     site's home page carried on: big type, filled shapes, and no boxes drawn
+     round things. Lines are only for telling one row of a list from the next. */
   :root {
     --bg: var(--ui-bg);
     --surface: var(--ui-bg);
     --surface-2: var(--ui-bg-elevated);
-    --line: var(--ui-border-muted);
-    --line-soft: var(--ui-border);
+    --deep: var(--ui-bg-accented);
+    --line: var(--ui-border);
     --text: var(--ui-text);
     --muted: var(--ui-text-muted);
     --faint: var(--ui-text-dimmed);
     --accent: var(--ui-primary-strong);
-    --accent-soft: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-    --green: var(--ui-primary-strong);
-    --amber: var(--ui-warning-text);
-    --red: var(--ui-error);
-    --radius: 8px;
-    /* The recaps' and Stats page's face, for titles and the numbers that matter */
-    --display: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --red: var(--ui-error-text);
+    --ease: cubic-bezier(.2, .8, .2, 1);
   }
 
   * { box-sizing: border-box; }
@@ -37,475 +34,412 @@
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font: 14px/1.5 var(--font-sans);
+    font: 16px/1.5 var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
 
   a { color: var(--ui-primary); text-decoration: none; font-weight: 500; }
   a:hover { text-decoration: underline; }
+  :focus-visible { outline: 3px solid var(--ui-primary); outline-offset: 2px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .mono { color: var(--ui-primary); font-weight: 600; }
 
   /* ------------------------------------------------------------ layout */
 
-  .inner { max-width: 1020px; }
-
-  /* The sections stay under the header while the page scrolls, so moving
-     between them never means going back to the top. The fade underneath lets
-     a card pass behind them without a hard edge. */
-  .pillbar {
-    position: sticky; top: 64px; z-index: 10;
-    display: flex; justify-content: flex-start;
-    /* The top padding is solid page, so once stuck the tabs sit a little
-       below the header instead of against its border. The margin takes the
-       same amount back, so nothing moves before you scroll. */
-    padding: 14px 0 20px; margin-top: -22px;
-    background: linear-gradient(var(--bg) 75%, transparent);
+  /* The tabs stay under the header while the page scrolls, so moving between
+     them never means going back to the top. */
+  .pillbar { position: sticky; top: 64px; z-index: 10; padding: 10px 0 12px; margin-top: -22px; background: var(--bg); }
+  .pills { gap: 8px; padding: 0; background: none; border-radius: 0; }
+  .pills button {
+    padding: 9px 18px; border-radius: 999px; font-size: 16px; font-weight: 600;
+    background: var(--surface-2); color: var(--ui-text);
   }
-  .pills { display: flex; }
+  .pills button:hover { background: var(--deep); }
+  .pills button.active { background: var(--accent); color: var(--ui-on-primary); }
 
-  /* Each tab's page opens the way a docs page does */
-  .page-head {
-    padding-bottom: 28px; margin-bottom: 28px;
-    border-bottom: 1px solid var(--line-soft);
-  }
+  .page-head { padding: 34px 0 38px; }
   .page-head h1 {
-    margin: 0; font-family: var(--display); font-size: 46px; line-height: 1.05; font-weight: 750;
-    font-variation-settings: "wdth" 86; letter-spacing: -.02em; color: var(--ui-text-highlighted);
+    margin: 0; font-size: clamp(42px, 4.7vw, 64px); line-height: 1; font-weight: 700;
+    letter-spacing: -.045em; color: var(--ui-text-highlighted);
   }
-  .page-head p { margin: 10px 0 0; color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 62ch; }
+  .page-head p { margin: 16px 0 0; max-width: 36em; font-size: 19px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
 
-  /* ------------------------------------------------------------- cards */
+  h2 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; color: var(--ui-text-highlighted); }
 
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    margin-bottom: 16px;
-    overflow: hidden;
-  }
-  .card > header {
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--line-soft);
-    display: flex; align-items: baseline; gap: 10px;
-  }
-  .card > header h2 {
-    margin: 0; font-family: var(--display); font-size: 19px; font-weight: 650;
-    font-variation-settings: "wdth" 90; color: var(--ui-text-highlighted);
-  }
-  .card > header { align-items: center; }
-  .card > header .sub { color: var(--faint); font-size: 13px; }
-  .card .body { padding: 6px 18px 16px; }
-
-  .row {
-    display: grid; grid-template-columns: minmax(0, 1fr) 236px;
-    gap: 18px; align-items: center;
-    padding: 14px 0; border-bottom: 1px solid var(--line-soft);
-  }
-  .row:last-child { border-bottom: 0; }
-  .row .name { font-size: 14px; font-weight: 500; color: var(--ui-text-highlighted); }
-  .row .why { display: block; margin-top: 3px; color: var(--faint); font-size: 13px; font-weight: 400; }
-  .row .control { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
-  /* The text field is the one thing here that should give up room when the
-     buttons beside it need it. */
-  .row .control input[type="text"] { min-width: 0; flex: 1 1 auto; }
-  .row .unit { color: var(--faint); font-size: 12.5px; }
+  /* ----------------------------------------------------------- controls */
 
   input[type="text"], input[type="number"], input[type="password"], textarea, select {
-    font: inherit; font-size: 14px;
-    color: var(--ui-text-highlighted); background: var(--bg);
-    border: 1px solid var(--ui-border-accented); border-radius: 6px;
-    padding: 8px 10px; width: 100%;
-    transition: border-color .15s, box-shadow .15s;
+    width: 100%; padding: 10px 16px; border: 0; border-radius: 14px;
+    font: inherit; font-size: 16px; color: var(--ui-text-highlighted); background: var(--surface-2);
+    transition: box-shadow .15s, background .15s;
   }
-  input:focus, textarea:focus, select:focus {
-    outline: none; border-color: var(--ui-primary);
-    box-shadow: 0 0 0 1px var(--ui-primary);
-  }
+  input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
+  input[type="text"]:hover, textarea:hover, select:hover { background: color-mix(in srgb, var(--surface-2) 72%, var(--deep)); }
+  input:focus, textarea:focus, select:focus { outline: none; box-shadow: 0 0 0 3px var(--ui-primary); }
+  select { cursor: pointer; }
+  select option, select optgroup { background: var(--bg); color: var(--ui-text); }
   textarea { resize: vertical; min-height: 62px; line-height: 1.5; }
+  input[type="range"] { height: 22px; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--deep); }
+  input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--deep); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 0; border-radius: 50%; background: var(--accent); }
+  input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--accent); }
+
   /* The browser's own up/down arrows are cramped and out of place next to
      everything else here, so a number gets steppers of its own instead. */
-  input[type="number"] {
-    width: 84px; text-align: center;
-    border-radius: 0; border-left: 0; border-right: 0;
-    -moz-appearance: textfield; appearance: textfield;
-  }
+  input[type="number"] { width: 92px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
   input[type="number"]::-webkit-outer-spin-button,
   input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
-  .stepper { display: flex; align-items: stretch; }
+  .stepper { display: inline-flex; align-items: center; padding: 4px; border-radius: 999px; background: var(--surface-2); }
   .stepper button {
-    flex: none; width: 30px; padding: 0;
-    background: var(--bg); color: var(--faint);
-    border: 1px solid var(--ui-border-accented); border-radius: 0;
-    font-size: 15px; font-weight: 600; line-height: 1; cursor: pointer;
+    flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+    font: 600 20px/1 var(--font-sans); background: var(--deep); color: var(--ui-text-highlighted); cursor: pointer;
     transition: background .15s, color .15s;
   }
-  .stepper button:first-child { border-radius: 6px 0 0 6px; border-right: 0; }
-  .stepper button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-  .stepper button:hover { background: var(--surface-2); color: var(--ui-text-highlighted); }
-  .stepper:focus-within > * { border-color: var(--ui-primary); }
-  .stepper:focus-within { border-radius: 6px; box-shadow: 0 0 0 1px var(--ui-primary); }
+  .stepper button:hover { background: var(--accent); color: var(--ui-on-primary); }
+  .stepper input[type="number"] { width: 72px; padding: 6px 4px; background: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stepper:focus-within { box-shadow: 0 0 0 3px var(--ui-primary); }
   .stepper input:focus { box-shadow: none; }
 
   /* A switch, rather than a stray tickbox. */
   .toggle {
-    position: relative; width: 40px; height: 22px; flex: none;
-    background: var(--ui-bg-accented); border: 1px solid transparent; border-radius: 999px;
-    cursor: pointer; transition: background .18s, border-color .18s;
+    position: relative; flex: none; width: 50px; height: 30px; padding: 0; border: 0; border-radius: 999px;
+    background: var(--deep); cursor: pointer; transition: background .2s;
   }
   .toggle::after {
-    content: ''; position: absolute; top: 2px; left: 2px;
-    width: 16px; height: 16px; border-radius: 50%;
-    background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25);
-    transition: transform .18s, background .18s;
+    content: ''; position: absolute; top: 5px; left: 5px; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--ui-text-highlighted); transition: translate .28s var(--ease), background .2s;
   }
-  .toggle[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
-  .toggle[aria-checked="true"]::after { transform: translateX(18px); }
-  .toggle:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+  .light .toggle::after { background: #fff; }
+  .toggle[aria-checked="true"] { background: var(--qf-switch); }
+  .toggle[aria-checked="true"]::after { translate: 20px 0; background: var(--qf-knob); }
 
-  button.btn {
-    font: inherit; font-size: 14px; font-weight: 500; line-height: 20px;
-    border-radius: 6px; padding: 6px 12px; cursor: pointer;
-    background: var(--accent); color: var(--ui-on-primary); border: 1px solid transparent;
-    transition: background .15s, opacity .15s;
+  button.btn, a.btn {
+    flex: none; padding: 10px 20px; border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 16px/22px var(--font-sans); background: var(--accent); color: var(--ui-on-primary);
     /* The control column is a fixed width and these sit in a row of three:
        without this a two-word label breaks across lines and the row grows. */
-    white-space: nowrap; flex: none;
+    white-space: nowrap; transition: background .15s, opacity .15s;
   }
-  button.btn:hover:not(:disabled) { background: var(--ui-primary); }
-  button.btn:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
-  button.btn:disabled { opacity: .5; cursor: default; }
-  button.btn.ghost { background: var(--surface-2); color: var(--text); }
-  button.btn.ghost:hover:not(:disabled) { background: var(--ui-bg-accented); }
-  button.btn.small { padding: 5px 10px; font-size: 12.5px; }
+  button.btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--ui-primary)); }
+  button.btn:disabled { opacity: .45; cursor: default; }
+  button.btn.ghost, a.btn.ghost { background: var(--surface-2); color: var(--ui-text-highlighted); }
+  button.btn.ghost:hover:not(:disabled), a.btn.ghost:hover { background: var(--deep); }
+  button.btn.small, a.btn.small { padding: 9px 16px; font-size: 15px; line-height: 20px; }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: var(--surface-2); border: 1px solid var(--line);
-    border-radius: 6px; padding: 2px 4px 2px 8px;
-    font-size: 13px; font-family: var(--font-mono); color: var(--ui-text-highlighted);
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 13px; border-radius: 999px;
+    font-size: 15.5px; font-weight: 600; background: var(--deep); color: var(--ui-text-highlighted);
   }
   .chip button {
-    background: none; border: 0; color: var(--faint); cursor: pointer;
-    font-size: 14px; line-height: 1; padding: 0 2px;
+    width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit;
+    font-size: 16px; line-height: 1; opacity: .65; cursor: pointer;
   }
-  .chip button:hover { color: var(--red); }
+  .chip button:hover { opacity: 1; background: var(--bg); }
 
-  .tag {
-    font-size: 12px; font-weight: 500;
-    padding: 1px 7px; border-radius: 6px;
-    background: var(--surface-2); color: var(--faint);
+  .tag { padding: 2px 10px; border-radius: 999px; font-size: 14px; font-weight: 600; background: var(--surface-2); color: var(--muted); }
+  .tag.edited { background: var(--deep); color: var(--ui-text-highlighted); }
+
+  /* A command, set the way the home page sets them. */
+  .cmd { font-size: 16px; font-weight: 600; color: var(--ui-primary); }
+
+  .help {
+    flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+    font: 700 14px/24px var(--font-sans); background: var(--surface-2); color: var(--muted); cursor: help;
   }
-  .tag.edited { background: color-mix(in srgb, var(--ui-warning) 12%, transparent); color: var(--amber); }
+  .help:hover, .help:focus-visible { background: var(--accent); color: var(--ui-on-primary); }
+  .tile .help { background: color-mix(in srgb, var(--ui-text) 14%, transparent); }
 
-  .mono { font-family: var(--font-mono); font-size: 13px; }
-  .muted { color: var(--muted); }
-  .hidden { display: none !important; }
-
-  /* --------------------------------------------------------- save bar */
-
-  .savebar {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-    display: flex; align-items: center; gap: 14px;
-    padding: 12px max(32px, calc((100vw - 1440px) / 2 + 32px));
-    background: var(--ui-header-bg);
-    border-top: 1px solid var(--line-soft);
-    backdrop-filter: blur(8px);
-    transform: translateY(105%); transition: transform .22s ease;
+  /* Quiet text buttons: there when wanted, not shouting on every row. */
+  button.quiet, button.wait-set {
+    padding: 6px 13px; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    font: 500 15px/20px var(--font-sans); background: none; color: var(--faint);
   }
-  .savebar.show { transform: translateY(0); }
-  .savebar .status { flex: 1; font-size: 13px; color: var(--muted); }
-  .savebar .status.error { color: var(--ui-error-text); }
+  button.quiet:hover, button.quiet:focus-visible { background: var(--surface-2); color: var(--ui-text-highlighted); }
+  button.wait-set { background: var(--surface-2); color: var(--ui-text-highlighted); font-weight: 600; }
+  button.wait-set:hover { background: var(--deep); }
 
-  /* --------------------------------------------------- cooldown dialog */
+  .search { position: relative; margin: 0 0 14px; }
+  .search svg { position: absolute; left: 20px; top: 50%; width: 20px; height: 20px; translate: 0 -50%; color: var(--faint); pointer-events: none; }
+  .search input[type="text"] { height: 54px; padding: 0 22px 0 52px; border-radius: 999px; font-size: 17px; }
+  .none-found { padding: 30px 0; font-size: 17px; color: var(--muted); }
 
-  dialog.cooldowns {
-    border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--surface); color: var(--text);
-    padding: 0; width: min(420px, calc(100vw - 32px));
-  }
-  dialog.cooldowns::backdrop { background: var(--ui-scrim); }
-  dialog.cooldowns header { padding: 16px 20px; border-bottom: 1px solid var(--line-soft); }
-  dialog.cooldowns h3 { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
-  dialog.cooldowns header p { margin: 0; color: var(--faint); font-size: 12.5px; }
-  dialog.cooldowns .pair { display: flex; gap: 14px; padding: 18px 20px; }
-  dialog.cooldowns .field { flex: 1; min-width: 0; }
-  dialog.cooldowns .field label {
-    display: block; margin-bottom: 7px;
-    font-size: 13px; font-weight: 600;
-  }
-  dialog.cooldowns .field .with-unit { display: flex; align-items: center; gap: 7px; }
-  dialog.cooldowns .field input { width: 100%; }
-  dialog.cooldowns .hint { padding: 0 20px 4px; margin: 0; color: var(--faint); font-size: 12.5px; }
-  dialog.cooldowns footer {
-    display: flex; justify-content: flex-end; gap: 9px;
-    padding: 14px 20px; border-top: 1px solid var(--line-soft);
-  }
+  /* ------------------------------------------------------------ sections */
 
-  .toast {
-    position: fixed; right: 22px; bottom: 84px; z-index: 30;
-    background: var(--surface-2); border: 1px solid var(--line);
-    border-left: 3px solid var(--green);
-    border-radius: 6px; padding: 11px 14px; font-size: 13px;
-    box-shadow: var(--ui-shadow);
-    max-width: 340px;
-  }
-  .toast.bad { border-left-color: var(--red); }
+  /* A heading on the left, its settings on the right, like a form on paper. */
+  .group { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; padding: 36px 0; }
+  .group-head span { display: block; margin-top: 6px; font-size: 16px; color: var(--faint); }
+  .group-body > .row:first-child, .group-body > .command:first-child { padding-top: 4px; }
 
-  .search { margin-bottom: 14px; }
-  .empty { padding: 20px 0; color: var(--faint); font-size: 13px; }
+  .card { padding: 40px 0 8px; }
+  .card > header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .card > header h2 { font-size: 34px; letter-spacing: -.035em; }
 
-  @media (max-width: 860px) {
-    .savebar { padding: 12px 16px; }
-    .pillbar { position: static; margin-top: 0; }
-    .pills { width: 100%; overflow-x: auto; }
-    .pills button { flex: 1; }
-    .page-head h1 { font-size: 30px; }
-    .page-head p { font-size: 16px; }
-    .row { grid-template-columns: 1fr; }
-    .row .control { justify-content: flex-start; }
+  .row {
+    display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: center;
+    padding: 17px 0; border-bottom: 1px solid var(--line);
   }
+  .row:last-child { border-bottom: 0; }
+  .row .name { font-size: 17.5px; font-weight: 500; color: var(--ui-text-highlighted); }
+  .row .name .help { margin-left: 4px; vertical-align: 1px; }
+  .row .control { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  /* The text field is the one thing here that should give up room when the
+     buttons beside it need it. */
+  .row .control input[type="text"] { min-width: 0; flex: 1 1 auto; }
+  .row .unit, .tier-row .unit { font-size: 16px; color: var(--muted); }
 
-  /* ------------------------------------------------------------- frame */
-
-  /* The page sits in the frame from docus.css. Its title rule runs out to the
-     rails, and the panels under it do too, one straight after another, so the
-     page reads as one ruled table under its title instead of cards floating
-     in the middle. Each panel's text keeps the page's gutter, so it lines up
-     with the title above it. */
-  .inner { max-width: none; }
-  .page-head {
-    margin: 0 calc(-1 * var(--d-gutter));
-    padding-inline: var(--d-gutter);
-    border-bottom-color: var(--line);
+  /* A list that stays shut until it is wanted, one line each. */
+  details.card.fold { padding: 0; border-bottom: 1px solid var(--line); }
+  .group + details.card.fold { margin-top: 28px; border-top: 1px solid var(--line); }
+  details.card.fold > summary {
+    display: flex; align-items: center; gap: 14px; padding: 21px 0; cursor: pointer; list-style: none;
   }
-  .view > .card, #view > .card {
-    margin: 0 calc(-1 * var(--d-gutter));
-    border-width: 0 0 1px; border-radius: 0;
+  details.card.fold > summary::-webkit-details-marker { display: none; }
+  details.card.fold > summary h2 { font-size: 26px; transition: color .15s; }
+  details.card.fold > summary:hover h2 { color: var(--ui-primary); }
+  details.card.fold > summary .sub { font-size: 16px; color: var(--faint); }
+  details.card.fold > summary::after {
+    content: ''; flex: none; width: 34px; height: 34px; margin-left: auto; border-radius: 50%;
+    background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d3d7e0' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") center / 20px no-repeat;
+    transition: rotate .28s var(--ease), background-color .15s;
   }
-  .card > header { padding-inline: var(--d-gutter); background: color-mix(in srgb, var(--ui-bg-elevated) 35%, transparent); }
-  .card .body { padding-inline: var(--d-gutter); }
+  .light details.card.fold > summary::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23303646' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  }
+  details.card.fold > summary:hover::after { background-color: var(--deep); }
+  details.card.fold[open] > summary::after { rotate: 180deg; }
+  details.card.fold > .body { padding-bottom: 26px; }
+  .blurb { margin: 0 0 10px; max-width: 40em; color: var(--muted); }
 
   /* ---------------------------------------------------------- settings */
 
-  /* The four switches flipped mid-stream: each says its state in a word. */
-  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 28px 0 30px; }
-  .tile {
-    display: grid; gap: 2px; padding: 14px 16px 13px;
-    border: 1px solid var(--line); border-radius: 14px; cursor: pointer;
-    transition: border-color .18s, background .18s;
-  }
-  .tile:hover { border-color: var(--ui-border-accented); }
-  .tile.on {
-    border-color: color-mix(in srgb, var(--ui-primary) 45%, transparent);
-    background: color-mix(in srgb, var(--ui-primary) 7%, transparent);
-  }
-  .tile-top { display: flex; align-items: center; gap: 8px; }
-  .tile-name { flex: 1; font-size: 13.5px; font-weight: 500; color: var(--muted); }
-  .tile-state {
-    font-family: var(--display); font-size: 34px; line-height: 1.15; font-weight: 700;
-    font-variation-settings: "wdth" 82; letter-spacing: -.01em; color: var(--faint);
-    transition: color .18s;
-  }
-  .tile.on .tile-state { color: var(--ui-text-highlighted); }
-  .tile-cmd { font-family: var(--font-mono); font-size: 11.5px; color: var(--faint); }
-  .tile-note { display: flex; align-items: center; gap: 12px; margin: -16px 0 30px; }
-  .tile-note label { display: flex; align-items: center; gap: 6px; flex: none; font-size: 13.5px; color: var(--muted); }
-  .tile-note input { max-width: 280px; }
-
-  /* A heading on the left, its settings on the right, like a form on paper. */
-  .group {
-    display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 32px;
-    padding: 24px 0; border-top: 1px solid var(--line-soft);
-  }
-  .group-head h2 {
-    margin: 0; font-family: var(--display); font-size: 21px; font-weight: 650;
-    font-variation-settings: "wdth" 90; color: var(--ui-text-highlighted);
-  }
-  .group-head span { display: block; margin-top: 2px; font-size: 13px; color: var(--faint); }
-  .group-body > .row:first-child { padding-top: 4px; }
-
-  .limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .limit { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
-  .limit-head { display: flex; align-items: center; gap: 6px; }
-  .limit-name { font-size: 13.5px; font-weight: 500; color: var(--muted); }
-  .limit-words {
-    font-family: var(--display); font-size: 30px; line-height: 1.15; font-weight: 700;
-    font-variation-settings: "wdth" 82; color: var(--ui-text-highlighted);
-  }
-  .limit .stepper { justify-self: start; margin-top: 6px; }
-  .limit .stepper input { width: 74px; padding-block: 6px; }
-  .limit-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--faint); }
-
-  .cmd {
-    font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
-    background: var(--surface-2); border-radius: 5px; padding: 1px 6px;
-  }
-  .help {
-    flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%;
-    border: 1px solid var(--ui-border-accented); background: none; color: var(--faint);
-    font: 700 11px/1 var(--font-sans); cursor: help;
-  }
-  .help:hover, .help:focus-visible { color: var(--ui-text-highlighted); border-color: var(--ui-primary); outline: none; }
-  .blurb { margin: 12px 0 6px; max-width: 64ch; font-size: 13.5px; color: var(--muted); }
-  .group + details.card.fold { margin-top: 8px; border-top-width: 1px; }
-
-  .row .name .help { vertical-align: 1px; margin-left: 2px; }
+  /* The four switches flipped mid-stream: each says its state in a word, and
+     fills in when it is on. */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
   .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile {
+    display: grid; align-content: start; padding: 18px 20px 20px; border-radius: 24px; cursor: pointer;
+    background: var(--surface-2); transition: background .25s;
+  }
+  .tile.on { background: var(--deep); }
+  .tile-top { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+  .tile-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; }
+  .tile-state { margin: 22px 0 6px; font-size: 48px; line-height: 1; font-weight: 700; letter-spacing: -.045em; color: var(--faint); transition: color .25s; }
+  .tile.on .tile-state { color: var(--ui-text-highlighted); }
+  .tile-cmd { font-size: 15.5px; font-weight: 500; color: var(--muted); }
+  .tile.on .tile-cmd { color: var(--ui-text); }
+  .tile-note { display: flex; align-items: center; gap: 16px; padding: 4px 0 12px; }
+  .tile-note label { display: flex; align-items: center; gap: 8px; flex: none; font-size: 17px; font-weight: 500; }
+  .tile-note input { max-width: 320px; }
   .tiles-after:empty { display: none; }
-  .tiles-after { margin: -16px 0 24px; }
 
-  /* Quiet text buttons: there when wanted, not shouting on every row. */
-  button.quiet {
-    background: none; border: 0; padding: 4px 6px; border-radius: 6px; cursor: pointer;
-    font: inherit; font-size: 12.5px; color: var(--faint);
-  }
-  button.quiet:hover, button.quiet:focus-visible { color: var(--ui-text-highlighted); background: var(--surface-2); outline: none; }
-  button.wait-set {
-    border: 1px solid color-mix(in srgb, var(--ui-primary) 45%, transparent); border-radius: 999px;
-    background: color-mix(in srgb, var(--ui-primary) 9%, transparent); color: var(--ui-text-highlighted);
-    padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
-  }
+  /* The four limits, as numbers you can read from across the room. */
+  .limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; }
+  .limit { display: grid; align-content: start; justify-items: start; }
+  .limit-head { display: flex; align-items: center; gap: 8px; }
+  .limit-name { font-size: 17.5px; font-weight: 500; }
+  .limit-words { margin: 8px 0 14px; font-size: 48px; line-height: 1; font-weight: 700; letter-spacing: -.045em; color: var(--ui-text-highlighted); font-variant-numeric: tabular-nums; }
+  .limit-foot { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; font-size: 15px; color: var(--faint); }
 
   /* --------------------------------------------------------- commands */
 
   .command {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto; gap: 18px; align-items: center;
-    padding: 12px 0; border-bottom: 1px solid var(--line-soft);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto; gap: 24px; align-items: center;
+    padding: 17px 0; border-bottom: 1px solid var(--line);
   }
   .command:last-child { border-bottom: 0; }
-  .group-body > .command:first-child { padding-top: 2px; }
-  .command-name b { display: block; font-family: var(--font-mono); font-size: 14px; color: var(--ui-text-highlighted); }
-  .command-name span { display: block; margin-top: 2px; font-size: 13px; color: var(--faint); }
-  .command-actions { display: flex; align-items: center; gap: 4px; justify-content: flex-end; min-width: 132px; }
+  .command-name b { display: block; font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.015em; color: var(--ui-primary); }
+  .command-name span { display: block; margin-top: 2px; line-height: 1.4; color: var(--muted); text-wrap: pretty; }
+  .command-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 96px; }
   .alias-box {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 36px; padding: 4px 6px;
-    border: 1px solid var(--line); border-radius: 8px; cursor: text;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 8px;
+    border-radius: 18px; background: var(--surface-2); cursor: text; transition: box-shadow .15s;
   }
-  .alias-box:focus-within { border-color: var(--ui-primary); }
-  .alias-box input {
-    flex: 1 1 60px; min-width: 60px; width: auto; border: 0; padding: 3px 4px; background: none; box-shadow: none !important;
-    font-family: var(--font-mono); font-size: 13px;
+  .alias-box:focus-within { box-shadow: 0 0 0 3px var(--ui-primary); }
+  .alias-box input[type="text"] {
+    flex: 1 1 88px; width: auto; min-width: 88px; padding: 3px 8px; background: none; box-shadow: none;
   }
 
   /* --------------------------------------------------------- messages */
 
-  .message { display: grid; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
-  .message:last-child { border-bottom: 0; }
-  .message-name { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
-  .message textarea { min-height: 0; resize: none; overflow: hidden; }
+  .message { display: grid; gap: 10px; padding: 18px 0; border-top: 1px solid var(--line); }
+  .message:first-child { padding-top: 4px; border-top: 0; }
+  .message-name { display: flex; align-items: center; gap: 10px; font-size: 17.5px; font-weight: 600; color: var(--ui-text-highlighted); }
+  .message-name .toggle { margin-left: auto; }
+  .message textarea { min-height: 0; padding: 12px 18px; border-radius: 18px; resize: none; overflow: hidden; }
   .message-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .message-foot .quiet { margin-left: auto; }
+  .message.off textarea { opacity: .5; }
   button.slot {
-    font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); cursor: pointer;
-    background: var(--surface-2); border: 1px solid transparent; border-radius: 5px; padding: 1px 6px;
+    padding: 3px 11px; border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 14.5px/20px var(--font-sans); background: var(--surface-2); color: var(--ui-primary);
   }
-  button.slot:hover, button.slot:focus-visible { color: var(--ui-text-highlighted); border-color: var(--ui-border-accented); outline: none; }
-  details.card.fold .body > .message:first-child { padding-top: 4px; }
-
-  @media (max-width: 860px) {
-    .command { grid-template-columns: 1fr; gap: 8px; }
-    .command-actions { justify-content: flex-start; }
-    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .tile-note { flex-wrap: wrap; }
-    .group { grid-template-columns: 1fr; gap: 10px; }
-    .limits { grid-template-columns: 1fr; }
-    /* A switch stays beside its name, the way a phone's own settings do. */
-    .row.switch { grid-template-columns: minmax(0, 1fr) auto; }
-    .row.switch .control { justify-content: flex-end; }
-  }
+  button.slot:hover, button.slot:focus-visible { background: var(--deep); color: var(--ui-text-highlighted); }
 
   /* ---------------------------------------------------- viewer rewards */
 
-  .fx-stage { position: relative; height: 150px; margin: 14px 0 4px; }
+  /* The home page's castle, so an effect is seen where it will be seen: over
+     a stream, spilling past the edges of the widget. */
+  .fx-stage {
+    position: relative; height: clamp(300px, 31vw, 400px); margin: 8px 0 14px; border-radius: 28px;
+    background: linear-gradient(rgba(25, 28, 36, .42), rgba(25, 28, 36, .42)), #1d1a2c url("rewards-night.webp") center 62% / cover no-repeat;
+  }
   .fx-stage .fx-widget {
-    position: absolute; inset: 0; border-radius: 14px; overflow: hidden;
-    background: linear-gradient(135deg, #1c2150, #0e1024); color: #fff;
+    position: absolute; left: 50%; top: 50%; width: min(520px, 84%); height: 128px; translate: -50% -50%;
+    border-radius: 24px; overflow: hidden; background: #2a1638; color: #fff; box-shadow: 0 18px 44px rgba(10, 4, 26, .5);
   }
-  .fx-widget .fx-art {
-    position: absolute; left: 14px; top: 14px; bottom: 14px; aspect-ratio: 1; border-radius: 10px;
-    background: linear-gradient(135deg, #8c9bff, #3b5bdb); box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
-  }
-  .fx-widget .fx-title { position: absolute; left: 150px; top: 38px; font-size: 20px; font-weight: 700; }
-  .fx-widget .fx-artist { position: absolute; left: 150px; top: 68px; font-size: 14px; color: rgba(255, 255, 255, .65); }
-  .fx-widget .fx-bar {
-    position: absolute; left: 150px; right: 24px; bottom: 30px; height: 6px; border-radius: 3px;
-    background: linear-gradient(90deg, #7b8cff 45%, rgba(255, 255, 255, .15) 45%);
-  }
-  .fx-groups, .fx-allowed { display: grid; gap: 10px; padding: 12px 0 8px; }
-  .fx-group { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: start; }
-  .fx-group-label { padding-top: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .fx-group-label.style-group { margin: 14px 0 2px; padding: 0; }
-  .fx-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-  @media (max-width: 640px) { .fx-group { grid-template-columns: 1fr; gap: 4px; } }
+  .fx-widget .fx-art { position: absolute; left: 16px; top: 16px; width: 96px; height: 96px; border-radius: 16px; background: url("rewards-cover.svg") center / cover; }
+  .fx-widget .fx-title { position: absolute; left: 132px; right: 20px; top: 26px; font-size: 26px; line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; }
+  .fx-widget .fx-artist { position: absolute; left: 132px; top: 58px; font-size: 16px; color: #ffe9b0; }
+  .fx-widget .fx-bar { position: absolute; left: 132px; right: 24px; bottom: 24px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #ffe9b0 42%, rgba(255, 255, 255, .2) 42%); }
+  .fx-groups { display: grid; gap: 12px; padding: 16px 0 8px; }
+  .fx-group { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .fx-group-label { padding-top: 8px; font-size: 17px; font-weight: 600; }
+  .fx-group-label.style-group { margin: 22px 0 6px; padding: 0; }
+  .fx-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
   .fx-pick {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2);
-    color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+    padding: 8px 16px; border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 15.5px/22px var(--font-sans); background: var(--surface-2); color: var(--ui-text-highlighted); transition: background .15s;
   }
-  .fx-pick:hover { border-color: var(--ui-border-accented); color: var(--ui-text-highlighted); }
-  .fx-pick[aria-pressed="true"] {
-    border-color: var(--accent); color: var(--ui-text-highlighted);
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-  }
-  .fx-pick.fx-milestone { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
-  details.card.fold > summary {
-    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; list-style: none;
-    padding: 16px var(--d-gutter, 18px); background: color-mix(in srgb, var(--ui-bg-elevated) 35%, transparent);
-  }
-  details.card.fold > summary::-webkit-details-marker { display: none; }
-  details.card.fold > summary::before { content: '›'; color: var(--faint); transition: rotate .15s; display: inline-block; }
-  details.card.fold[open] > summary::before { rotate: 90deg; }
-  details.card.fold > summary h2 {
-    margin: 0; font-family: var(--display); font-size: 19px; font-weight: 650;
-    font-variation-settings: "wdth" 90; color: var(--ui-text-highlighted);
-  }
-  details.card.fold > summary .sub { color: var(--faint); font-size: 13px; }
-  .sub-defaults { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .sub-default { display: grid; gap: 6px; }
-  .sub-tier { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-  .sub-default-controls { display: flex; gap: 6px; }
-  .sub-default-controls select { flex: 1; min-width: 0; }
-  @media (max-width: 760px) { .sub-defaults { grid-template-columns: 1fr; } }
-  .access-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 10px 0 2px; }
-  .access-tally { margin: 0; font-size: 12.5px; }
-  .access-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-  .access-item {
-    display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px;
-    border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--surface-2);
-  }
-  /* The left edge says who can pick it at a glance: green for every sub,
-     amber for a higher tier, grey for nobody. */
-  .access-item[data-level="2"], .access-item[data-level="3"] { border-left-color: var(--ui-warning, #f59e0b); }
-  .access-item[data-level="0"] { border-left-color: var(--line); opacity: .7; }
-  .access-name { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--ui-text-highlighted); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
-  .access-name:hover { color: var(--accent); }
-  .access-item select { width: auto; padding-top: 5px; padding-bottom: 5px; font-size: 12.5px; }
-  .fold-subhead { margin: 22px 0 4px; font-size: 14px; font-weight: 600; color: var(--ui-text-highlighted); }
-  .style-row {
-    display: grid; grid-template-columns: 96px 110px repeat(3, minmax(90px, 1fr)) auto auto; gap: 10px; align-items: center;
-    padding: 10px 0; border-bottom: 1px solid var(--line-soft);
-  }
-  .style-row:last-child { border-bottom: 0; }
-  .style-row .style-name { font-size: 14px; font-weight: 500; color: var(--ui-text-highlighted); }
-  .style-row .remove { background: none; border: 0; color: var(--faint); font-size: 16px; cursor: pointer; padding: 0 4px; }
-  .style-row .remove:hover { color: var(--ui-text-highlighted); }
-  .style-knob { display: grid; gap: 2px; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
-  .style-knob input { width: 100%; accent-color: var(--accent); }
-  @media (max-width: 900px) {
-    .style-row { grid-template-columns: 1fr 1fr; }
-  }
+  .fx-pick:hover { background: var(--deep); }
+
   .tier-row {
-    display: grid; grid-template-columns: minmax(90px, 1fr) auto auto auto auto; gap: 8px; align-items: center;
-    padding: 12px 0; border-bottom: 1px solid var(--line-soft);
+    display: grid; grid-template-columns: minmax(110px, 1fr) auto minmax(150px, .8fr) auto auto; gap: 12px; align-items: center;
+    padding: 14px 0; border-bottom: 1px solid var(--line);
   }
-  .tier-row .unit { color: var(--faint); font-size: 12.5px; }
-  .tier-row .remove { background: none; border: 0; color: var(--faint); font-size: 18px; cursor: pointer; padding: 0 4px; }
-  .tier-row .remove:hover { color: var(--red); }
+  .tier-row .remove, .style-row .remove {
+    width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint);
+    font-size: 20px; line-height: 1; cursor: pointer;
+  }
+  .tier-row .remove:hover, .style-row .remove:hover { background: var(--surface-2); color: var(--ui-text-highlighted); }
+
+  .sub-defaults { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .sub-default { display: grid; gap: 8px; }
+  .sub-tier { font-size: 16px; font-weight: 600; }
+  .sub-default-controls { display: flex; gap: 8px; }
+  .sub-default-controls select { flex: 1; min-width: 0; }
+
+  .fold-subhead { margin: 34px 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--ui-text-highlighted); }
+  .fold-subhead:first-child { margin-top: 4px; }
+  .access-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0; }
+  .access-tally { margin: 0; }
+  .access-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 8px; }
+  .access-item { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 999px; background: var(--surface-2); }
+  /* The dot says who can pick it at a glance: green for every sub, yellow for
+     a higher tier, gray for nobody. */
+  .access-item::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ui-success); }
+  .access-item[data-level="2"]::before, .access-item[data-level="3"]::before { background: #c9a55c; }
+  .access-item[data-level="0"]::before { background: var(--faint); }
+  .access-item[data-level="0"] { opacity: .7; }
+  .access-name { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--ui-text-highlighted); font: 600 16px/1.3 var(--font-sans); text-align: left; cursor: pointer; }
+  .access-name:hover { color: var(--ui-primary); }
+  .access-item select { width: auto; padding: 7px 10px; border-radius: 999px; font-size: 14.5px; background: var(--deep); }
+  .style-row {
+    display: grid; grid-template-columns: 110px 140px repeat(3, minmax(84px, 1fr)) auto auto; gap: 14px; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid var(--line);
+  }
+  .style-row .style-name { font-size: 16.5px; font-weight: 600; color: var(--ui-text-highlighted); }
+  .style-knob { display: grid; gap: 4px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .style-knob input { width: 100%; margin: 0; }
+
+  /* --------------------------------------------------------- save bar */
+
+  /* A step up from the page, so it is noticed without shouting. */
+  .savebar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px max(32px, calc((100vw - 1280px) / 2 + 24px));
+    background: var(--deep); color: var(--ui-text-highlighted);
+    transform: translateY(105%); visibility: hidden; transition: transform .32s var(--ease), visibility 0s .32s;
+  }
+  .savebar.show { transform: none; visibility: visible; transition: transform .32s var(--ease), visibility 0s; }
+  .savebar .status { flex: 1; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+  .savebar .status.error { color: var(--red); }
+  .savebar button.btn.ghost { background: none; }
+  .savebar button.btn.ghost:hover:not(:disabled) { background: var(--surface-2); }
+
+  /* --------------------------------------------------- cooldown dialog */
+
+  dialog.cooldowns {
+    width: min(480px, calc(100vw - 32px)); padding: 28px; border: 0; border-radius: 28px;
+    background: var(--surface); color: var(--text); box-shadow: var(--ui-shadow);
+  }
+  dialog.cooldowns::backdrop { background: var(--ui-scrim); }
+  dialog.cooldowns h3 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; color: var(--ui-primary); }
+  dialog.cooldowns header p { margin: 6px 0 0; color: var(--muted); }
+  dialog.cooldowns .pair { display: flex; flex-wrap: wrap; gap: 20px; padding: 26px 0 18px; }
+  dialog.cooldowns .field { flex: 1; min-width: 0; }
+  dialog.cooldowns .field label { display: block; margin-bottom: 10px; font-size: 17px; font-weight: 600; }
+  dialog.cooldowns .with-unit { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  dialog.cooldowns .hint { margin: 0; font-size: 15px; color: var(--muted); }
+  dialog.cooldowns footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 24px; }
+
+  .toast {
+    position: fixed; right: 24px; bottom: 96px; z-index: 30; max-width: 360px;
+    padding: 14px 20px 14px 42px; border-radius: 18px; font-weight: 500;
+    background: var(--deep); color: var(--ui-text-highlighted); box-shadow: var(--ui-shadow);
+  }
+  .toast::before { content: ''; position: absolute; left: 20px; top: 21px; width: 10px; height: 10px; border-radius: 50%; background: var(--ui-success); }
+  .toast.bad::before { background: var(--ui-error); }
+
+  /* ------------------------------------------------------ narrow windows */
+
+  @media (max-width: 1180px) {
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .group { grid-template-columns: 1fr; gap: 16px; padding: 28px 0; }
+    .style-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 860px) {
+    .savebar { padding: 12px 16px; }
+    .savebar .status { font-size: 16px; line-height: 1.25; }
+    .pillbar { position: static; margin-top: 0; padding: 0; }
+    .pills { display: flex; width: auto; margin-inline: calc(-1 * var(--d-gutter)); padding-inline: var(--d-gutter); overflow-x: auto; scrollbar-width: none; }
+    .page-head { padding: 26px 0 26px; }
+    .page-head p { font-size: 17.5px; }
+    .row { grid-template-columns: 1fr; gap: 12px; }
+    .row .control { justify-content: flex-start; }
+    /* A switch stays beside its name, the way a phone's own settings do. */
+    .row.switch { grid-template-columns: minmax(0, 1fr) auto; }
+    .row.switch .control { justify-content: flex-end; }
+    .command { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+    .command .alias-box { grid-column: 1 / -1; grid-row: 2; }
+    .command-actions { min-width: 0; align-self: start; }
+    .sub-defaults { grid-template-columns: 1fr; }
+  }
   @media (max-width: 640px) {
-    .tier-row { grid-template-columns: 1fr auto; }
+    .tile { padding: 14px 16px 16px; border-radius: 20px; }
+    .tile-name { font-size: 16px; }
+    .tile-state { margin-top: 14px; font-size: 38px; }
+    .tile-cmd { font-size: 14px; }
+    .tile .help { display: none; }
+    .limits { gap: 28px 16px; }
+    .limit-words { font-size: 34px; }
+    .limit .stepper input[type="number"] { width: 56px; }
+    .tile-note { display: grid; gap: 8px; }
+    dialog.cooldowns .pair { display: grid; }
+    .savebar { gap: 4px; }
+    .savebar button.btn { padding-inline: 16px; }
+    .fx-stage { height: 260px; border-radius: 22px; }
+    .fx-stage .fx-widget { width: 88%; height: 104px; }
+    .fx-widget .fx-art { left: 12px; top: 12px; width: 80px; height: 80px; }
+    .fx-widget .fx-title { left: 106px; top: 20px; font-size: 21px; }
+    .fx-widget .fx-artist { left: 106px; top: 46px; }
+    .fx-widget .fx-bar { left: 106px; bottom: 20px; }
+    .fx-group { grid-template-columns: 1fr; gap: 6px; }
+    .tier-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .style-row { grid-template-columns: 1fr 1fr; }
+    details.card.fold > summary { flex-wrap: wrap; gap: 4px 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; }
   }
 
+  /* What a link is pointing at. */
+  .pointed { animation: pointed 2.6s ease-out; border-radius: 14px; }
+  @keyframes pointed { 0%, 70% { outline: 3px solid #f59e0b; outline-offset: 6px; } 100% { outline: 3px solid transparent; outline-offset: 6px; } }
 </style>
 <!-- Loaded before the page script: number fields are built during the
      first render, and they ask for holdRepeat as they are made. -->
@@ -671,6 +605,22 @@ function pageHead(title, description) {
   return head;
 }
 
+/** A search field, and the line to show under it when nothing matches. */
+function searchBox(placeholder, nothing) {
+  const box = document.createElement('div');
+  box.className = 'search';
+  box.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = placeholder;
+  input.setAttribute('aria-label', placeholder);
+  box.append(input);
+  const none = document.createElement('p');
+  none.className = 'none-found hidden';
+  none.textContent = nothing;
+  return { box, input, none };
+}
+
 /* ------------------------------------------------------------ settings */
 
 async function renderSettings() {
@@ -756,8 +706,9 @@ async function renderSettings() {
   // --- everything else, a few switches per heading -----------------------
   const sections = [
     ['Songs', 'What gets in', ['allowExplicit', 'blockQueuedSongs'], { allowExplicit: '!explicit' }],
-    ['In chat', 'What the bot says', ['announceRequests', 'sayWaitTime'], {}],
-    ['Recaps', 'After the year is over', ['recapLinks'], {}]
+    ['In chat', 'What the bot says', ['botReplies', 'announceRequests', 'sayWaitTime'], {}],
+    ['Recaps', 'After the year is over', ['recapLinks'], {}],
+    ['Queueify window', 'Where Queueify runs', ['showChatInTerminal'], {}]
   ];
   // Anything new the server adds still shows up, under More, instead of vanishing.
   const rest = Object.keys(fields).filter(key => !placed.has(key) && !sections.some(section => section[2].includes(key)));
@@ -1230,13 +1181,10 @@ async function renderAliases() {
   const view = $('view');
   view.innerHTML = '';
   view.appendChild(pageHead('Commands',
-    'Extra words chat can type for each command. The command\'s own name always works too.'));
+    'Aliases are extra words chat can type for each command. The command\'s own name always works too.'));
 
-  const search = document.createElement('input');
-  search.type = 'text';
-  search.className = 'search';
-  search.placeholder = 'Filter commands';
-  view.appendChild(search);
+  const { box, input: search, none } = searchBox('Search commands', 'No command matches that.');
+  view.append(box, none);
 
   const groups = {};
   for (const command of data.commands) {
@@ -1319,6 +1267,7 @@ async function renderAliases() {
       }
       section.classList.toggle('hidden', shown === 0);
     }
+    none.classList.toggle('hidden', sections.some(section => !section.classList.contains('hidden')));
   });
 
   markLoaded();
@@ -1335,8 +1284,8 @@ function aliasEditor(start, onChange) {
   const input = document.createElement('input');
   input.type = 'text';
   input.spellcheck = false;
-  input.placeholder = 'add a word';
-  input.setAttribute('aria-label', 'Add a word');
+  input.placeholder = 'add alias';
+  input.setAttribute('aria-label', 'Add alias');
 
   const draw = () => {
     for (const chip of element.querySelectorAll('.chip')) chip.remove();
@@ -1356,7 +1305,6 @@ function aliasEditor(start, onChange) {
       chip.appendChild(remove);
       element.insertBefore(chip, input);
     }
-    input.placeholder = list.length ? 'add' : 'add a word';
   };
   const add = () => {
     const words = input.value.split(/[\s,]+/).map(word => word.replace(/^!/, '').trim().toLowerCase()).filter(Boolean);
@@ -1417,13 +1365,14 @@ async function renderMessages() {
   const view = $('view');
   view.innerHTML = '';
   view.appendChild(pageHead('Chat messages',
-    'Every line the bot says in chat. Words in <span class="mono">{{braces}}</span> are filled in when it\'s sent, so keep them.'));
+    'Every line the bot says in chat. Words in <span class="mono">{{braces}}</span> are filled in when it\'s sent, so keep them. ' +
+    'Switch a message off and the bot never says it. The command still works.'));
+  // Which messages are switched off, as "queue.added".
+  state.draft.muted = new Set(data.groups.flatMap(group =>
+    group.messages.filter(entry => entry.muted).map(entry => group.category + '.' + entry.key)));
 
-  const search = document.createElement('input');
-  search.type = 'text';
-  search.className = 'search';
-  search.placeholder = 'Filter messages';
-  view.appendChild(search);
+  const { box, input: search, none } = searchBox('Search messages', 'No message matches that.');
+  view.append(box, none);
 
   const sections = [];
 
@@ -1434,8 +1383,9 @@ async function renderMessages() {
     // Shut until needed: 100-odd messages open at once is a wall.
     const section = fold(MESSAGE_GROUPS[category.category] || category.category, () => {
       const edited = rows.filter(each => each.edited()).length;
+      const off = rows.filter(each => each.off()).length;
       const count = rows.length === 1 ? '1 message' : rows.length + ' messages';
-      return edited ? `${count}, ${edited} edited` : count;
+      return [count, edited && `${edited} edited`, off && `${off} off`].filter(Boolean).join(', ');
     });
 
     for (const entry of category.messages) {
@@ -1451,6 +1401,20 @@ async function renderMessages() {
       tag.className = 'tag edited';
       tag.textContent = 'edited';
       label.append(' ', tag);
+
+      const fullKey = category.category + '.' + entry.key;
+      const isOff = () => state.draft.muted.has(fullKey);
+      const said = toggle(!isOff(), on => {
+        if (on) state.draft.muted.delete(fullKey);
+        else state.draft.muted.add(fullKey);
+        element.classList.toggle('off', !on);
+        section.refresh();
+        markChanged();
+      });
+      said.setAttribute('aria-label', 'Say ' + messageName(entry.key) + ' in chat');
+      said.title = 'Said in chat';
+      label.append(said);
+      element.classList.toggle('off', isOff());
 
       const input = document.createElement('textarea');
       input.value = entry.text;
@@ -1505,7 +1469,7 @@ async function renderMessages() {
       section.body.appendChild(element);
       tag.classList.toggle('hidden', !edited());
       reset.classList.toggle('hidden', !edited());
-      rows.push({ edited });
+      rows.push({ edited, off: isOff });
       // A folded section has no size to measure yet; it's sized when opened.
       section.addEventListener('toggle', fit);
       requestAnimationFrame(fit);
@@ -1529,6 +1493,7 @@ async function renderMessages() {
       // Searching opens what it found; clearing the box folds them back up.
       section.open = Boolean(term) && shown > 0;
     }
+    none.classList.toggle('hidden', sections.some(section => !section.classList.contains('hidden')));
   });
 
   markLoaded();
@@ -1543,7 +1508,7 @@ function messageName(key) {
 async function saveMessages() {
   await api('/api/admin/messages', {
     method: 'PUT',
-    body: JSON.stringify({ messages: state.draft.messages })
+    body: JSON.stringify({ messages: state.draft.messages, muted: [...state.draft.muted] })
   });
 
   toast('Saved. The bot is already using the new wording.');
@@ -1782,8 +1747,8 @@ async function renderPerks() {
   const watch = card('Try them', 'On a sample widget');
   fxStage = document.createElement('div');
   fxStage.className = 'fx-stage';
-  fxStage.innerHTML = '<div class="fx-widget"><div class="fx-art"></div><b class="fx-title title-wrapper">A Beautiful Word</b>' +
-    '<span class="fx-artist">Evan Call</span><i class="fx-bar"></i></div>';
+  fxStage.innerHTML = '<div class="fx-widget"><div class="fx-art"></div><b class="fx-title title-wrapper">Moth and Lantern</b>' +
+    '<span class="fx-artist">requested by a viewer</span><i class="fx-bar"></i></div>';
 
   const picks = document.createElement('div');
   picks.className = 'fx-groups';
@@ -2021,8 +1986,6 @@ async function renderPerks() {
   addMilestone.type = 'number';
   addMilestone.min = 1;
   addMilestone.placeholder = 'e.g. 75';
-  addMilestone.style.borderRadius = '6px';
-  addMilestone.style.border = '1px solid var(--ui-border-accented)';
   addMilestone.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
     const number = Math.round(Number(addMilestone.value));
@@ -2163,7 +2126,6 @@ async function renderPerks() {
   const lookNote = document.createElement('p');
   lookNote.className = 'muted';
   lookNote.style.margin = '0 0 4px';
-  lookNote.style.fontSize = '13px';
   lookNote.textContent = 'Album colors follow the song playing. A sub who picks colors with their effect, like !fx hearts gold, gets theirs instead.';
   more.body.appendChild(lookNote);
 
@@ -2302,8 +2264,12 @@ const views = {
   messages: {
     render: renderMessages,
     save: saveMessages,
-    snapshot: () => Object.fromEntries(Object.entries(state.draft.messages).map(([category, entries]) =>
-      [category, Object.fromEntries(Object.entries(entries).map(([key, text]) => [key, String(text).trim()]))]))
+    snapshot: () => ({
+      wording: Object.fromEntries(Object.entries(state.draft.messages).map(([category, entries]) =>
+        [category, Object.fromEntries(Object.entries(entries).map(([key, text]) => [key, String(text).trim()]))])),
+      // Switching a message off is a change to save too.
+      off: [...(state.draft.muted || [])].sort()
+    })
   }
 };
 
@@ -2364,8 +2330,28 @@ window.addEventListener('beforeunload', event => {
   event.returnValue = '';
 });
 
-// The editor's Viewer rewards section links straight to this tab.
-show(location.hash === '#perks' ? 'perks' : 'settings');
+/** Scrolls to the first thing on the page that says exactly this, and rings it. */
+function pointAt(words) {
+  const texts = document.createTreeWalker($('view'), NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    if (texts.currentNode.textContent.trim() !== words) continue;
+    const found = texts.currentNode.parentElement;
+    for (let fold = found.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
+    const whole = found.closest('.command, .message, .row, .tile, .card') || found;
+    whole.scrollIntoView({ block: 'center' });
+    whole.classList.add('pointed');
+    whole.addEventListener('animationend', () => whole.classList.remove('pointed'), { once: true });
+    return;
+  }
+}
+
+// A link can open any of the four pages, like #perks, and ?find= points at one
+// thing on it by name.
+const asked = location.hash.slice(1);
+show(Object.hasOwn(views, asked) ? asked : 'settings').then(() => {
+  const words = new URLSearchParams(location.search).get('find');
+  if (words) pointAt(words);
+});
 </script>
 <script src="dialogs.js"></script>
 <script src="tooltips.js"></script>

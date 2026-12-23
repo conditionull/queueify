@@ -36,6 +36,7 @@ function createRequestAnnouncer({ say, state = require('../core/state') }) {
         lastKey = key;
 
         if (!state.announceRequests) return null;
+        if (!require('./replies').allowed('playback.requestStarted', state, { reply: false })) return null;
 
         const left = Number(track.durationMs) - Number(track.lastProgressMs);
         if (Number.isFinite(left) && left < NEARLY_OVER_MS) return null;

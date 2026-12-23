@@ -300,13 +300,40 @@ function userOf(requester = {}, username) {
 
 function load() {
     if (counts) return;
+    const { readEvents, currentYear } = require('./history');
+    const year = currentYear();
+    countFrom(year, readEvents({ years: [year] }));
+}
 
-    const { readEvents } = require('./history');
+/**
+ * load, ahead of the first request and a slice at a time: on a big channel
+ * reading the year in one go held chat up for most of a second. A request
+ * that comes in meanwhile loads it itself, and this read is dropped.
+ */
+async function prepare() {
+    if (counts) return;
+    const { readEventsAsync, currentYear } = require('./history');
+    const year = currentYear();
+    const events = await readEventsAsync({ years: [year] });
+    if (!counts) countFrom(year, events);
+}
+
+function countFrom(year, events) {
     const { buildLoginIndex, identityKey } = require('./analytics');
+    const yearSummaries = require('./yearSummaries');
 
-    const events = readEvents();
-    loginToId = buildLoginIndex(events);
+    // Counts are for all time, but only this year's log is read: every year
+    // before it left its counts in a summary (services/yearSummaries.js).
+    // The same answer as reading every year, without the wait a big channel
+    // had on its first request after a start.
+    const past = yearSummaries.past(year);
+    loginToId = new Map(past.loginToId);
+    for (const [login, id] of buildLoginIndex(events)) if (!loginToId.has(login)) loginToId.set(login, id);
     counts = new Map();
+    for (const [raw, { n }] of past.raw) {
+        const key = yearSummaries.resolveKey(raw, loginToId);
+        counts.set(key, (counts.get(key) || 0) + n);
+    }
 
     for (const event of events) {
         if (event.type !== 'request' || event.outcome !== 'ok') continue;
@@ -612,6 +639,7 @@ module.exports = {
     tierOf,
     isMilestone,
     noteChatter,
+    prepare,
     subscribes,
     subTierOf,
     subTierFrom,
