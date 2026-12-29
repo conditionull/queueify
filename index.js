@@ -396,14 +396,12 @@ async function main() {
     waitingList.stop();
     if (dashboard.close) await dashboard.close().catch(() => {});
     await client.disconnect().catch(() => {});
-    // Request-log appends are handed over without being waited for, so the
-    // last song of a stream would otherwise be lost to a Ctrl+C.
-    await history.flush().catch(() => {});
-    // Give debounced state writes (core/state.js, ~100ms) a moment to flush.
+    // Saves and request-log appends are handed over without being waited for,
+    // so the last song of a stream would otherwise be lost to a Ctrl+C.
+    await require('./core/lifecycle').saved();
     // Registering a signal handler suppresses Node's default terminate-on-signal
     // behavior, and the widget/canvas HTTP servers keep the event loop alive
     // indefinitely, so an explicit exit is required here.
-    await new Promise(resolve => setTimeout(resolve, 250));
     process.exit(code);
   };
   require('./core/lifecycle').onShutdown(shutdown);

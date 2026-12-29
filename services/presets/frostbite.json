@@ -7,7 +7,7 @@
   ],
   "order": 40,
   "model": {
-    "version": 12,
+    "version": 13,
     "label": "Frostbite",
     "canvas": {
       "width": 560,
@@ -125,6 +125,9 @@
         "bars": 64,
         "barGap": 3,
         "seed": 7,
+        "waveMotion": "none",
+        "waveSpeed": 1,
+        "cosmetic": false,
         "fillMode": "gradient",
         "fillTo": "var(--album-light)",
         "waveLength": 22,
@@ -242,7 +245,9 @@
         "shadow": 0,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "rgba(0,0,0,0.55)"
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "motion": "none",
+        "motionSpeed": 0.3
       }
     ],
     "cards": [

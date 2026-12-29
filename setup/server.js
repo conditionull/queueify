@@ -18,6 +18,7 @@ const { repairSetupState } = require('../services/setupHealth');
 const { DEFAULT_TWITCH_CLIENT_ID } = require('../config/twitchApp');
 const { getObsConfig, getLiveValue, DEFAULT_DASHBOARD_PORT } = require('../config/liveEnv');
 const themeStore = require('../services/themeStore');
+const iconMotion = require('../services/iconMotion');
 const adminConfig = require('../services/adminConfig');
 const { readChangelog, parse: parseChangelog } = require('../services/changelog');
 const analytics = require('../services/analytics');
@@ -353,6 +354,24 @@ function createApp() {
 
     app.post('/api/update/dismiss', (req, res) => {
         require('../services/updater').clearResult();
+        res.json({ ok: true });
+    });
+
+    /** From a git copy to the desktop version - see services/desktopSwitch.js. */
+    app.get('/api/switch', async (req, res) => {
+        res.json(await require('../services/desktopSwitch').getStatus());
+    });
+
+    app.post('/api/switch', async (req, res) => {
+        try {
+            res.json(await require('../services/desktopSwitch').switchToDesktop({ keep: req.body?.keep }));
+        } catch (err) {
+            res.status(['busy', 'choose'].includes(err.code) ? 409 : 400).json({ error: err.message, code: err.code });
+        }
+    });
+
+    app.post('/api/switch/dismiss', (req, res) => {
+        require('../services/desktopSwitch').clearResult();
         res.json({ ok: true });
     });
 
@@ -965,7 +984,8 @@ function createApp() {
     app.get('/api/icons', async (req, res) => {
         try {
             iconLibrary = iconLibrary || themeStore.iconLibrary();
-            res.json({ icons: await iconLibrary });
+            // And what makes the animated ones move in the picker.
+            res.json({ icons: await iconLibrary, motionCss: iconMotion.pickerRules() });
         } catch (err) {
             // Asked again, it is read again, rather than failing for good.
             iconLibrary = null;
@@ -984,6 +1004,7 @@ function createApp() {
             res.json({
                 css: themeStore.generateCss(model),
                 markup: themeStore.extraMarkup(model),
+                bar: themeStore.barMarkup(model),
                 icons: themeStore.iconsOf(model),
                 model,
                 // The whole page, for the small pictures of the theme as it
@@ -1292,6 +1313,10 @@ function createApp() {
     // The number in a {queue} label, for the same reason.
     app.get('/count.js', (req, res) => {
         res.sendFile(path.join(__dirname, '..', 'widget', 'public', 'count.js'));
+    });
+    // And the waveform that moves.
+    app.get('/wave.js', (req, res) => {
+        res.sendFile(path.join(__dirname, '..', 'widget', 'public', 'wave.js'));
     });
     // The Glow effects' textures, which effects.js loads from beside itself.
     app.use('/fx-textures', express.static(path.join(__dirname, '..', 'widget', 'public', 'fx-textures')));

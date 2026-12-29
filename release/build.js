@@ -16,7 +16,8 @@
  *   queueify-app-<version>.tar.gz  the app alone - what one-click updates download
  *   latest.json                    what the updater reads to find it
  *   SHA256SUMS.txt
- *   release-notes.md               this version's changelog section
+ *   release-notes.md               which file to download, and a link to what
+ *                                  changed
  *
  * The download names carry no version, so the website can link to
  * github.com/.../releases/latest/download/Queueify-windows-x64.zip and never
@@ -363,6 +364,61 @@ function changelogSections(markdown) {
     }).filter(section => /^\d+\.\d+\.\d+$/.test(section.version));
 }
 
+/**
+ * The GitHub release page: which file to download, and a link to what changed.
+ * The changes themselves stay on the website, because they buried the
+ * downloads. The links are there again at the end because GitHub lists the
+ * files below, under names that mean nothing to somebody who has never seen
+ * them.
+ *
+ * Links name the version, so an old release's page gives you that release.
+ */
+function releaseNotes(version) {
+    const base = `https://github.com/${REPOSITORY}/releases/download/v${version}`;
+    const file = name => `[**\`${name}\`**](${base}/${name})`;
+    const banner = text => `<div align="center">\n\n⊹₊ ˚‧︵‿₊୨ ${text} ୧₊‿︵‧ ˚ ₊⊹\n\n</div>`;
+
+    return [
+        banner('**Which one do I download?**'),
+        '',
+        '| Your computer | Download this | Then |',
+        '| --- | --- | --- |',
+        `| **Windows** | ${file('Queueify-Setup.exe')} | Open it and click through |`,
+        `| **Mac** with an M1 chip or newer | ${file('Queueify-mac-arm64.zip')} | Unzip it and double-click **Queueify** |`,
+        `| **Mac** with an Intel chip | ${file('Queueify-mac-x64.zip')} | Unzip it and double-click **Queueify** |`,
+        `| **Linux**, 64-bit Intel or AMD | ${file('Queueify-linux-x64.tar.gz')} | Unpack it and run \`./start.sh\` |`,
+        '',
+        '- **Not sure which Mac you have?** Open the Apple menu and choose **About This Mac**',
+        '- **Windows warns you the first time?** Click **More info**, then **Run anyway**',
+        '- **Mac warns you the first time?** Click **Done**, then go to **System Settings → Privacy & Security → Open Anyway**',
+        `- **Don't want to install anything on Windows?** Get ${file('Queueify-windows-x64.zip')}, unzip it, and double-click **Queueify**`,
+        '- **Already have Queueify?** Press **Update now** in the dashboard',
+        '',
+        'Stuck? [Read the install guide](https://queueify-docs.vercel.app/getting-started/installation)',
+        '',
+        // The website's own id for a version: changelog.ts in the site.
+        `**What's new in ${version}?** [Read the changelog](https://queueify-docs.vercel.app/changelog#v${version.replaceAll('.', '-')})`,
+        '',
+        '---',
+        '',
+        banner('**Pick your download**'),
+        '',
+        '<div align="center">',
+        '',
+        [
+            `[**Windows**](${base}/Queueify-Setup.exe)`,
+            `[**Mac (M1 or newer)**](${base}/Queueify-mac-arm64.zip)`,
+            `[**Mac (Intel)**](${base}/Queueify-mac-x64.zip)`,
+            `[**Linux**](${base}/Queueify-linux-x64.tar.gz)`
+        ].join(' · '),
+        '',
+        "You don't need any other file in the list below",
+        '',
+        '</div>',
+        ''
+    ].join('\n');
+}
+
 function minimumNode(pkg) {
     const match = /(\d+)/.exec(pkg.engines?.node || '');
     return match ? Number(match[1]) : null;
@@ -384,9 +440,7 @@ function writeFeed({ out, pkg, appFile, nodeVersion }) {
 
     fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify(feed, null, 2) + '\n');
 
-    const own = sections.find(section => section.version === pkg.version);
-    fs.writeFileSync(path.join(out, 'release-notes.md'),
-        own ? own.markdown.replace(/^## .*\r?\n/, '').trim() + '\n' : `Queueify ${pkg.version}\n`);
+    fs.writeFileSync(path.join(out, 'release-notes.md'), releaseNotes(pkg.version));
 
     return feed;
 }
@@ -440,4 +494,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { build, changelogSections, exportIgnored, releaseFiles, PLATFORMS };
+module.exports = { build, changelogSections, exportIgnored, releaseFiles, releaseNotes, PLATFORMS };

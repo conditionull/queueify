@@ -7,7 +7,7 @@
   ],
   "order": 110,
   "model": {
-    "version": 12,
+    "version": 13,
     "label": "Broadcast",
     "canvas": {
       "width": 760,
@@ -125,6 +125,9 @@
         "bars": 48,
         "barGap": 2,
         "seed": 1,
+        "waveMotion": "none",
+        "waveSpeed": 1,
+        "cosmetic": false,
         "fillMode": "gradient",
         "fillTo": "var(--album-light)",
         "waveLength": 22,

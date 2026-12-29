@@ -160,7 +160,6 @@
     background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
   }
   input[type="range"] { padding: 0; border: 0; background: none; accent-color: var(--accent); }
-  input[type="color"] { padding: 2px; height: 30px; cursor: pointer; }
   input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 
   /* The browser's own up/down arrows are tiny, ugly and hard to hit. A number
@@ -400,7 +399,7 @@
   input[type="number"]::placeholder { font-size: 11px; }
   /* Beside the name: the swatches leave no room after them. */
   .prop:has(> .color.mixed) > label::after { content: 'Mixed'; margin-left: 6px; font-size: 11px; color: var(--faint); }
-  .color.mixed input[type="color"] { opacity: .4; }
+  .color.mixed .color-now { opacity: .4; }
   .pair .stepper input { padding-left: 0; padding-right: 0; }
   .group-parts li { margin: 2px 0; }
 
@@ -488,6 +487,7 @@
     height: 44px; padding: 0 14px; border-radius: 0; white-space: nowrap; color: #b4b4bd; background: transparent;
   }
   .under button.under-tab:hover:not(:disabled) { background: transparent; color: #fff; }
+  .under button#under-tab-tips { display: inline-flex; align-items: center; }
   .under-tab[aria-selected="true"] { color: #fff; box-shadow: inset 0 -2px 0 #22c55e; }
   .under.is-down .under-tab[aria-selected="true"] { color: #b4b4bd; box-shadow: none; }
   .under-row .spacer { flex: 1; }
@@ -513,6 +513,32 @@
 
   .tips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 40px; width: 100%; margin: auto 0; }
   .tips h3 { margin: 0 0 3px; font-size: 14px; font-weight: 600; color: #4ade80; }
+  /* While a part is picked, its own tips are the green ones. */
+  .tips.for-part .main-tip h3 { color: #d4d4d8; }
+  .tips-for {
+    position: relative; display: inline-block; max-width: 150px; margin-left: 8px; padding: 2px 9px; overflow: hidden; text-overflow: ellipsis;
+    vertical-align: middle; border-radius: 6px; background: #1f3b2a; color: #86efac; font-size: 12.5px; font-weight: 500; line-height: 18px;
+  }
+  .tips-for[hidden] { display: none; }
+  /* One pass of light when there are new tips, and then it is still. */
+  .tips-for.glint::after {
+    content: ''; position: absolute; inset: 0; transform: translateX(-110%);
+    background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .6) 50%, transparent 70%); animation: glint-over .9s .1s ease-in-out;
+  }
+  .tips-word.glint, .tips h3.glint {
+    width: fit-content; color: transparent; -webkit-background-clip: text; background-clip: text;
+    background-image: linear-gradient(105deg, var(--ink) 42%, #fff 50%, var(--ink) 58%); background-size: 300% 100%; background-position: 0 0;
+    animation: glint-text 1s var(--wait, 0s) ease-in-out both;
+  }
+  .tips-word { --ink: #b4b4bd; }
+  .under-tab[aria-selected="true"] .tips-word { --ink: #fff; }
+  .tips h3 { --ink: #4ade80; }
+  @keyframes glint-over { to { transform: translateX(110%); } }
+  @keyframes glint-text { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .tips-for.glint::after { animation: none; }
+    .tips-word.glint, .tips h3.glint { animation: none; background: none; color: var(--ink); }
+  }
   .tips p { margin: 0; font-size: 14px; line-height: 1.4; color: #e4e4e7; }
   .keys-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 28px; width: 100%; margin: auto 0; }
   .keys-list .keys-do { margin-top: 7px; color: #b4b4bd; }
@@ -750,8 +776,6 @@
   .tones span:first-child { width: 100%; height: 42px; border-radius: 9px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-text-highlighted) 16%, transparent); }
   .tones button[aria-pressed="true"] span:first-child { box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px #15803d; }
   :root:not(.light) .tones button[aria-pressed="true"] span:first-child { box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px #22c55e; }
-  .own-color { display: grid; grid-template-columns: 64px 1fr; gap: 9px; height: 62px; align-items: start; }
-  .own-color input { height: 42px; }
   .color-extra { margin-top: 14px; }
   .color-rows { margin: 14px 0; }
   .color-row {
@@ -772,8 +796,73 @@
   .facts dd { margin: 0; text-align: right; font-weight: 500; color: var(--ui-text-highlighted); }
 
   .color { display: flex; gap: 6px; align-items: center; }
-  .color input[type="color"] { width: 40px; flex: none; }
-  .color input[type="color"].active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  /* Over a checkerboard, so a see-through color looks see-through. */
+  .color-now, .cp-compare > *, .cp-swatch, .cp-alpha {
+    --check: repeating-conic-gradient(#c4c4cb 0 25%, #fff 0 50%) 0 0 / 10px 10px;
+  }
+  .color .color-now {
+    width: 40px; height: 30px; flex: none; padding: 0; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--border); background: linear-gradient(var(--c), var(--c)), var(--check);
+    box-shadow: inset 0 0 0 2px var(--ui-bg);
+  }
+  .color .color-now:hover:not(:disabled) { background: linear-gradient(var(--c), var(--c)), var(--check); border-color: var(--muted); }
+  .color .color-now.active, .color .color-now[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--ui-bg), 0 0 0 2px var(--accent-soft); }
+
+  /* The color picker, see color-picker.js: in the Colors page as it is, and
+     beside a color's button everywhere else. */
+  .cp-pop {
+    position: fixed; z-index: 30; width: 268px; padding: 12px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--border); box-shadow: var(--ui-shadow);
+  }
+  .cp-bar {
+    display: flex; align-items: center; gap: 8px; height: 40px; margin: -12px -12px 12px; padding: 0 6px 0 12px;
+    border-radius: 11px 11px 0 0; background: var(--ui-bg-elevated); border-bottom: 1px solid var(--border);
+    cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .cp-bar.held { cursor: grabbing; }
+  .cp-grip { flex: none; color: var(--muted); }
+  .cp-grip svg { display: block; width: 10px; height: 16px; }
+  .cp-bar:hover .cp-grip, .cp-bar.held .cp-grip { color: var(--ui-text-highlighted); }
+  .cp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ui-text-highlighted); }
+  .cp-shut { width: 28px; height: 28px; padding: 6px; flex: none; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+  .cp-shut:hover:not(:disabled) { background: var(--ui-bg-accented); color: var(--ui-text-highlighted); }
+  .cp-shut svg { display: block; width: 16px; height: 16px; }
+  .cp { display: grid; gap: 12px; }
+  .cp-shade, .cp-line { position: relative; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cp-shade {
+    height: 150px; border-radius: 8px; cursor: crosshair;
+    background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue);
+  }
+  .cp-line { height: 14px; border-radius: 7px; }
+  .cp-hue { background: linear-gradient(to right, #f00 7px, #ff0, #0f0, #0ff, #00f, #f0f, #f00 calc(100% - 7px)); }
+  .cp-alpha { background: linear-gradient(to right, transparent 7px, var(--solid) calc(100% - 7px)), var(--check); }
+  .cp-thumb {
+    position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; pointer-events: none;
+    border: 2.5px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 1px 3px rgba(0, 0, 0, .3);
+  }
+  .cp-line .cp-thumb { top: 50%; }
+  /* An edge of its own, or white fades into a light panel and black into a dark one. */
+  .cp-shade, .cp-line { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-text-highlighted) 16%, transparent); }
+  .cp-shade .cp-thumb { background: var(--solid); }
+  .cp-hue .cp-thumb { background: var(--hue); }
+  .cp-alpha .cp-thumb { background: linear-gradient(var(--now), var(--now)), #fff; }
+  .cp-shade:focus-visible, .cp-line:focus-visible, .cp-swatch:focus-visible, .cp-was:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .cp-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) 62px; gap: 8px; }
+  .cp-row input { height: 34px; padding: 0 10px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .cp-row .cp-percent { padding: 0 6px; text-align: center; }
+  .cp-compare { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .cp-compare > * { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; }
+  .cp-compare .cp-was, .cp-compare .cp-was:hover:not(:disabled) { background: linear-gradient(var(--c), var(--c)), var(--check); cursor: pointer; }
+  .cp-compare .cp-was:disabled { opacity: 1; cursor: default; }
+  .cp-now { background: linear-gradient(var(--now), var(--now)), var(--check); }
+  .cp .cp-label { margin: 0 0 -5px; font-size: 12px; color: var(--muted); }
+  .cp-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .cp-swatch, .cp-swatch:hover:not(:disabled) {
+    padding: 0; aspect-ratio: 1; height: auto; min-width: 0; border-radius: 6px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--ui-text-highlighted) 22%, transparent);
+    background: linear-gradient(var(--c), var(--c)), var(--check);
+  }
+  .cp-swatch:hover:not(:disabled) { border-color: var(--ui-text-highlighted); }
   .color .albums { display: flex; gap: 6px; flex: 1; justify-content: space-between; align-items: center; padding: 0 2px; }
   /* The colors themselves, from the song in the preview. Their names are in the
      tooltips, and still in the buttons for a screen reader. */
@@ -996,6 +1085,12 @@
     background: var(--ui-bg-elevated); color: var(--ui-text);
   }
   .list-heading span { flex: 1; }
+  .list-add {
+    flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 8px; border-radius: 8px;
+    background: transparent; color: var(--muted); font-size: 13px; font-weight: 500;
+  }
+  .list-add:hover:not(:disabled) { background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); }
+  .list-add svg { width: 15px; height: 15px; }
 
   .list-empty {
     margin: 0 2px 6px; font-size: 12px; color: var(--faint); line-height: 1.5;
@@ -1179,6 +1274,17 @@
     background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); border-color: var(--accent);
   }
   .icon-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .icon-group { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ui-text-highlighted); }
+  .icon-grid + .icon-group { margin-top: 18px; }
+  .icon-grid.animated { gap: 6px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .icon-grid.animated .icon-choice {
+    flex-direction: column; gap: 8px; aspect-ratio: auto; padding: 14px 6px 10px;
+    border-color: var(--border); font-size: 12px; font-weight: 500;
+  }
+  .icon-grid.animated .icon-choice svg { width: 28px; height: 28px; }
+  @media (prefers-reduced-motion: reduce) {
+    .icon-choice svg, .icon-choice svg * { animation: none !important; }
+  }
 
   .sheet {
     position: fixed; inset: 0; z-index: 40;
@@ -1201,6 +1307,10 @@
 <!-- The widget's own effects, for the Viewer rewards and Ambience previews. -->
 <script src="effects.js"></script>
 <script src="count.js"></script>
+<script src="wave.js"></script>
+<script src="color-picker.js"></script>
+<!-- What moves the animated icons in the picker. It comes with the library. -->
+<style id="icon-motion-style"></style>
 <script src="editor-help.js"></script>
 </head>
 <body>
@@ -1315,7 +1425,7 @@
       <div class="under-row">
         <div class="under-tabs" role="tablist" aria-label="Songs, tips, and shortcuts">
           <button type="button" class="under-tab" role="tab" id="under-tab-songs" data-under="songs" aria-controls="under-songs">Other songs</button>
-          <button type="button" class="under-tab" role="tab" id="under-tab-tips" data-under="tips" aria-controls="under-tips">Tips</button>
+          <button type="button" class="under-tab" role="tab" id="under-tab-tips" data-under="tips" aria-controls="under-tips"><span class="tips-word">Tips</span><span class="tips-for" id="tips-for" hidden></span></button>
           <button type="button" class="under-tab" role="tab" id="under-tab-keys" data-under="keys" aria-controls="under-keys">Shortcuts</button>
         </div>
         <span class="spacer"></span>
@@ -1713,7 +1823,11 @@ function labelOf(part) {
 }
 
 /** "circle-play" reads as "Circle play" everywhere a person sees it. */
+// Two that Lucide names after a chart, and nobody would know by it.
+const ICON_NAMES = { 'audio-lines': 'Volume bars', 'chart-no-axes-column': 'Equalizer' };
+
 function iconTitle(name) {
+  if (Object.hasOwn(ICON_NAMES, name)) return ICON_NAMES[name];
   const words = String(name || '').replace(/-/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -1887,7 +2001,7 @@ function refreshCss() {
   clearTimeout(cssTimer);
   cssTimer = setTimeout(async () => {
     try {
-      const { css, markup, icons } = await api('/api/themes-preview/css', {
+      const { css, markup, bar, icons } = await api('/api/themes-preview/css', {
         method: 'POST',
         body: JSON.stringify({ model: state.model })
       });
@@ -1900,7 +2014,7 @@ function refreshCss() {
       clearInlineBoxes();
       syncPixelArt();
       syncIcons();
-      renderProgress();
+      renderProgress(bar);
       // The clocks too: counting down is a setting of the theme's.
       drawProgress();
       positionOverlay();
@@ -3615,7 +3729,8 @@ function sharedFields(parts, { size = true } = {}) {
   if (only('icon')) {
     fields.push(
       field('Line weight', sliderInput(all, 'strokeWidth', { min: 0.5, max: 4, step: 0.1 })),
-      field('Rotation', sliderInput(all, 'rotate', { min: 0, max: 360, step: 5 }))
+      field('Rotation', sliderInput(all, 'rotate', { min: 0, max: 360, step: 5 })),
+      ...iconMotionFields(all, parts)
     );
   }
 
@@ -4363,6 +4478,20 @@ function requesterSpot({ canvas, artist, title, labels }) {
   };
 }
 
+/** The + beside a heading in the parts list, for one more of what is under it. */
+function addRowButton(what, { count, limit, add }) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'list-add';
+  button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" ' +
+    'aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add';
+  button.setAttribute('aria-label', 'Add another ' + what);
+  button.disabled = count >= limit;
+  button.title = button.disabled ? 'A theme can hold ' + limit + ' of these' : 'Add another ' + what;
+  button.addEventListener('click', add);
+  return button;
+}
+
 /**
  * The icons, under the six parts that are always there.
  *
@@ -4380,7 +4509,7 @@ function renderIconRows(list) {
   headingText.textContent = 'Icons';
   headingText.insertAdjacentHTML('beforeend', '<span class="list-count">' + icons.length + '</span>');
 
-  heading.append(headingText);
+  heading.append(headingText, addRowButton('icon', { count: icons.length, limit: ICON_LIMIT, add: () => openIconPicker() }));
   list.appendChild(heading);
 
   for (const icon of icons) {
@@ -4468,7 +4597,7 @@ function renderCardRows(list) {
   headingText.textContent = 'Cards';
   headingText.insertAdjacentHTML('beforeend', '<span class="list-count">' + cards.length + '</span>');
 
-  heading.append(headingText);
+  heading.append(headingText, addRowButton('card', { count: cards.length, limit: CARD_LIMIT, add: () => addCard() }));
   list.appendChild(heading);
 
   for (const card of cards) {
@@ -4588,7 +4717,7 @@ function renderLabelRows(list) {
   headingText.textContent = 'Labels';
   headingText.insertAdjacentHTML('beforeend', '<span class="list-count">' + labels.length + '</span>');
 
-  heading.append(headingText);
+  heading.append(headingText, addRowButton('label', { count: (state.model.labels || []).length, limit: LABEL_LIMIT, add: () => addLabel() }));
   list.appendChild(heading);
 
   for (const label of labels) {
@@ -5318,6 +5447,8 @@ const FIELD_TIPS = {
   'Fill to': 'The color it reaches at the end of the song.',
   'Wave length': 'How long one wave of the squiggle is, in pixels.',
   'Line width': 'How thick the squiggle and the line after it are.',
+  'Motion': 'How it moves while music plays. It comes to rest when the song is paused.',
+  'Motion speed': 'How fast it moves. Under 1 is slower, and over 1 is faster.',
   'Knob': 'A dot riding the playhead, this many pixels across. 0 is none.',
   'Knob color': 'The color of that dot.',
   'Knob shape': 'Round, or square for a pixel look.',
@@ -5332,6 +5463,7 @@ const FIELD_TIPS = {
   'Chip roundness': 'How rounded those pills are.',
   'Fill opacity': 'How see-through the fill is. The border stays solid.',
   'Frost': 'Blurs whatever of the widget is behind the card, like frosted glass. It cannot blur your scene: OBS puts that behind the widget, where the widget cannot see it.',
+  'Just for looks': 'Fills the whole bar with its color, with no knob. It no longer shows how far the song is.',
   'Track color': 'The unfilled part of the progress bar.',
   'Fill color': 'The part of the progress bar that fills as the song plays.',
   'Album art': 'Whether to play Spotify Canvas videos when a track has one.',
@@ -5881,6 +6013,8 @@ function selectInput(target, key, options) {
     // Choosing a waveform brings its own settings with it, and a gradient
     // its second color.
     if (key === 'style' || key === 'fillMode' || key === 'borderMode') renderProps();
+    // A motion brings its speed.
+    if (key === 'motion' || key === 'waveMotion') renderProps();
   });
   return select;
 }
@@ -5931,7 +6065,11 @@ function checkboxInput(label, target, key) {
   box.indeterminate = isMixed(target[key]);
   const tip = FIELD_TIPS[label];
   if (tip) wrap.title = tip;
-  box.addEventListener('change', () => commit(() => { target[key] = box.checked; }));
+  box.addEventListener('change', () => {
+    commit(() => { target[key] = box.checked; });
+    // Decoration has no playhead, so the settings for one go.
+    if (key === 'cosmetic') renderProps();
+  });
 
   wrap.append(tag, box);
   return wrap;
@@ -5954,9 +6092,13 @@ function colorInput(target, key, { none, isNone, some } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'color';
 
-  const picker = document.createElement('input');
-  picker.type = 'color';
+  const picker = document.createElement('button');
+  picker.type = 'button';
+  picker.className = 'color-now';
   picker.title = 'Pick any color';
+  picker.setAttribute('aria-label', 'Pick any color');
+  picker.setAttribute('aria-haspopup', 'dialog');
+  picker.setAttribute('aria-expanded', 'false');
 
   const albums = document.createElement('div');
   albums.className = 'albums';
@@ -5981,6 +6123,7 @@ function colorInput(target, key, { none, isNone, some } = {}) {
     if (isMixed(current)) {
       for (const button of buttons) button.classList.remove('active');
       picker.classList.remove('active');
+      picker.style.setProperty('--c', 'transparent');
       return;
     }
 
@@ -5995,18 +6138,25 @@ function colorInput(target, key, { none, isNone, some } = {}) {
     }
 
     picker.classList.toggle('active', !off && custom);
-    // An album color shows as it is for this song, not as black.
-    const hex = hexOf(shownColor(current));
-    if (hex) picker.value = hex;
+    // An album color shows as it is for this song.
+    picker.style.setProperty('--c', shownColor(current));
   };
 
-  picker.addEventListener('input', () => {
-    commit(() => {
-      target[key] = picker.value;
-      if (some) some();
-    });
-    showSelection();
-  });
+  picker.addEventListener('click', () => ColorPicker.open(picker, {
+    label: wrap.closest('.prop')?.querySelector('label')?.firstChild?.textContent.trim(),
+    value: isMixed(target[key]) ? null : shownColor(target[key]),
+    groups: colorGroups(),
+    onBad: badColor,
+    onInput: (value, first) => {
+      commit(() => {
+        target[key] = value;
+        if (some) some();
+      }, { history: first });
+      showSelection();
+      // The picker is not inside this field, and a border's width listens here.
+      wrap.dispatchEvent(new Event('input'));
+    }
+  }));
 
   for (const button of buttons) {
     button.addEventListener('click', () => {
@@ -6182,6 +6332,8 @@ function renderProps() {
     state.partsView = 'list';
   }
 
+  followTips();
+
   const searching = Boolean(panelSearch.query);
   const section = searching ? null : state.section;
   const list = section === 'Parts' && state.partsView === 'list';
@@ -6220,6 +6372,8 @@ function renderProps() {
     Help: () => []
   };
 
+  // Its button is about to go.
+  ColorPicker.close();
   hideTrial();
   // The list of widgets stays as it is and is only told what changed: put back
   // in the page, every picture in it would load again.
@@ -6296,7 +6450,7 @@ const WIDGETS = [
   },
   {
     id: 'icon', name: 'Icon', words: 'symbol picture lucide heart', line: 'Pick from over 2,000',
-    how: ['Pick an icon', 'Drag it where you want it', 'Change its color and size as you like'],
+    how: ['Pick an icon, still or animated', 'Drag it where you want it', 'Change its color, size, and motion as you like'],
     all: () => state.model.icons || [], kind: 'icon',
     add: () => openIconPicker(), put: () => putIcon('heart')
   },
@@ -7005,6 +7159,7 @@ function selectionSections() {
         'How heavy the drawing is. It is measured before the icon is scaled, so a big icon at 1 ' +
         'still looks finer than a small one at 3.'),
       field('Rotation', sliderInput(module, 'rotate', { min: 0, max: 360, step: 5 })),
+      ...iconMotionFields(module, [module]),
       field('Opacity', sliderInput(module, 'opacity', { min: 0, max: 1, step: 0.05 })),
       field('Drop shadow', sliderInput(module, 'shadow', { min: 0, max: 40 }),
         'How far a shadow is thrown behind the icon, to lift it off what is behind it. ' +
@@ -7097,7 +7252,8 @@ function selectionSections() {
         : module.style === 'waveform' ? [field('Line roundness', sliderInput(module, 'radius', { min: 0, max: 6 }),
           'How rounded the ends of each line are. 0 is square.')]
           : [radiusInput(module, { max: 999 })]),
-      field('Track color', colorInput(module, 'trackColor')),
+      checkboxInput('Just for looks', module, 'cosmetic'),
+      ...(module.cosmetic ? [] : [field('Track color', colorInput(module, 'trackColor'))]),
       field('Fill style', selectInput(module, 'fillMode', [['solid', 'One color'], ['gradient', 'Gradient']])),
       field(gradient ? 'Fill from' : 'Fill color', colorInput(module, 'fillColor'))
     );
@@ -7111,8 +7267,8 @@ function selectionSections() {
       );
     }
 
-    section.body.append(field('Knob', sliderInput(module, 'knob', { min: 0, max: 40 })));
-    if (module.knob) {
+    if (!module.cosmetic) section.body.append(field('Knob', sliderInput(module, 'knob', { min: 0, max: 40 })));
+    if (module.knob && !module.cosmetic) {
       section.body.append(
         field('Knob color', colorInput(module, 'knobColor')),
         field('Knob shape', selectInput(module, 'knobShape', [['circle', 'Round'], ['square', 'Square']]))
@@ -7125,8 +7281,17 @@ function selectionSections() {
         field('Line gap', sliderInput(module, 'barGap', { min: 0, max: 12 })),
         field('Pattern', seedInput(module),
           'The shape of the waveform. Shuffle until you get one you like - it is saved with the ' +
-          'theme, so it stays that shape.')
+          'theme, so it stays that shape.'),
+        field('Motion', selectInput(module, 'waveMotion', [
+          ['none', 'Still'],
+          ['dance', 'Dance'],
+          ['ripple', 'Ripple']
+        ]), 'Dance moves every line on its own. Ripple sends a wave along the bar. The movement is made up: ' +
+          'the widget can\'t hear the song.')
       );
+      if (module.waveMotion !== 'none') {
+        section.body.append(field('Motion speed', sliderInput(module, 'waveSpeed', { min: 0.25, max: 3, step: 0.05 })));
+      }
     }
   } else {
     // One {requester}, anywhere in the text: edited as the words either side
@@ -7241,13 +7406,6 @@ const TONES = [
   ['transparent', 'None']
 ];
 
-/** Any solid color as #rrggbb, which is all a color input takes. */
-function hexOf(color) {
-  if (/^#[0-9a-f]{6}$/i.test(color)) return color;
-  const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(color);
-  return rgb ? '#' + rgb.slice(1, 4).map(part => Number(part).toString(16).padStart(2, '0')).join('') : null;
-}
-
 /** An album color as the song in the preview has it, or the color itself. */
 function shownColor(value) {
   const name = /^var\((--album-[a-z]+)\)$/.exec(value);
@@ -7299,7 +7457,7 @@ function colorTargets() {
       add(part, 'fillColor', gradient ? name + ', from' : name, { style: 'fillMode' });
       if (gradient) add(part, 'fillTo', name + ', to', { style: 'fillMode' });
       add(part, 'trackColor', name + ' track');
-      if (part.knob) add(part, 'knobColor', name + ' knob');
+      if (part.knob && !part.cosmetic) add(part, 'knobColor', name + ' knob');
       continue;
     }
     if (isCard(part.type)) {
@@ -7341,7 +7499,7 @@ function colorRow(target, pick) {
     const tone = TONES.find(([color]) => color === value);
     dot.classList.toggle('none', value === 'transparent');
     dot.style.background = value === 'transparent' ? '' : shownColor(value);
-    is.textContent = tone ? tone[1] : /^#/.test(value) ? value : 'Your own';
+    is.textContent = tone ? tone[1] : ColorPicker.describe(value);
   };
   row.sync();
   row.append(name, dot, is);
@@ -7436,62 +7594,30 @@ function colorEditor(target, changed) {
     return wrap;
   }
 
-  const row = document.createElement('div');
-  row.className = 'own-color';
-  const picker = document.createElement('input');
-  picker.type = 'color';
-  picker.title = 'Pick any color';
-  picker.setAttribute('aria-label', 'Pick a color');
-  const text = document.createElement('input');
-  text.type = 'text';
-  text.spellcheck = false;
-  text.maxLength = 40;
-  text.setAttribute('aria-label', 'Color code');
-  text.title = 'A color code, such as #1db954';
-
-  const hex = asHex(shownColor(value()));
-  if (hex) picker.value = hex;
-  text.value = own() ? value() : hex || '';
-
-  // One pull around the picker is one undo, however many colors it passes.
-  let picking = false;
-  picker.addEventListener('input', () => {
-    commit(() => { target.part[target.key] = picker.value; }, { history: !picking });
-    picking = true;
-    text.value = picker.value;
-    changed();
-  });
-  picker.addEventListener('change', () => { picking = false; });
-
-  // Only what the server keeps, or a typing slip would be saved as the default.
-  text.addEventListener('change', () => {
-    const typed = text.value.trim();
-    const code = /^#?[0-9a-f]{3}([0-9a-f]{3}([0-9a-f]{2})?)?$/i.test(typed) ? '#' + typed.replace('#', '')
-      : /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(,\s*[\d.]+\s*)?\)$/.test(typed) ? typed : null;
-    if (!code) {
-      note('That is not a color code. Use one like <b>#1db954</b>.', 'bad');
-      text.value = own() ? value() : hex || '';
-      return;
+  wrap.append(ColorPicker.create({
+    value: shownColor(value()),
+    groups: colorGroups(),
+    onBad: badColor,
+    onInput: (color, first) => {
+      commit(() => { target.part[target.key] = color; }, { history: first });
+      changed();
     }
-    commit(() => { target.part[target.key] = code; });
-    text.value = code;
-    const solid = asHex(code);
-    if (solid) picker.value = solid;
-    changed();
-  });
-
-  row.append(picker, text);
-  wrap.append(row);
+  }).element);
   return wrap;
 }
 
-/** Any color as #rrggbb, which is all a color picker takes. */
-function asHex(color) {
-  const context = document.createElement('canvas').getContext('2d');
-  context.fillStyle = color;
-  if (context.fillStyle.startsWith('#')) return context.fillStyle;
-  const [r, g, b] = (context.fillStyle.match(/[\d.]+/g) || []).map(Number);
-  return b === undefined ? null : '#' + [r, g, b].map(part => Math.round(part).toString(16).padStart(2, '0')).join('');
+function badColor() {
+  note('That is not a color code. Use one like <b>#1db954</b>.', 'bad');
+}
+
+/** Colors worth having at hand in the picker: this theme's own, and this cover's. */
+function colorGroups() {
+  const own = colorTargets().map(({ part, key }) => part[key]).filter(value => ColorPicker.parse(value));
+  const cover = TONES.map(([value]) => shownColor(value)).filter(value => ColorPicker.parse(value));
+  return [
+    { label: 'In this theme', colors: [...new Set(own)].slice(0, 16) },
+    { label: 'On this cover', colors: [...new Set(cover)], title: 'It stays this color when the song changes' }
+  ];
 }
 
 /** The colors, for the search: a way in to each one, rather than all of Colors. */
@@ -8056,7 +8182,6 @@ function renderAll() {
   loadUsedFonts();
   renderCards();
   renderIcons();
-  renderProgress();
   renderModules();
   renderProps();
   positionOverlay();
@@ -8765,8 +8890,8 @@ function premadeFeatures(model) {
   if ((model.labels || []).some(label => label.text.includes('{requester}'))) features.push('who requested it');
   if ((model.labels || []).some(label => label.text.includes(QUEUE))) features.push('how many are waiting');
   if (!progress.hidden && progress.style === 'squiggle') features.push('squiggle bar');
-  if (!progress.hidden && progress.style === 'waveform') features.push('waveform bar');
-  if (!progress.hidden && progress.knob) features.push('progress knob');
+  if (!progress.hidden && progress.style === 'waveform') features.push(progress.waveMotion && progress.waveMotion !== 'none' ? 'moving waveform' : 'waveform bar');
+  if (!progress.hidden && progress.knob && !progress.cosmetic) features.push('progress knob');
   if (!art.hidden && art.pixelate) features.push('pixelated art');
   if (!art.hidden && art.spin) features.push('spinning art');
   if (!art.hidden && art.borderWidth && art.borderMode === 'gradient') features.push('gradient ring');
@@ -8774,7 +8899,7 @@ function premadeFeatures(model) {
   else if (model.canvas.dim) features.push('dimmed background');
   if (model.canvas.hidden) features.push('no background panel');
   else if ((model.canvas.inset || []).some(Boolean)) features.push('parts over the panel edge');
-  if ((model.icons || []).length) features.push('icons');
+  if ((model.icons || []).length) features.push(model.icons.some(icon => icon.motion && icon.motion !== 'none') ? 'animated icons' : 'icons');
   if (model.properties.media.mode === 'canvas' && !art.hidden) features.push('Canvas videos');
 
   // Sentence case: the first one starts with a capital, the rest run on.
@@ -9302,7 +9427,7 @@ $('ask').addEventListener('input', event => {
 const SHOWS_AFTER = {
   'Glow color': 'Glow', 'Outline color': 'Outline', 'Shadow angle': 'Drop shadow', 'Shadow blur': 'Drop shadow', 'Shadow color': 'Drop shadow',
   'Border style': 'Border width', 'Border to': 'Border width', 'Fill from': 'Fill style', 'Fill to': 'Fill style', 'Knob color': 'Knob', 'Knob shape': 'Knob',
-  'Wave length': 'Shape', 'Line width': 'Shape', 'Independent corners': 'Corner radius', 'Background': 'Background style', 'Angle': 'Background style',
+  'Wave length': 'Shape', 'Line width': 'Shape', 'Motion speed': 'Motion', 'Track color': 'Just for looks', 'Independent corners': 'Corner radius', 'Background': 'Background style', 'Angle': 'Background style',
   'Gradient from': 'Background style', 'Gradient to': 'Background style'
 };
 const CARD_ONLY = ['Bevel', 'Frost', 'Fill opacity', 'Slant'];
@@ -9507,6 +9632,12 @@ function refillStills() {
 /* ------------------------------------------------- the bar under the widget */
 
 const TIPS = [
+  ['Color picker in the way?', 'Drag it by its top bar. Double-click the bar to put it back.'],
+  ['See-through colors', 'Click a color and drag its second slider, or type a percentage.'],
+  ['Picked the wrong color?', 'Click the left half of the color preview to go back to the one you had.'],
+  ['Icons that move', 'Open Add a widget, press Add on Icon, and pick one under Animated. Others can have a Motion.'],
+  ['Make the waveform dance', 'Click the progress bar, set Shape to A waveform, and pick a Motion.'],
+  ['A bar just for looks', 'Click the progress bar and turn on Just for looks. It stays full, with no knob.'],
   ['Snapping in the way?', 'Hold Ctrl or Shift while you drag, and the part moves freely.'],
   ['Move several at once', 'Drag a box from an empty spot, or Ctrl+click each part. Then drag any of them.'],
   ['Can\'t click a part?', 'Lock the one on top with its padlock. Clicks then go through to what is under it.'],
@@ -9522,6 +9653,142 @@ const TIPS = [
 ];
 const TIPS_SHOWN = 6;
 
+const SAME_FONT = ['Match the other text', 'Open Words to change the font of every line at once.'];
+const HARD_TO_READ = ['Hard to read?', 'Open Effects. Outline gives the letters a hard edge, and Glow a soft one.'];
+
+/**
+ * Three tips for each kind of part, shown while one is picked. The tips above
+ * are still there, after them. Name only settings that kind of part has.
+ */
+const PART_TIPS = {
+  canvas: [
+    ['Soften a busy picture', 'Open Effects and raise Blur and Dim. The text on top stays sharp.'],
+    ['Two colors behind it all', 'Set Background style to Gradient, then pick both ends.'],
+    ['Make room around the edge', 'Raise Panel inset, and parts can hang over the side of the panel.']
+  ],
+  art: [
+    ['Spin it like a record', 'Raise Corner radius until it is round. Then open Effects and raise Spin.'],
+    ['Put it behind the text', 'Make it big, press Ctrl+Shift+[, and raise Blur under Effects.'],
+    ['Rather have a still cover?', 'Some songs play a short video. In Motion, set Album art to Album cover only.']
+  ],
+  title: [
+    ['Long titles can slide', 'Open Words to turn Scroll long text on or off, and to set how fast it goes.'],
+    HARD_TO_READ, SAME_FONT
+  ],
+  artist: [
+    ['Let the title stand out', 'Give the artist a smaller Size, or lower its Opacity under Effects.'],
+    HARD_TO_READ, SAME_FONT
+  ],
+  progress: [
+    ['Make the waveform dance', 'Set Shape to A waveform, and pick a Motion.'],
+    ['A bar just for looks', 'Turn on Just for looks. It stays full, with no knob.'],
+    ['Fade between two colors', 'Set Fill style to Gradient, then pick both ends.']
+  ],
+  elapsed: [
+    ['Show the time left', 'Click the song length and turn on Count down.'],
+    HARD_TO_READ, SAME_FONT
+  ],
+  duration: [
+    ['Show the time left', 'Turn on Count down, and it runs down to zero.'],
+    HARD_TO_READ, SAME_FONT
+  ],
+  next: [
+    ['Only what chat asked for', 'Set Show to Only chat requests.'],
+    ['Room for more?', 'Raise Songs shown. It can list up to 5.'],
+    ['Name who asked', 'Turn on Who asked, and each request says who it is from.']
+  ],
+  icon: [
+    ['Make it move', 'Pick a Motion: pulse, spin, bounce, sway, or float.'],
+    ['Change with every song', 'Click one of the round colors. They come from the album cover.'],
+    ['Want another one?', 'Go back to All parts and press Add beside Icons.']
+  ],
+  card: [
+    ['Turn it into frosted glass', 'Lower Fill opacity, then open Effects and raise Frost.'],
+    ['Slide it under the text', 'Press Ctrl+[ to send it back, or Ctrl+] to bring it forward.'],
+    ['Give it some attitude', 'Open Effects. Slant leans it over, and Bevel gives it a raised edge.']
+  ],
+  requester: [
+    ['Say it your way', 'Type your own words under It says. The viewer\'s name goes where you put it.'],
+    ['Show it, then tuck it away', 'Set When it shows to As their song starts.'],
+    HARD_TO_READ
+  ],
+  queue: [
+    ['Change how the number moves', 'Pick an Animation, then try it with the buttons under it.'],
+    ['Make the number pop', 'Open The number to give it its own font and color.'],
+    ['Nobody waiting?', 'Open The number to choose what it shows then.']
+  ],
+  label: [
+    ['Say anything', 'Type it under Text. It stays the same for every song.'],
+    HARD_TO_READ, SAME_FONT
+  ],
+  group: [
+    ['Change them together', 'Change all of them has what these parts have in common.'],
+    ['Keep the space between them', 'Drag any one of them, and the rest come along.'],
+    ['Picked one too many?', 'Ctrl+click it to take it out again.']
+  ]
+};
+
+/** Which tips go with what is picked, and what to call it. Nothing picked is null. */
+function tipsWanted() {
+  if (state.group.length) return ['group', state.group.length + ' parts'];
+  // Also what is picked when nothing is, so only with its settings open.
+  if (state.selection === 'canvas') return state.partsView === 'detail' ? ['canvas', 'Canvas'] : null;
+  const part = state.selection && selected();
+  if (!part) return null;
+  if (isIcon(part.type)) return ['icon', 'Icon'];
+  if (isCard(part.type)) return ['card', 'Card'];
+  if (isLabel(part.type)) {
+    if (part === requesterLabel()) return ['requester', 'Requested by'];
+    if (part === queueLabel()) return ['queue', 'Requests waiting'];
+    return ['label', 'Label'];
+  }
+  return [part.type, part.type === 'art' ? 'Album art' : MODULE_LABELS[part.type]];
+}
+
+/** Called whenever the panel is: most of the time the same part is still picked. */
+function followTips() {
+  const [kind, name] = tipsWanted() || [null, ''];
+  const pill = $('tips-for');
+  if (pill.textContent !== name) pill.textContent = name;
+  pill.hidden = !kind;
+  if (kind === under.kind) return;
+
+  under.kind = kind;
+  under.fresh = Boolean(kind);
+  for (const part of [pill, pill.previousElementSibling]) {
+    part.classList.remove('glint');
+    void part.offsetWidth;   // or the second glint is the first one, still over
+    part.classList.toggle('glint', under.fresh);
+  }
+  drawTips();
+}
+
+function drawTips() {
+  const own = PART_TIPS[under.kind] || [];
+  // One that is up there already is not said twice.
+  const rest = TIPS.filter(([title]) => !own.some(([other]) => other === title));
+  const main = Array.from({ length: TIPS_SHOWN - own.length }, (_, i) => rest[(under.tips + i) % rest.length]);
+  // Kept for when the tab is opened, if it isn't yet.
+  const glint = under.fresh;
+  if (underShowing('tips')) under.fresh = false;
+
+  $('tips').classList.toggle('for-part', own.length > 0);
+  $('tips').replaceChildren(...[...own, ...main].map(([title, text], i) => {
+    const tip = document.createElement('div');
+    const head = document.createElement('h3');
+    head.textContent = title;
+    if (i >= own.length) tip.className = 'main-tip';
+    else if (glint) {
+      head.className = 'glint';
+      head.style.setProperty('--wait', i * 0.12 + 's');
+    }
+    const body = document.createElement('p');
+    body.textContent = text;
+    tip.append(head, body);
+    return tip;
+  }));
+}
+
 const SHORTCUTS = [
   [['Hold Ctrl'], 'Drag without snapping'],
   [['Ctrl', 'click'], 'Pick several'],
@@ -9533,7 +9800,7 @@ const SHORTCUTS = [
   [['/'], 'Search settings']
 ];
 
-const under = { tab: 'songs', down: false, tips: 0 };
+const under = { tab: 'songs', down: false, tips: 0, kind: null, fresh: false };
 const UNDER_KEY = 'queueify.editor.under';
 
 const underShowing = tab => under.tab === tab && !under.down;
@@ -9559,15 +9826,7 @@ function drawUnder() {
   fold.setAttribute('aria-label', says);
   fold.title = says;
 
-  $('tips').replaceChildren(...TIPS.slice(under.tips, under.tips + TIPS_SHOWN).map(([title, text]) => {
-    const tip = document.createElement('div');
-    const head = document.createElement('h3');
-    head.textContent = title;
-    const body = document.createElement('p');
-    body.textContent = text;
-    tip.append(head, body);
-    return tip;
-  }));
+  drawTips();
 
   // Drawn only while they can be seen, so they may have fallen behind.
   if (songs && state.songsStale) refreshStills();
@@ -9632,8 +9891,9 @@ for (const tab of document.querySelectorAll('.under-tab')) {
 }
 $('btn-under-fold').addEventListener('click', () => setUnder({ down: !under.down }));
 $('btn-more-tips').addEventListener('click', () => {
-  under.tips = (under.tips + TIPS_SHOWN) % TIPS.length;
-  drawUnder();
+  // On by as many as were showing: fewer with a part's own above them.
+  under.tips = (under.tips + document.querySelectorAll('#tips > ' + (under.kind ? '.main-tip' : 'div')).length) % TIPS.length;
+  drawTips();
 });
 
 /* -------------------------------------------------------------- icons */
@@ -9641,6 +9901,9 @@ $('btn-more-tips').addEventListener('click', () => {
 // Matches ICON_LIMIT in services/themeStore.js, which is what actually
 // enforces it - this only stops the button offering what the server refuses.
 const ICON_LIMIT = 12;
+
+// USUAL_SPEED in services/iconMotion.js.
+const ICON_SPEED = 0.3;
 
 // The whole of Lucide, fetched once. Names, keywords and shapes together are
 // small enough over loopback that searching never touches the network.
@@ -9665,7 +9928,8 @@ function learnIcons(icons, { draw = true } = {}) {
 async function loadIcons() {
   if (iconLibrary.loaded) return iconLibrary;
 
-  const { icons } = await api('/api/icons');
+  const { icons, motionCss } = await api('/api/icons');
+  $('icon-motion-style').textContent = motionCss;
   iconLibrary.list = icons;
   for (const icon of icons) iconLibrary.byName.set(icon.name, icon);
   iconLibrary.loaded = true;
@@ -9673,14 +9937,22 @@ async function loadIcons() {
   return iconLibrary;
 }
 
+/**
+ * The shapes to draw an icon with. A motion made for one icon can need its
+ * drawing put another way - see bodyFor() in services/iconMotion.js.
+ */
+function iconShapes(icon, motion) {
+  return motion === 'own' && icon.own ? icon.own.body : icon.body;
+}
+
 /** One icon as inline SVG, drawn in whatever color it inherits. */
-function iconSvg(name, strokeWidth = 2) {
+function iconSvg(name, strokeWidth = 2, motion = 'none') {
   const icon = iconLibrary.byName.get(name);
   if (!icon) return '';
 
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" ' +
     'stroke="currentColor" stroke-width="' + strokeWidth + '" stroke-linecap="round" ' +
-    'stroke-linejoin="round" aria-hidden="true">' + icon.body + '</svg>';
+    'stroke-linejoin="round" aria-hidden="true">' + iconShapes(icon, motion) + '</svg>';
 }
 
 /**
@@ -9698,9 +9970,34 @@ function renderIcons() {
   for (const icon of state.model.icons || []) {
     const el = document.createElement('div');
     el.className = 'icon icon-' + icon.id;
-    el.innerHTML = iconSvg(icon.name, icon.strokeWidth);
+    el.innerHTML = iconSvg(icon.name, icon.strokeWidth, icon.motion);
+    el.dataset.drawn = drawnAs(icon);
     widget.appendChild(el);
   }
+}
+
+/** Which drawing an icon has now: which icon, and whether it is put the way its own motion needs. */
+function drawnAs(icon) {
+  return icon.name + (icon.motion === 'own' ? ' own' : '');
+}
+
+/** How an icon moves. The motion made for that icon comes first, when there is one. */
+function iconMotionFields(target, icons) {
+  const own = icons.map(icon => iconLibrary.byName.get(icon.name)?.own?.label);
+  const label = own.every(Boolean) && (new Set(own).size === 1 ? own[0] : 'Its own');
+  const fields = [field('Motion', selectInput(target, 'motion', [
+    ['none', 'Still'],
+    ...(label ? [['own', label]] : []),
+    ['pulse', 'Pulse'],
+    ['spin', 'Spin'],
+    ['bounce', 'Bounce'],
+    ['sway', 'Sway'],
+    ['float', 'Float']
+  ]))];
+  if (icons.some(icon => icon.motion && icon.motion !== 'none')) {
+    fields.push(field('Motion speed', sliderInput(target, 'motionSpeed', { min: 0.1, max: 3, step: 0.05 })));
+  }
+  return fields;
 }
 
 /**
@@ -9937,38 +10234,32 @@ function renderCards() {
 /* ----------------------------------------------------------- progress */
 
 /**
- * The bars inside the progress box, when the theme asks for a waveform.
+ * What is inside the progress box: nothing much for a plain bar, the lines for
+ * a waveform.
  *
- * The generated theme puts these in its index.html; the preview is one fixed
- * page, so the editor has to build the same markup itself. It only touches the
- * DOM when the shape actually changed - a rebuild on every commit would throw
- * away the element whose width the preview is animating.
+ * It comes from the generator, like the stylesheet it arrives with, so it is
+ * what the theme's page will have. The DOM is only touched when it changed - a
+ * rebuild on every commit would throw away the element whose width the preview
+ * is animating.
  */
-function renderProgress() {
+let barDrawn = '<div class="progress"></div>';
+function renderProgress(bar) {
   const container = document.querySelector('.progress-container');
-  if (!container) return;
-
-  const progress = moduleOf('progress');
-  const wanted = progress.style === 'waveform' ? progress.bars : 0;
-  if (Number(container.dataset.bars) === wanted) return;
+  if (!container || !bar || bar === barDrawn) return;
 
   const width = $('progress') ? $('progress').style.width : '';
+  container.innerHTML = bar;
+  const played = container.querySelector('.progress');
+  played.id = 'progress';
+  played.style.width = width;
+  barDrawn = bar;
 
-  if (!wanted) {
-    container.innerHTML = '<div class="progress" id="progress"></div>';
-  } else {
-    const bars = '<i></i>'.repeat(wanted);
-    container.innerHTML =
-      '<div class="wave track">' + bars + '</div>' +
-      '<div class="progress" id="progress"><div class="wave fill">' + bars + '</div></div>';
-  }
-
-  container.dataset.bars = String(wanted);
-  $('progress').style.width = width;
+  // The same script that moves it on stream.
+  QueueifyWave.start(container);
 }
 
 /**
- * The one icon setting the stylesheet cannot carry.
+ * The icon settings the stylesheet cannot carry.
  *
  * Color, size, rotation and opacity are all CSS, so they arrive with the
  * regenerated stylesheet like everything else. Stroke width is an attribute on
@@ -9977,11 +10268,22 @@ function renderProgress() {
  * model and nothing else. This writes it to the element that is already there,
  * rather than rebuilding it: renderIcons() replaces the DOM node, and doing
  * that mid-drag would drop the drag.
+ *
+ * The other is the shapes. A few motions need the drawing put another way, and
+ * that has to change in the same moment as the stylesheet: the old shapes
+ * under the new rules are a different picture.
  */
 function syncIcons() {
   for (const icon of state.model.icons || []) {
-    const svg = document.querySelector('.icon-' + icon.id + ' > svg');
-    if (svg) svg.setAttribute('stroke-width', icon.strokeWidth);
+    const el = document.querySelector('.icon-' + icon.id);
+    const svg = el && el.querySelector(':scope > svg');
+    if (!svg) continue;
+    svg.setAttribute('stroke-width', icon.strokeWidth);
+
+    const shapes = iconLibrary.byName.get(icon.name);
+    if (!shapes || el.dataset.drawn === drawnAs(icon)) continue;
+    svg.innerHTML = iconShapes(shapes, icon.motion);
+    el.dataset.drawn = drawnAs(icon);
   }
 }
 
@@ -10065,14 +10367,45 @@ function setShowAll(all) {
   button.textContent = all ? 'Show fewer' : 'Show all icons';
 }
 
+/** The icons that move, which come before the rest. */
+function animatedMatches(query) {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return iconLibrary.list.filter(icon => icon.own).filter(icon => {
+    const said = [icon.name, icon.own.label, icon.own.words, ...icon.tags, 'animated animation moving motion'].join(' ').toLowerCase();
+    return words.every(word => said.includes(word));
+  }).sort((a, b) => a.own.order - b.own.order);
+}
+
+function drawAnimated(host, found) {
+  const heading = document.createElement('h3');
+  heading.className = 'icon-group';
+  heading.textContent = 'Animated';
+  const grid = document.createElement('div');
+  grid.className = 'icon-grid animated';
+
+  for (const icon of found) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-choice moves-' + icon.name;
+    button.title = iconTitle(icon.name) + ', animated';
+    button.innerHTML = iconSvg(icon.name, 2, 'own') + '<span>' + escapeHtml(icon.own.label) + '</span>';
+    button.addEventListener('click', () => addIcon(icon.name, 'own'));
+    grid.appendChild(button);
+  }
+  host.append(heading, grid);
+}
+
 function drawIconResults() {
   const host = $('icon-results');
+  const moving = animatedMatches(picker.query);
   const found = iconMatches(picker.query, picker.all);
   const total = picker.query.trim() ? iconMatches(picker.query, true).length : iconLibrary.list.length;
 
   host.innerHTML = '';
   // A newer search stops an older one still being drawn.
   const drawing = ++picker.drawing;
+
+  if (moving.length) drawAnimated(host, moving);
 
   $('icon-count').textContent = !found.length ? ''
     : picker.all ? `${found.length.toLocaleString()} ${picker.query.trim() ? 'matches' : 'icons'}`
@@ -10081,11 +10414,20 @@ function drawIconResults() {
         : 'A few for a music overlay. Search, or show all of them.';
 
   if (!found.length) {
-    host.innerHTML = '<p class="list-empty">No icon matches that. Try a plainer word - ' +
-      'the icons are named in English.</p>';
+    if (!moving.length) {
+      host.innerHTML = '<p class="list-empty">No icon matches that. Try a plainer word - ' +
+        'the icons are named in English.</p>';
+    }
     return;
   }
 
+  if (moving.length) {
+    const heading = document.createElement('h3');
+    heading.className = 'icon-group';
+    heading.textContent = 'Still';
+    heading.title = 'Any icon can move: add it, then pick a Motion';
+    host.appendChild(heading);
+  }
   const grid = document.createElement('div');
   grid.className = 'icon-grid';
   host.appendChild(grid);
@@ -10116,11 +10458,11 @@ function drawIconResults() {
 }
 
 /** Drops a new icon on the canvas, selected and ready to be dragged. */
-function addIcon(name) {
+function addIcon(name, motion = 'none') {
   const icons = state.model.icons || (state.model.icons = []);
   if (icons.length >= ICON_LIMIT) return;
 
-  commit(() => putIcon(name));
+  commit(() => putIcon(name, motion));
 
   closeIconPicker();
   select('icon:i' + (icons.length - 1));
@@ -10128,7 +10470,7 @@ function addIcon(name) {
   note(iconTitle(name) + ' added. Drag it where you want it.', 'good');
 }
 
-function putIcon(name) {
+function putIcon(name, motion = 'none') {
   const icons = state.model.icons || (state.model.icons = []);
   const canvas = state.model.canvas;
 
@@ -10142,7 +10484,8 @@ function putIcon(name) {
     w: 32, h: 32,
     color: wordsColor() || 'var(--album-light)',
     strokeWidth: 2, rotate: 0, opacity: 1, hidden: false,
-    shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)'
+    shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)',
+    motion, motionSpeed: ICON_SPEED
   });
   stackNew(icons[icons.length - 1]);
 }

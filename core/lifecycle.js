@@ -7,8 +7,11 @@
  * hands its shutdown in here and the updater asks for it by code.
  *
  * Before main() has registered anything (the bot still waiting on first-time
- * setup), a stop is a short wait for pending writes and a plain exit.
+ * setup), a stop is a wait for pending writes and a plain exit.
  */
+
+// Closing must never hang on a disk that has stopped answering.
+const SAVE_TIMEOUT_MS = 5000;
 
 let shutdownHandler = null;
 let stopping = false;
@@ -26,13 +29,35 @@ async function stop(code = 0) {
         return;
     }
 
-    // core/state.js debounces its writes by ~100ms.
-    await new Promise(resolve => setTimeout(resolve, 250));
+    await saved();
     process.exit(code);
+}
+
+/**
+ * Resolves once what was changed last is on the disk, or after a few seconds
+ * if that never happens. It used to be a fixed quarter of a second, which a
+ * busy computer can need more than.
+ */
+async function saved(timeoutMs = SAVE_TIMEOUT_MS) {
+    // Only when something loaded them: loading them here would read every
+    // file just to close.
+    const loaded = file => require.cache[require.resolve(file)]?.exports;
+    const writes = [
+        loaded('./state')?.saved?.(),
+        loaded('../services/history')?.flush?.(),
+        loaded('../services/perks')?.flush?.()
+    ].map(write => Promise.resolve(write).catch(() => {}));
+
+    let timer;
+    await Promise.race([
+        Promise.all(writes),
+        new Promise(resolve => { timer = setTimeout(resolve, timeoutMs); })
+    ]);
+    clearTimeout(timer);
 }
 
 function isStopping() {
     return stopping;
 }
 
-module.exports = { onShutdown, stop, isStopping };
+module.exports = { onShutdown, stop, saved, isStopping };

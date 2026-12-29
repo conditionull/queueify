@@ -31,6 +31,8 @@ const FEED_TIMEOUT_MS = 10000;
 // dashboard on "Downloading" forever over a dead connection.
 const STALL_TIMEOUT_MS = Number(process.env.QUEUEIFY_UPDATE_STALL_MS) || 30000;
 const BACKUPS_KEPT = 3;
+// Far over any release, for a file whose size the release does not state.
+const LARGEST_UNSIZED = 500 * 1024 * 1024;
 
 let feedCache = null;
 let install = { phase: 'idle' };
@@ -220,6 +222,8 @@ async function download(feed, file, onProgress) {
 
     const hash = crypto.createHash('sha256');
     let received = 0;
+    let expected = feed.size || 0;
+    const limit = feed.size || LARGEST_UNSIZED;
     // A file handle rather than a write stream: a full disk then rejects the
     // write in front of us, instead of surfacing as an 'error' event that
     // nothing is listening for - which would take the whole bot down.
@@ -228,15 +232,17 @@ async function download(feed, file, onProgress) {
     try {
         const res = await fetch(feed.url, { signal: controller.signal });
         if (!res.ok || !res.body) throw new UpdateError(`The download failed (GitHub answered ${res.status}).`, 'download_failed');
+        // The installer is listed with a checksum and no size.
+        expected ||= Number(res.headers.get('content-length')) || 0;
 
         for await (const chunk of res.body) {
             keepAlive();
             received += chunk.length;
             // A server sending more than it promised is not sending this file.
-            if (received > feed.size) throw new UpdateError('The download was larger than the release says it is.', 'bad_download');
+            if (received > limit) throw new UpdateError('The download was larger than the release says it is.', 'bad_download');
             hash.update(chunk);
             await out.write(chunk);
-            onProgress(received, feed.size);
+            onProgress(received, expected);
         }
     } catch (err) {
         if (err instanceof UpdateError) throw err;
@@ -247,7 +253,7 @@ async function download(feed, file, onProgress) {
         await out.close().catch(() => {});
     }
 
-    if (received !== feed.size) {
+    if (feed.size && received !== feed.size) {
         throw new UpdateError('The download stopped partway. Check your connection and try again.', 'download_failed');
     }
     if (hash.digest('hex') !== feed.sha256) {
@@ -478,6 +484,9 @@ module.exports = {
     readFeed,
     compareVersions,
     backupData,
+    download,
+    UpdateError,
+    currentVersion,
     verifyUnpacked,
     tarCommand,
     resetForTests

@@ -6,7 +6,7 @@
   ],
   "order": 30,
   "model": {
-    "version": 12,
+    "version": 13,
     "label": "Stacked",
     "canvas": {
       "width": 300,
@@ -124,6 +124,9 @@
         "bars": 48,
         "barGap": 2,
         "seed": 1,
+        "waveMotion": "none",
+        "waveSpeed": 1,
+        "cosmetic": false,
         "fillMode": "solid",
         "fillTo": "var(--album-light)",
         "waveLength": 22,

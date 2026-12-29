@@ -5,6 +5,40 @@ What has changed in Queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 45.2.0
+
+### Added
+
+- **A new color picker in the theme editor.** It looks the same in every browser
+  - Every color can be see-through. Use the second slider, or type a percentage
+  - The colors in your theme, on the cover, and used lately are one click away
+  - Click the left half of the color preview to go back to the color it was
+  - Drag it by its top bar to move it. Double-click the bar to put it back
+- **Add another icon, card, or label from the Parts list.** Press **Add** beside its heading
+- **Animated icons.** In the theme editor, open **Parts → Add a widget** and press **Add** on
+  **Icon**. The ones that move are at the top
+  - There are volume bars, an equalizer, a speaker, a spinning record, a heartbeat, and more
+  - Any other icon can move too. Click it and pick a **Motion**: pulse, spin, bounce, sway, or float
+  - **Motion speed** makes it faster or slower
+  - Icons stop moving when the song is paused
+- **The waveform progress bar can move.** Click the bar, set **Shape** to **A waveform**, and pick a
+  **Motion**: dance or ripple
+  - **Motion speed** makes it faster or slower
+  - It stops moving when the song is paused
+- **The progress bar can be just for looks.** Click the bar and turn on **Just for looks**. All of it is
+  filled, and it stops showing how far the song is
+- **Tips for the part you click.** Click anything on your widget, then open **Tips** under the preview
+- **New Help answers for all of this.** Ask in **Help**
+- **Git users can move to the desktop version in one click, on Windows.** It's optional. In the
+  dashboard, press **Switch to desktop**, or **Stay on git** to hide it
+  - It installs the desktop version and brings your logins, settings, themes, and stats along
+  - If the desktop version already has data, you choose which to keep. The other is set aside
+  - Your git folder stays as it is. If anything goes wrong, it starts again from there
+
+### Fixed
+
+- **Closing Queueify waits for your last change to be saved.** On a busy computer it could be lost
+
 ## 45.1.0
 
 ### Added

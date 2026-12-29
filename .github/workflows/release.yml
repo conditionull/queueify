@@ -153,6 +153,11 @@ jobs:
           node release/verify.js --platform windows-x64 --folder $dir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # Somebody's logins and stats are moved by this, so it is done for real,
+      # with this installer, before anybody is offered it.
+      - name: Move from a git copy to the desktop version
+        run: node release/verify-switch.js --setup dist/Queueify-Setup.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: installer

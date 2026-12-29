@@ -2,6 +2,11 @@ const fs = require('fs');
 const fsPromises = require('fs/promises');
 const path = require('path');
 
+const iconMotion = require('./iconMotion');
+// The waveform's shape comes from the script that moves it, so the still
+// drawing and the moving one are the same lines.
+const wave = require('../widget/public/wave');
+
 /**
  * Themes made in the visual editor.
  *
@@ -98,7 +103,12 @@ const THEMES_DIR = THEME_DIRS[0];
 // different from the words around it - null is the same as them. Nothing is
 // emitted for a label without {queue}, so a version 11 theme generates the
 // same page and stylesheet.
-const MODEL_VERSION = 12;
+//
+// 13 let icons move, `motion` and `motionSpeed`, and the lines of a waveform,
+// `waveMotion` and `waveSpeed`. Both fall back to 'none'. It also let the
+// progress bar be decoration, `cosmetic`, which falls back to off. So a version
+// 12 theme stays as it was, with the same page and stylesheet.
+const MODEL_VERSION = 13;
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,30}$/;
 
 // The modules the widget runtime knows how to fill. They are always present in
@@ -216,8 +226,14 @@ function shapesIn(file) {
 /** The icons a theme uses, with their shapes, for drawing just that theme. */
 function iconsOf(model) {
     return [...new Set((model.icons || []).map(icon => icon.name))]
-        .map(name => ({ name, body: iconBody(name) }))
+        .map(name => withOwnMotion({ name, body: iconBody(name) }))
         .filter(icon => icon.body);
+}
+
+/** `own` too, for an icon with a motion made for it: what the editor calls it and draws it with. */
+function withOwnMotion(icon) {
+    const own = iconMotion.describe(icon.name, icon.body);
+    return own ? { ...icon, own } : icon;
 }
 
 /**
@@ -237,7 +253,7 @@ async function iconLibrary() {
     };
     await Promise.all(Array.from({ length: 16 }, read));
 
-    return catalog.map(icon => ({ ...icon, body: iconBodyCache.get(icon.name) })).filter(icon => icon.body);
+    return catalog.map(icon => withOwnMotion({ ...icon, body: iconBodyCache.get(icon.name) })).filter(icon => icon.body);
 }
 
 /** The names and keywords the editor's picker searches over. */
@@ -550,6 +566,10 @@ function defaultModule(type) {
                 // A plain bar, as it always was. The waveform is something you
                 // go and choose, and it wants a taller box than 6px.
                 style: 'bar', bars: 48, barGap: 2, seed: 1,
+                // A waveform is still until it is told to move.
+                waveMotion: 'none', waveSpeed: 1,
+                // Only decoration: all of it filled, whatever the song is up to.
+                cosmetic: false,
                 fillMode: 'solid', fillTo: 'var(--album-light)',
                 // The squiggle: how long one wave is, and how thick its line.
                 waveLength: 22, lineWidth: 3,
@@ -651,7 +671,8 @@ function defaultIcon(name) {
     return {
         id: '', name, x: 24, y: 24, w: 32, h: 32,
         color: 'var(--album-light)', strokeWidth: 2, rotate: 0, opacity: 1, hidden: false,
-        shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)'
+        shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)',
+        motion: 'none', motionSpeed: iconMotion.USUAL_SPEED
     };
 }
 
@@ -704,7 +725,11 @@ function normalizeIcons(raw, canvas) {
             shadow: Math.round(number(item.shadow, fallback.shadow, 0, 40)),
             shadowAngle: Math.round(number(item.shadowAngle, fallback.shadowAngle, 0, 360)),
             shadowBlur: Math.round(number(item.shadowBlur, fallback.shadowBlur, 0, 40)),
-            shadowColor: color(item.shadowColor, fallback.shadowColor)
+            shadowColor: color(item.shadowColor, fallback.shadowColor),
+            // See iconMotion.js. 'own' is only there for the icons that have a
+            // motion made for them, so anything else asking for it stays still.
+            motion: pick(item.motion, iconMotion.motionsFor(name), fallback.motion),
+            motionSpeed: Math.round(number(item.motionSpeed, fallback.motionSpeed, 0.1, 3) * 100) / 100
         });
     }
 
@@ -1027,6 +1052,10 @@ function normalizeModel(input, { label } = {}) {
                 // storing them instead would be storing a derived value, and
                 // one that changes length the moment the bar count does.
                 seed: Math.round(number(module.seed, fallback.seed, 1, 9999)),
+                // See widget/public/wave.js, which moves it.
+                waveMotion: pick(module.waveMotion, ['none', ...wave.MOTIONS], fallback.waveMotion),
+                waveSpeed: Math.round(number(module.waveSpeed, fallback.waveSpeed, 0.25, 3) * 100) / 100,
+                cosmetic: Boolean(module.cosmetic),
                 fillMode: pick(module.fillMode, ['solid', 'gradient'], fallback.fillMode),
                 fillTo: color(module.fillTo, fallback.fillTo),
                 waveLength: Math.round(number(module.waveLength, fallback.waveLength, 8, 80)),
@@ -1472,7 +1501,7 @@ ${box(icon)}
 }
 
 ${rules}
-`;
+${iconMotion.motionRules(icons.filter(icon => !icon.hidden).map(icon => ({ ...icon, selector: '.icon-' + icon.id })))}`;
 }
 
 /**
@@ -1650,7 +1679,7 @@ function extraMarkup(model) {
         (art.blur && !art.hidden ? `
         <div class="art-blur"></div>` : '') +
         nextMarkup(moduleOf(model, 'next')) +
-        (progress.knob ? `
+        (hasKnob(progress) ? `
         <div class="progress-knob"></div>` : '') +
         fxMarkup(art);
 }
@@ -1660,10 +1689,12 @@ function extraMarkup(model) {
  *
  * A plain bar needs nothing: app.js widens `.progress` and that is the bar. A
  * waveform needs the bars themselves, twice - once for the track and once for
- * the played part that `.progress` clips.
+ * the played part that `.progress` clips. One that moves is two drawings
+ * instead, see movingWaveMarkup().
  */
-function progressMarkup(progress) {
+function progressMarkup(progress, shown = true) {
     if (progress.style !== 'waveform') return '<div class="progress"></div>';
+    if (progress.waveMotion !== 'none') return movingWaveMarkup(progress, shown);
 
     const bars = '<i></i>'.repeat(progress.bars);
 
@@ -1671,10 +1702,51 @@ function progressMarkup(progress) {
             <div class="progress"><div class="wave fill">${bars}</div></div>`;
 }
 
+/** The progress bar's insides for this theme. Nothing moves in a bar nobody sees. */
+function barMarkup(model) {
+    return progressMarkup(moduleOf(model, 'progress'), waveShows(model));
+}
+
+function waveShows(model) {
+    return !moduleOf(model, 'progress').hidden && model.properties.showProgress;
+}
+
+/** Whether a theme's page needs wave.js. */
+function waveMoves(model) {
+    const progress = moduleOf(model, 'progress');
+    return progress.style === 'waveform' && progress.waveMotion !== 'none' && waveShows(model);
+}
+
+/**
+ * A waveform that moves: each row is one shape, which wave.js redraws.
+ *
+ * What is written here is the waveform at rest, line for line what the still
+ * one draws. So it is right before the script runs, and in the theme pictures,
+ * which run none.
+ */
+function movingWaveMarkup(progress, shown) {
+    const size = { width: progress.w, height: progress.h, gap: progress.barGap, radius: Math.min(progress.radius, 6) };
+    const shape = wave.path(wave.heights(progress.bars, progress.seed), size);
+    const box = `viewBox="0 0 ${size.width} ${size.height}" preserveAspectRatio="none" aria-hidden="true"`;
+    const moves = shown
+        ? ` data-motion="${progress.waveMotion}" data-speed="${progress.waveSpeed}" data-bars="${progress.bars}"` +
+          ` data-seed="${progress.seed}" data-gap="${size.gap}" data-radius="${size.radius}"`
+        : '';
+    // Across the whole bar and not each line, like the still one's slices.
+    const gradient = progress.fillMode === 'gradient'
+        ? `<linearGradient id="qf-wave-fill" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${size.width}" y2="0">` +
+          '<stop offset="0"/><stop offset="1"/></linearGradient>'
+        : '';
+
+    return `<svg class="wave track" ${box}${moves}><path d="${shape}"/></svg>
+            <div class="progress"><svg class="wave fill" ${box}>${gradient}` +
+        `<path${gradient ? ' fill="url(#qf-wave-fill)"' : ''} d="${shape}"/></svg></div>`;
+}
+
 /** The icon elements, with Lucide's shapes inlined so nothing is fetched. */
 function iconMarkup(icons) {
     return icons.map(icon => {
-        const body = iconBody(icon.name);
+        const body = iconMotion.bodyFor(icon, iconBody(icon.name));
         if (!body) return '';
 
         return `
@@ -1684,53 +1756,6 @@ function iconMarkup(icons) {
             `stroke-linecap="round" stroke-linejoin="round">${body}</svg>
         </div>`;
     }).join('');
-}
-
-/**
- * The bar heights of a waveform, as fractions of the box.
- *
- * Deterministic, and deliberately so: the same theme has to generate the same
- * waveform every time it is saved. `Math.random` would reshape somebody's
- * design every time they touched anything else in it.
- *
- * It is not flat noise either. Pure random heights read as a bar chart; a
- * waveform has loud passages and quiet ones. So a slow swell decides roughly
- * how tall this stretch is and the noise varies each bar within it, which is
- * what gives the clusters and the occasional spike.
- */
-function waveHeights(count, seed) {
-    // A small integer hash. Enough for a shape nobody can see the pattern in,
-    // and short enough to read.
-    let state = (seed * 2654435761) >>> 0;
-    const random = () => {
-        state = (state * 1664525 + 1013904223) >>> 0;
-        return state / 4294967296;
-    };
-
-    // Two swells at unrelated speeds, so the loud stretches do not arrive on
-    // a beat you can count.
-    const phase = random() * Math.PI * 2;
-    const slow = 2.1 + random() * 1.7;
-    const fast = 6.3 + random() * 3.1;
-
-    const heights = [];
-
-    for (let i = 0; i < count; i += 1) {
-        const at = i / Math.max(1, count - 1);
-        const swell =
-            0.5 + 0.32 * Math.sin(at * slow * Math.PI * 2 + phase)
-                + 0.18 * Math.sin(at * fast * Math.PI * 2 + phase * 1.7);
-
-        // Weighted towards the swell so neighbors stay related, with enough
-        // per-bar noise that no two bars in a run are the same height.
-        const unit = Math.min(1, Math.max(0, swell * 0.62 + random() * 0.38));
-
-        // Never a bar with no height at all - the reference waveform has short
-        // bars, not gaps.
-        heights.push(Math.round((0.18 + unit * 0.82) * 100) / 100);
-    }
-
-    return heights;
 }
 
 /**
@@ -1783,12 +1808,16 @@ function squiggleMask(progress) {
 function progressRules(progress) {
     if (progress.style === 'squiggle') return squiggleRules(progress);
 
+    // The radius of a waveform rounds its lines. Rounding the box as well cuts
+    // into the first and last of them, which shows once they grow tall.
+    const moving = progress.style === 'waveform' && progress.waveMotion !== 'none';
+
     const container = `.progress-container {
     position: absolute;
 ${box(progress)}
     z-index: 2;
     background: ${progress.style === 'waveform' ? 'transparent' : progress.trackColor};
-    border-radius: ${radiusCss(progress)};
+    border-radius: ${moving ? 0 : radiusCss(progress)};
     overflow: hidden;
     ${progress.hidden ? 'display: none;' : ''}
 }`;
@@ -1805,7 +1834,10 @@ ${box(progress)}
 }`;
     }
 
-    const heights = waveHeights(progress.bars, progress.seed);
+    if (moving) return `${container}
+${movingWaveRules(progress)}`;
+
+    const heights = wave.heights(progress.bars, progress.seed);
 
     // One rule per bar, on both rows at once. The bars are centered on the
     // midline, the way a waveform is drawn.
@@ -1859,6 +1891,46 @@ ${box(progress)}
 .wave.fill > i { ${fillRules(progress)} }
 
 ${bands}${slices}`;
+}
+
+/**
+ * The rules for a waveform that moves. The lines are in the markup, so this
+ * is only where the two rows go and what color they are.
+ */
+function movingWaveRules(progress) {
+    const fill = progress.fillMode === 'gradient'
+        ? `.wave.fill stop { stop-color: ${progress.fillColor}; }
+.wave.fill stop + stop { stop-color: ${progress.fillTo}; }`
+        : `.wave.fill path { fill: ${progress.fillColor}; }`;
+
+    return `
+.progress {
+    position: relative;
+    width: 0%;
+    height: 100%;
+    overflow: hidden;
+    transition: width .25s linear;
+}
+
+/* The same waveform twice: the track underneath, the played part clipped
+   over the top of it. wave.js moves the two together. */
+
+.wave {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.wave.fill {
+    width: ${progress.w}px;
+}
+
+.wave.track path { fill: ${progress.trackColor}; }
+${fill}`;
 }
 
 /**
@@ -1927,8 +1999,12 @@ ${box(progress)}
  * how far through the song it is into --progress, 0 to 1, and this turns it
  * into a position along the bar.
  */
+function hasKnob(progress) {
+    return progress.knob > 0 && !progress.cosmetic;
+}
+
 function knobRules(progress) {
-    if (!progress.knob) return '';
+    if (!hasKnob(progress)) return '';
 
     const size = progress.knob;
 
@@ -2178,6 +2254,28 @@ ${box(inner)}
 `;
 }
 
+/**
+ * A progress bar that is only decoration: the played part is all of it, in
+ * any shape, and there is no knob.
+ *
+ * app.js writes how far the song is as an inline width, which only !important
+ * can beat. The track goes too. Under the fill it would still show as a thin
+ * edge round every curve, and through a see-through color.
+ */
+function cosmeticRules(progress) {
+    if (!progress.cosmetic) return '';
+
+    return `
+
+/* Only decoration: it does not show how far the song is */
+
+.progress { width: 100% !important; transition: none; }
+${progress.style === 'waveform' ? '.wave.track { display: none; }'
+        : progress.style === 'squiggle' ? '.progress-container::before { display: none; }'
+            : '.progress-container { background: transparent; }'}
+`;
+}
+
 function spinRules(art) {
     if (!art.spin) return '';
 
@@ -2338,7 +2436,7 @@ ${textRules('.duration-wrapper', duration)}
     50%, 80% { transform: translateX(calc(-1 * var(--artist-distance, 0px))); }
     100% { transform: translateX(0); }
 }
-${fadeRules(model)}${iconRules(model.icons || [])}${cardRules(model.cards || [])}${labelRules(model.labels || [])}${nextRules(moduleOf(model, 'next') || defaultModule('next'))}${knobRules(progress)}${spinRules(art)}${artBlurRules(art)}${transitionRules(model)}${stackRules(model)}`;
+${fadeRules(model)}${iconRules(model.icons || [])}${cardRules(model.cards || [])}${labelRules(model.labels || [])}${nextRules(moduleOf(model, 'next') || defaultModule('next'))}${knobRules(progress)}${cosmeticRules(progress)}${spinRules(art)}${artBlurRules(art)}${transitionRules(model)}${stackRules(model)}`;
 }
 
 /**
@@ -2872,7 +2970,7 @@ function stackRules(model) {
     const rules = order.map(key => `${stackSelector(key)} { z-index: ${z.get(key)}; }`);
 
     if (model.canvas.blur || model.canvas.dim) rules.push(`.widget::after { z-index: ${z.get('art') + 1}; }`);
-    if (moduleOf(model, 'progress').knob) rules.push(`.progress-knob { z-index: ${z.get('progress') + 1}; }`);
+    if (hasKnob(moduleOf(model, 'progress'))) rules.push(`.progress-knob { z-index: ${z.get('progress') + 1}; }`);
     const art = moduleOf(model, 'art');
     if (art.blur && !art.hidden) rules.push(`.art-blur { z-index: ${z.get('art') + 1}; }`);
 
@@ -2925,7 +3023,7 @@ function generateHtml(name, model) {
         </div>
 
         <div class="progress-container">
-            ${progressMarkup(model ? moduleOf(model, 'progress') : defaultModule('progress'))}
+            ${model ? barMarkup(model) : progressMarkup(defaultModule('progress'))}
         </div>
 
         <div class="elapsed-wrapper">
@@ -2937,7 +3035,8 @@ function generateHtml(name, model) {
         </div>${iconMarkup(model ? model.icons || [] : [])}${model ? extraMarkup(model) : ''}
     </div>
 ${model && (model.labels || []).some(counts) ? `
-    <script src="/count.js"></script>` : ''}
+    <script src="/count.js"></script>` : ''}${model && waveMoves(model) ? `
+    <script src="/wave.js"></script>` : ''}
     <script src="/app.js"></script>
 </body>
 
@@ -2956,6 +3055,7 @@ function previewHtml(model) {
         .replace('<link id="theme" rel="stylesheet" href="/themes/preview/style.css">',
             '<style>html, body { margin: 0; background: transparent; overflow: hidden; }\n' + generateCss(model) + '</style>')
         .replace('\n    <script src="/count.js"></script>', '')
+        .replace('\n    <script src="/wave.js"></script>', '')
         .replace('\n    <script src="/app.js"></script>\n', '\n');
 }
 
@@ -3393,6 +3493,7 @@ module.exports = {
     generateCss,
     generateHtml,
     extraMarkup,
+    barMarkup,
     previewHtml,
     iconCatalog,
     iconBody,

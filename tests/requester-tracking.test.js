@@ -485,7 +485,7 @@ test('restarting the bot mid-song keeps the name', async () => {
     fake.startNext();
     await playFor(state, 60000);
 
-    await new Promise(resolve => setTimeout(resolve, 250));
+    await state.saved();
     state = boot(state.dataDir);
     fake.advance(20000);
 
@@ -505,7 +505,7 @@ test('after a long blind spot, the playlist playing a requested song again is no
 
     // Queueify is down while Ada's finishes, p2 plays, and the playlist's own
     // copy of the same song gets 40 seconds in.
-    await new Promise(resolve => setTimeout(resolve, 250));
+    await state.saved();
     fake.advance(150000 + 180000 + 40000);
     state = boot(state.dataDir);
 

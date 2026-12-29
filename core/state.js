@@ -111,6 +111,15 @@ function saveJSON(file, value) {
     scheduleWrite(file, value);
 }
 
+/**
+ * Resolves once everything asked to be saved is on the disk. A fixed wait is
+ * a guess that a busy computer gets wrong.
+ */
+async function saved() {
+    while (pendingTimers.size) await new Promise(resolve => setTimeout(resolve, 20));
+    await Promise.all(writeChains.values());
+}
+
 function normalizePendingItem(item) {
     return {
         id: item.id,
@@ -681,6 +690,8 @@ const state = {
     widgetPositions: settings.widgetPositions ?? {},
     // What the widget plays when a viewer's song starts. See services/perks.js.
     perks: normalizePerks(settings.perks),
+
+    saved,
 
     saveBlacklist() {
         saveJSON(BLACKLIST_FILE, {

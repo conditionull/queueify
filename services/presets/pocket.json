@@ -7,7 +7,7 @@
   ],
   "order": 50,
   "model": {
-    "version": 12,
+    "version": 13,
     "label": "Pocket",
     "canvas": {
       "width": 680,
@@ -125,6 +125,9 @@
         "bars": 48,
         "barGap": 2,
         "seed": 1,
+        "waveMotion": "none",
+        "waveSpeed": 1,
+        "cosmetic": false,
         "fillMode": "solid",
         "fillTo": "var(--album-light)",
         "waveLength": 22,
@@ -242,7 +245,9 @@
         "shadow": 0,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "rgba(0,0,0,0.55)"
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "motion": "none",
+        "motionSpeed": 0.3
       },
       {
         "id": "i1",
@@ -261,7 +266,9 @@
         "shadow": 0,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "rgba(0,0,0,0.55)"
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "motion": "none",
+        "motionSpeed": 0.3
       },
       {
         "id": "i2",
@@ -280,7 +287,9 @@
         "shadow": 0,
         "shadowAngle": 135,
         "shadowBlur": 0,
-        "shadowColor": "rgba(0,0,0,0.55)"
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "motion": "none",
+        "motionSpeed": 0.3
       }
     ],
     "cards": [

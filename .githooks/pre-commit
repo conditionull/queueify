@@ -1,9 +1,44 @@
 #!/bin/sh
 # Every commit to main is a release, and most people who run Queueify never
-# see git: they get the download. So before a commit lands, build this
-# computer's download and start it the way they would - unpacked into a
-# folder with a space and an accent in its name, opened with Queueify.bat
-# (or the Mac or Linux script) - and stop the commit if it doesn't come up.
+# see git: they get the download. So before a commit lands, run the tests, and
+# build this computer's download and start it the way they would - unpacked
+# into a folder with a space and an accent in its name, opened with
+# Queueify.bat (or the Mac or Linux script) - and stop the commit if a test
+# fails or it doesn't come up.
 #
-# Takes about a minute. Turned on with: git config core.hooksPath .githooks
-exec npm run --silent release:check
+# The two run at the same time, and take a minute or two. Turned on with:
+# git config core.hooksPath .githooks
+
+log=$(mktemp) || exit 1
+trap 'rm -f "$log"' EXIT
+
+echo "Running the tests and checking the download. This takes a minute or two."
+
+# Git points a hook at the commit being made through the environment. The
+# tests get none of that, so git run by one can only ever mean its own folder.
+(unset $(git rev-parse --local-env-vars); exec npm test) > "$log" 2>&1 &
+tests=$!
+
+npm run --silent release:check
+download=$?
+
+wait "$tests"
+tested=$?
+
+if [ "$tested" -ne 0 ]; then
+  echo
+  # Only what failed: the whole run is over a thousand lines.
+  if grep -q 'failing tests:' "$log"; then
+    sed -n '/failing tests:/,$p' "$log"
+  else
+    tail -n 40 "$log"
+  fi
+  echo "The tests failed, so nothing was committed. Run npm test to see all of it."
+else
+  echo "All tests pass."
+fi
+if [ "$download" -ne 0 ]; then
+  echo "The download is broken, so nothing was committed."
+fi
+
+[ "$tested" -eq 0 ] && [ "$download" -eq 0 ]

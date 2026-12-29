@@ -100,8 +100,18 @@ accent, starts it with the script they double-click (`Queueify.bat`,
 right version. The release workflow runs it for every package on its own OS,
 and on the installed copy, before publishing anything. The pre-commit hook
 (`.githooks/pre-commit`, on with `git config core.hooksPath .githooks`) runs
-`npm run release:check` first. A failing check means a broken download: fix it,
-don't skip it.
+`npm test` and `npm run release:check` first. A failing check means a bug or a
+broken download: fix it, don't skip it.
+
+**Moving from git to the desktop version never risks the git copy.**
+`services/desktopSwitch.js` downloads and installs while the git copy runs;
+`services/switchHandoff.js` is its own program that copies `data/`, starts the
+desktop version, and puts everything back if it doesn't answer. Data the
+desktop version already had is set aside, never deleted. It is only offered
+when the release is as new as the git copy. `node release/verify-switch.js`
+rehearses it for real in a temp folder; the release workflow does that with
+the real installer. Never point a test at `%LOCALAPPDATA%\Programs\Queueify`:
+set `QUEUEIFY_SWITCH_DIR`.
 
 **The logo is the docs site's.** The wordmark is live text in Bricolage
 Grotesque 750, width 86: `.qf-wordmark` on the site, `.d-wordmark` in

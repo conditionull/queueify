@@ -238,8 +238,15 @@
 
   /* The update banner: what is new, one button, and a bar while it works. */
   .update-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
-  .update-actions button { margin-top: 0; }
+  .banner .update-actions button { margin-top: 0; }
   .update-hint { font-size: 13px; color: var(--ui-text-muted); }
+  .switch-keep { display: grid; gap: 4px; margin: 12px 0 0; padding: 0; border: 0; }
+  .switch-keep legend { padding: 0; margin-bottom: 4px; font-weight: 600; color: var(--ui-text-highlighted); }
+  .switch-keep label { display: flex; align-items: baseline; gap: 9px; margin: 0; padding: 5px 0; font-size: 15px; font-weight: 400; color: var(--ui-text); cursor: pointer; }
+  .switch-keep input { width: auto; margin: 0; flex: none; accent-color: var(--ui-primary-strong); }
+  /* A folder can be longer than the card. */
+  #switch-banner code, #update-banner .folders code { white-space: normal; overflow-wrap: anywhere; }
+  .banner .folders { margin: 8px 0 0; }
   .update-changes { margin-top: 10px; }
   /* .banner strong is a heading; in a changelog entry it is only bold. */
   .banner .update-changes strong { display: inline; margin: 0; font-size: inherit; }
@@ -606,6 +613,7 @@
     <div class="pane-inner">
       <div id="banner" class="hidden"></div>
       <div id="update-banner" class="hidden" aria-live="polite"></div>
+      <div id="switch-banner" class="hidden" aria-live="polite"></div>
 
   <section class="view" id="step-twitch">
     <div class="step-head">
@@ -1922,6 +1930,19 @@ function renderUpdate(status) {
     return;
   }
 
+  // Its first start after moving here from a git copy.
+  if (result && result.kind === 'switched') {
+    show('good',
+      '<strong>You are on the desktop version now</strong>' +
+      (result.kept === 'this' ? 'Your logins, settings, themes, and stats came along. ' : 'It kept the data it already had. ') +
+      'From now on, open Queueify from the Start menu, and updates are one click.' +
+      '<p class="folders">Your git copy is still in <code>' + escapeHtml(result.from) + '</code>. Don\'t run both at once. Delete it when you no longer want it.</p>' +
+      (result.backup ? '<p class="folders">What the desktop version had before is in <code>' + escapeHtml(result.backup) + '</code>.</p>' : '') +
+      '<div class="update-actions"><button class="ghost" id="btn-update-dismiss">OK</button></div>');
+    $('btn-update-dismiss').addEventListener('click', dismissUpdateResult);
+    return;
+  }
+
   // Straight after an update, or after one that could not start.
   if (result && result.kind === 'updated' && result.to === status.current) {
     show('good',
@@ -1965,8 +1986,9 @@ function renderUpdate(status) {
 
   if (status.reason === 'git') {
     show('update', title +
-      'You installed Queueify with git. To update, stop Queueify, then run <code>git pull</code>, ' +
-      '<code>npm install</code> and <code>npm start</code>.' + changes);
+      '<span class="git-update">You installed Queueify with git. To update, stop Queueify, then run <code>git pull</code>, ' +
+      '<code>npm install</code> and <code>npm start</code>.</span>' + changes);
+    loadSwitch();
     return;
   }
 
@@ -2056,6 +2078,154 @@ async function waitForRestart(before) {
 
   updateBusy = false;
   renderUpdate({ install: { phase: 'failed', error: 'Queueify has not come back yet. Check the Queueify window for what it says.' } });
+}
+
+/* ------------------------------------------ from git to the desktop version */
+
+const STAY_ON_GIT = 'queueify.switch.stay';
+const SWITCH_PHASES = {
+  checking: 'Checking the release...',
+  downloading: 'Downloading...',
+  installing: 'Installing the desktop version...',
+  moving: 'Moving your data. Queueify is away for about half a minute...'
+};
+let switchBusy = false;
+
+function stayOnGit(value) {
+  try {
+    if (value === undefined) return localStorage.getItem(STAY_ON_GIT) === '1';
+    localStorage.setItem(STAY_ON_GIT, value ? '1' : '0');
+  } catch {
+    // A private window: it shows again next time.
+  }
+  return Boolean(value);
+}
+
+function renderSwitch(status) {
+  const box = $('switch-banner');
+  const show = (tone, html) => {
+    box.className = 'banner ' + tone;
+    box.innerHTML = html;
+  };
+
+  if (SWITCH_PHASES[status.phase]) {
+    const downloading = status.phase === 'downloading' && status.total;
+    const width = downloading ? Math.round(status.received / status.total * 100) : 0;
+    show('update',
+      '<strong>Switching to the desktop version</strong>' + SWITCH_PHASES[status.phase] +
+      (downloading ? ' ' + megabytes(status.received) + ' of ' + megabytes(status.total) + ' MB' : '') +
+      '<div class="update-bar' + (downloading ? '' : ' busy') + '"><span style="width:' + width + '%"></span></div>' +
+      '<div class="update-hint" style="margin-top:8px">Keep this page open. It comes back by itself when the desktop version is running.</div>');
+    // Opened, or reloaded, partway through.
+    if (!switchBusy) status.phase === 'moving' ? waitForDesktop() : setTimeout(loadSwitch, 1000);
+    return;
+  }
+
+  const failed = status.phase === 'failed' ? status : status.result?.kind === 'failed' ? status.result : null;
+  if (failed) {
+    show('bad',
+      '<strong>The switch did not go through</strong>' + escapeHtml(failed.error || 'Something went wrong.') +
+      '<br />This copy is running as before, and your data is where it was.' +
+      (failed.backup ? '<br />What the desktop version had is in <code>' + escapeHtml(failed.backup) + '</code>.' : '') +
+      '<div class="update-actions">' + (status.offered ? '<button id="btn-switch-again">Try again</button>' : '') +
+      '<button class="ghost" id="btn-switch-ok">OK</button></div>');
+    const dismiss = async () => {
+      await api('/api/switch/dismiss', { method: 'POST', body: '{}' }).catch(() => {});
+      loadSwitch();
+    };
+    $('btn-switch-ok').addEventListener('click', () => { stayOnGit(true); dismiss(); });
+    $('btn-switch-again')?.addEventListener('click', () => { stayOnGit(false); dismiss(); });
+    return;
+  }
+
+  if (!status.offered || stayOnGit()) {
+    box.className = 'hidden';
+    box.innerHTML = '';
+    // Still a way in for somebody who chose git.
+    if (status.offered && !$('btn-switch-show')) {
+      const git = $('update-banner').querySelector('.git-update');
+      git?.insertAdjacentHTML('afterend', '<div class="update-actions"><button class="ghost" id="btn-switch-show">See the desktop version</button></div>');
+      $('btn-switch-show')?.addEventListener('click', () => { stayOnGit(false); loadSwitch(); $('btn-switch-show')?.parentElement.remove(); });
+    }
+    return;
+  }
+
+  const { has, lastUsed } = status.desktop;
+  show('update',
+    '<strong>There is a desktop version too</strong>' +
+    'This is optional. Git keeps working and gets the same updates. ' +
+    'The desktop version updates in one click, with no terminal commands. ' +
+    'Switching installs it and copies everything over, and your git folder stays as it is.' +
+    (has ? '<fieldset class="switch-keep"><legend>The desktop version is already on this computer, with its own data. If you switch, which do you want to use?</legend>' +
+      '<label><input type="radio" name="switch-keep" value="this" checked /><span>The data in this copy. The other is set aside, not deleted</span></label>' +
+      '<label><input type="radio" name="switch-keep" value="desktop" /><span>The data the desktop version has, last used ' +
+      escapeHtml(new Date(lastUsed).toLocaleDateString(undefined, { dateStyle: 'medium' })) + '</span></label></fieldset>' : '') +
+    '<div class="update-actions"><button id="btn-switch">Switch to desktop</button><button class="ghost" id="btn-switch-stay">Stay on git</button>' +
+    '<span class="update-hint">Switching takes Queueify away for about half a minute, so don\'t do it while live.</span></div>');
+  $('btn-switch').addEventListener('click', startSwitch);
+  $('btn-switch-stay').addEventListener('click', () => { stayOnGit(true); loadSwitch(); });
+}
+
+async function loadSwitch() {
+  try {
+    renderSwitch(await api('/api/switch'));
+  } catch {
+    // No answer is not worth a banner.
+  }
+}
+
+async function startSwitch() {
+  if (switchBusy) return;
+  switchBusy = true;
+  const keep = document.querySelector('input[name="switch-keep"]:checked')?.value;
+  renderSwitch({ phase: 'checking' });
+
+  // The request below only answers once everything is ready to move.
+  const poll = setInterval(async () => {
+    try {
+      const status = await api('/api/switch');
+      if (SWITCH_PHASES[status.phase]) renderSwitch(status);
+    } catch {
+      // Closing: nothing answers for a moment.
+    }
+  }, 500);
+
+  try {
+    await api('/api/switch', { method: 'POST', body: JSON.stringify({ keep }) });
+  } catch (err) {
+    clearInterval(poll);
+    // A dropped connection here means it is already closing.
+    if (err instanceof TypeError) return waitForDesktop();
+    switchBusy = false;
+    loadSwitch();
+    return;
+  }
+
+  clearInterval(poll);
+  waitForDesktop();
+}
+
+/** Waits for the desktop version to answer here, or for this copy to come back and say why not. */
+async function waitForDesktop() {
+  switchBusy = true;
+  renderSwitch({ phase: 'moving' });
+  const giveUpAt = Date.now() + 4 * 60 * 1000;
+
+  while (Date.now() < giveUpAt) {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      const status = await api('/api/switch');
+      if (status.reason === 'desktop' || status.phase === 'failed' || status.result?.kind === 'failed') {
+        location.reload();
+        return;
+      }
+    } catch {
+      // Neither is up yet.
+    }
+  }
+
+  switchBusy = false;
+  renderSwitch({ phase: 'failed', error: 'Queueify has not come back yet. Open it from the Start menu, or start this copy again.' });
 }
 
 /* ------------------------------------------------------------- what's new */
@@ -2250,7 +2420,8 @@ $('btn-copy').addEventListener('click', async () => {
 loadCommands();
 loadChangelog();
 loadUpdate();
-setInterval(() => { if (!updateBusy) loadUpdate(); }, 10 * 60 * 1000);
+loadSwitch();
+setInterval(() => { if (!updateBusy && !switchBusy) { loadUpdate(); loadSwitch(); } }, 10 * 60 * 1000);
 
 // Whatever the address bar asks for; otherwise the first thing still to do.
 (async () => {

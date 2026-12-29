@@ -67,6 +67,7 @@ let accepted = 0;
 stub('services/perks', { normalizeSettings: value => value || {}, accept: () => { accepted += 1; return { requestNumber: accepted }; }, forSong: () => null, subTierFrom: async () => 0 });
 
 let sandboxes = 0;
+const booted = [];
 function boot(dir) {
     if (!dir) {
         dir = path.join(sandbox, `run-${sandboxes += 1}`);
@@ -77,9 +78,10 @@ function boot(dir) {
     const state = require('../core/state');
     state.dataDir = dir;
     state.cooldownSeconds = 0;
+    booted.push(state);
     return state;
 }
-const written = () => new Promise(resolve => setTimeout(resolve, 250));
+const written = () => Promise.all(booted.map(state => state.saved()));
 
 const queueSong = require('../services/queueSong');
 const { takeTurn, placeRequest, syncWithQueue } = require('../services/syncQueue');

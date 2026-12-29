@@ -8,7 +8,7 @@
   ],
   "order": 120,
   "model": {
-    "version": 12,
+    "version": 13,
     "label": "Aurora",
     "canvas": {
       "width": 680,
@@ -126,6 +126,9 @@
         "bars": 48,
         "barGap": 2,
         "seed": 1,
+        "waveMotion": "none",
+        "waveSpeed": 1,
+        "cosmetic": false,
         "fillMode": "solid",
         "fillTo": "var(--album-light)",
         "waveLength": 30,

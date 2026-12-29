@@ -20,6 +20,7 @@
 # the icon from the app folder.
 /release/build.js export-ignore
 /release/verify.js export-ignore
+/release/verify-switch.js export-ignore
 /release/queueify.iss export-ignore
 
 # Line endings the start scripts need wherever they are checked out - the

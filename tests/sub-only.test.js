@@ -249,7 +249,7 @@ test('the dashboard switches sub-only, checks the note, and updates the reward',
         assert.strictEqual(state.subOnly, false);
         assert.strictEqual(state.cooldownSeconds, 30, 'and nothing else is lost with it');
 
-        await new Promise(resolve => setTimeout(resolve, 250));
+        await state.saved();
         const saved = JSON.parse(fs.readFileSync(process.env.QUEUEIFY_SETTINGS_FILE, 'utf8'));
         assert.strictEqual(saved.subOnly, false);
         assert.strictEqual(saved.subOnlySuffix, '(subs only)');
