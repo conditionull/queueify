@@ -21,10 +21,10 @@
 [Setup]
 ; Never change this: it is how Windows knows a new installer is the same app.
 AppId={{6C1F2E8A-9B4D-4F1E-A6B2-51D0C3E7A9F4}
-AppName=Queueify
+AppName=queueify
 AppVersion={#AppVersion}
-AppVerName=Queueify {#AppVersion}
-AppPublisher=Queueify
+AppVerName=queueify {#AppVersion}
+AppPublisher=queueify
 AppPublisherURL=https://queueify-docs.vercel.app
 AppSupportURL=https://github.com/conditionull/queueify/issues
 DefaultDirName={localappdata}\Programs\Queueify
@@ -35,17 +35,17 @@ OutputDir={#OutputDir}
 OutputBaseFilename=Queueify-Setup
 SetupIconFile={#SourceDir}\app\release\queueify.ico
 UninstallDisplayIcon={app}\app\release\queueify.ico
-UninstallDisplayName=Queueify
+UninstallDisplayName=queueify
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-; A running Queueify holds runtime\node.exe open. Offer to close it rather
+; A running queueify holds runtime\node.exe open. Offer to close it rather
 ; than failing halfway through copying files.
 CloseApplications=yes
 RestartApplications=no
 
 [Tasks]
-Name: "desktopicon"; Description: "Put a Queueify shortcut on the desktop"
+Name: "desktopicon"; Description: "Put a queueify shortcut on the desktop"
 
 [InstallDelete]
 ; The old app folder goes before the new one is copied in, so a file a newer
@@ -63,11 +63,11 @@ Type: files; Name: "{app}\.update-pending.json"
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Queueify"; Filename: "{app}\Queueify.bat"; WorkingDir: "{app}"; IconFilename: "{app}\app\release\queueify.ico"
-Name: "{autodesktop}\Queueify"; Filename: "{app}\Queueify.bat"; WorkingDir: "{app}"; IconFilename: "{app}\app\release\queueify.ico"; Tasks: desktopicon
+Name: "{autoprograms}\queueify"; Filename: "{app}\Queueify.bat"; WorkingDir: "{app}"; IconFilename: "{app}\app\release\queueify.ico"
+Name: "{autodesktop}\queueify"; Filename: "{app}\Queueify.bat"; WorkingDir: "{app}"; IconFilename: "{app}\app\release\queueify.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Queueify.bat"; WorkingDir: "{app}"; Description: "Start Queueify now"; Flags: postinstall nowait shellexec skipifsilent
+Filename: "{app}\Queueify.bat"; WorkingDir: "{app}"; Description: "Start queueify now"; Flags: postinstall nowait shellexec skipifsilent
 
 [UninstallDelete]
 ; What a one-click update wrote, which the installer never knew about.

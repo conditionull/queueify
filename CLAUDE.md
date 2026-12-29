@@ -1,4 +1,4 @@
-# Queueify
+# queueify
 
 A Twitch bot that queues Spotify tracks, plus an OBS overlay widget, a setup
 dashboard and a visual theme editor. Node, no build step, no framework.
@@ -31,7 +31,7 @@ module** — `themeStore`, `widgetLayout`, `core/state`, `services/history` and
 `widget/server` all read them at load time, so
 a `require` above the assignment writes to the real project. Bust
 `require.cache` for those modules between sandboxes. Point `QUEUEIFY_WIDGET_URL`
-at a dead port so a test can never reach a Queueify the user is running.
+at a dead port so a test can never reach a queueify the user is running.
 
 **A green test suite does not mean the widget looks right.** Anything touching
 the overlay or the editor gets rendered in a real browser and looked at —
@@ -70,7 +70,7 @@ a worker thread. The old `queue-history.jsonl` is never changed or deleted.
 fallback, so a theme somebody already saved does not change under them.
 
 **`config/aliases.json` and `config/messages.json` never change.** They ship
-with Queueify, and a streamer who edited one by hand would have `git pull`
+with queueify, and a streamer who edited one by hand would have `git pull`
 refuse to update. New default aliases go in the command module's `aliases`, and
 new messages or wording in `defaultMessages` in `services/messages.js`. The
 dashboard saves to `aliases.local.json` and `messages.local.json` in `data/`.
@@ -82,7 +82,7 @@ dashboard saves to `aliases.local.json` and `messages.local.json` in `data/`.
 tokens and settings; it must never bind anywhere else.
 
 **Releases update themselves; the launcher owns the swap.** A downloaded
-Queueify is `runtime/` (Node plus `launcher.js`), `app/`, and `data/`.
+queueify is `runtime/` (Node plus `launcher.js`), `app/`, and `data/`.
 `services/updater.js` only downloads, verifies, and stages `app.new`, then exits
 with 75. `release/launcher.js` swaps the folders and puts the old one back if
 the new one dies before writing `QUEUEIFY_HEALTH_FILE`. The updater must never
@@ -130,6 +130,10 @@ comments in `services/obs.js` and `services/widgetPresets.js` exist because
 somebody already made that mistake.
 
 Bullet points do not end in a full stop.
+
+The name is `queueify`, in lowercase, everywhere people read it, also at the start of a
+sentence. File names, downloads, and install folders keep their capital, because copies
+out there look for them.
 
 ## Going deeper
 

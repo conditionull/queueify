@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Queueify Recap</title>
+<title>queueify Recap</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" id="font-css" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap">
@@ -1522,7 +1522,7 @@ async function startFromLink() {
 async function start() {
   if (link) {
     if (!(await startFromLink())) return;
-    document.title = `${data.name}'s ${data.label} · Queueify`;
+    document.title = `${data.name}'s ${data.label} · queueify`;
     await takeColors(data.topAlbums?.[0]?.albumId || data.covers?.[0]);
     build(viewerSlides(data));
     return;
@@ -1534,7 +1534,7 @@ async function start() {
     if (response.status === 423) {
       const { unlocksAt } = await response.json();
       const day = new Date(unlocksAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-      return message('Not yet.', `This recap opens on ${escapeHtml(day)}, once ${period.length === 4 ? 'the year' : 'the month'} is over. Queueify tells you in chat when it's ready.`);
+      return message('Not yet.', `This recap opens on ${escapeHtml(day)}, once ${period.length === 4 ? 'the year' : 'the month'} is over. queueify tells you in chat when it's ready.`);
     }
     if (response.status === 404) {
       return message(who ? 'Nothing from them here.' : 'No recap for that.',
@@ -1545,7 +1545,7 @@ async function start() {
   } catch (err) {
     return message('The recap could not be loaded.', escapeHtml(err.message));
   }
-  document.title = who ? `${data.name}'s ${data.label} · Queueify` : `${data.label} recap · Queueify`;
+  document.title = who ? `${data.name}'s ${data.label} · queueify` : `${data.label} recap · queueify`;
   // The streamer has seen a recap, theirs or a viewer's: every "it's ready"
   // reminder stops, in chat, the terminal and the dashboard.
   fetch('/api/recap-notices/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ how: 'opened' }) }).catch(() => {});

@@ -4,13 +4,13 @@
  *
  * "What plays after it" is the streamer's own Spotify queue - requests, songs
  * they queued themselves, and the rest of the playlist - because that is what
- * will actually play. Songs chat asked for are matched back to Queueify's own
+ * will actually play. Songs chat asked for are matched back to queueify's own
  * list, so each one knows who asked for it. A theme can choose to show only
  * those (see the Up next part's "Show" setting, applied in app.js).
  *
  * Asking Spotify costs a request, so the answer is kept for a few seconds and
  * only asked again sooner when something changed that the queue depends on:
- * a new song started, or chat queued one. The same call brings Queueify's own
+ * a new song started, or chat queued one. The same call brings queueify's own
  * list up to date (services/syncQueue.js), which is what makes the requester
  * right as soon as a request starts playing.
  */
@@ -163,7 +163,7 @@ function createUpNext({ state, syncWithQueue, now = Date.now }) {
         const currentId = currentTrack && currentTrack.id;
         const { queue, readAt } = await spotifyQueue(currentId);
 
-        // Spotify's queue when it answered, Queueify's own list when it did not.
+        // Spotify's queue when it answered, queueify's own list when it did not.
         const songs = queue
             ? withRequesters(queue, state.pendingQueue, readAt).slice(0, LIMIT)
             : upcoming([...state.pendingQueue, ...(state.heldQueue || [])], currentId);

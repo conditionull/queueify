@@ -147,7 +147,7 @@ jobs:
       - name: Install it and start the installed copy
         shell: pwsh
         run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'Queueify installed ünï'
+          $dir = Join-Path $env:RUNNER_TEMP 'queueify installed ünï'
           $setup = Start-Process dist\Queueify-Setup.exe -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`""
           if ($setup.ExitCode -ne 0) { throw "The installer exited with $($setup.ExitCode)." }
           node release/verify.js --platform windows-x64 --folder $dir
@@ -218,7 +218,7 @@ jobs:
           gh release create "v$VERSION" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Queueify $VERSION" \
+            --title "queueify $VERSION" \
             --notes-file release-notes.md \
             Queueify-Setup.exe \
             Queueify-windows-x64.zip \

@@ -4,7 +4,7 @@ const path = require('path');
 // Three layers, each winning message by message: the defaults below, then
 // config/messages.json, then messages.local.json in the data folder.
 // messages.json ships
-// with Queueify and is never changed again: a streamer who edited it would
+// with queueify and is never changed again: a streamer who edited it would
 // otherwise have `git pull` refuse to update. What the dashboard saves goes to
 // messages.local.json, which is the streamer's own. New messages belong in
 // defaultMessages, and tests/messages-files.test.js keeps messages.json
@@ -21,7 +21,7 @@ const defaultMessages = {
         commandFailed: '@{{username}} command failed. umm',
         // !queueifyabout. The links have a space on both sides: Twitch takes
         // whatever touches one as part of it.
-        about: 'Queueify is an advanced Twitch and Spotify queue bot! Check it out here: https://queueify-docs.vercel.app DinoDance | One-click install: https://queueify-docs.vercel.app/download'
+        about: 'queueify is an advanced Twitch and Spotify queue bot! Check it out here: https://queueify-docs.vercel.app DinoDance | One-click install: https://queueify-docs.vercel.app/download'
     },
     queue: {
         chatDisabledRedeemEnabled: '@{{username}} Chat requests are disabled. Use the channel point redeem instead :)',
@@ -55,7 +55,7 @@ const defaultMessages = {
         addFailed: '@{{username}} couldn\'t add that song to the queue right now.',
         // A song that was waiting its turn, which Spotify then would not take.
         lost: '@{{username}} Spotify wouldn\'t play {{name}}, so it\'s off the queue{{refundSuffix}}',
-        // Spotify asked Queueify to wait longer than it will - see spotify.js.
+        // Spotify asked queueify to wait longer than it will - see spotify.js.
         spotifyBusy: '@{{username}} Spotify is busy right now. Try again in a few minutes{{refundSuffix}}',
         subOnly: '@{{username}} song requests are for subs only right now{{refundSuffix}}',
         // A redeem says nothing of a sub. Saying anything in chat shows their
@@ -73,7 +73,7 @@ const defaultMessages = {
     settings: {
         queueAlreadyClosed: 'Queue is already closed', queueClosed: 'Song queue is now closed! DinoDance',
         queueAlreadyOpen: 'Queue is already open', queueOpened: 'Song queue is now open! DinoDance',
-        // !qclear. The rest of the queue is in Spotify, which Queueify cannot
+        // !qclear. The rest of the queue is in Spotify, which queueify cannot
         // take songs out of.
         waitingCleared: 'Cleared {{count}} waiting. What\'s already in Spotify still plays',
         waitingEmpty: 'Nothing to clear. Every request is already in Spotify',
@@ -103,7 +103,7 @@ const defaultMessages = {
     playback: {
         currentLookupFailed: 'Couldn\'t check the current Spotify song. Is Spotify running?',
         nothingPlaying: 'No Spotify track is currently playing.', currentSong: 'Current song: {{name}} - {{artists}} DinoDance',
-        // Only used when Queueify is certain this is the song it queued for
+        // Only used when queueify is certain this is the song it queued for
         // that person - otherwise currentSong above is said instead.
         currentSongQueuedBy: 'Current song: {{name}} - {{artists}}, queued by @{{queuedBy}} DinoDance',
         // Said when a viewer's song starts, if that is switched on in the
@@ -187,7 +187,7 @@ function loadMessages() {
 
 /**
  * The messages in `source` that differ from the defaults, by group. Anything
- * that is not one of Queueify's messages is left out.
+ * that is not one of queueify's messages is left out.
  */
 function changedFromDefaults(source = {}) {
     const changed = {};
@@ -302,7 +302,7 @@ watchMessages();
 
 // `defaults` is exported so the admin page can show what a message started
 // as, and warn when an edit drops a placeholder.
-/** Whether a message has been changed from Queueify's own wording. */
+/** Whether a message has been changed from queueify's own wording. */
 function isReworded(key) {
     const active = getNestedValue(activeMessages, key);
     return typeof active === 'string' && active !== getNestedValue(defaultMessages, key);

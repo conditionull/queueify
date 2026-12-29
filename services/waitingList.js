@@ -1,5 +1,5 @@
 /**
- * Requests that wait in Queueify until Spotify's queue has room.
+ * Requests that wait in queueify until Spotify's queue has room.
  *
  * Spotify's queue holds a hundred songs, which its docs do not say. Tried on a
  * real account in December 2026: it answered yes to 120, kept the first 100,
@@ -9,7 +9,7 @@
  * order they were asked for, and go in one at a time as songs play.
  *
  * Spotify only shows an app the next twenty songs, so the back of those fifty
- * is out of sight. Anything decided about it has to come from Queueify's own
+ * is out of sight. Anything decided about it has to come from queueify's own
  * lists, or wait until it comes into view (see settle).
  *
  * It only starts once IN_SPOTIFY requests are waiting. Until then every

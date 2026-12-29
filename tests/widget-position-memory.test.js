@@ -56,7 +56,7 @@ function withStage(run, { presets = {}, positions = {}, activePosition = 'toprig
         activeWidgetPosition: activePosition
     }));
     fs.writeFileSync(process.env.QUEUEIFY_ENV_FILE,
-        ['OBS_WEBSOCKET_IP=127.0.0.1', 'OBS_SCENE=Gaming', 'OBS_SOURCE=Queueify', ''].join('\n'));
+        ['OBS_WEBSOCKET_IP=127.0.0.1', 'OBS_SCENE=Gaming', 'OBS_SOURCE=queueify', ''].join('\n'));
 
     // The widget as OBS sees it: a browser source, and a scene item on top.
     let item = {
@@ -78,7 +78,7 @@ function withStage(run, { presets = {}, positions = {}, activePosition = 'toprig
         async call(request, payload) {
             switch (request) {
                 case 'GetSceneItemList':
-                    return { sceneItems: [{ sourceName: 'Queueify', sceneItemId: 7 }] };
+                    return { sceneItems: [{ sourceName: 'queueify', sceneItemId: 7 }] };
                 case 'GetSceneItemTransform':
                     return { sceneItemTransform: item };
                 case 'GetInputSettings':

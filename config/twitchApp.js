@@ -1,4 +1,4 @@
-// Queueify's registered Twitch application (public client type).
+// queueify's registered Twitch application (public client type).
 //
 // Client IDs are public by design - Twitch's docs state they "are considered
 // public and can be embedded in a web page's source". There is no client
@@ -6,7 +6,7 @@
 // Helix rate limits are applied per client ID *per user*, so every install
 // gets its own bucket rather than sharing one.
 //
-// Set TWITCH_CLIENT_ID in .env to point Queueify at your own app instead.
+// Set TWITCH_CLIENT_ID in .env to point queueify at your own app instead.
 const DEFAULT_TWITCH_CLIENT_ID = '0o55rqq21tii8am27wymksvpn1nh9k';
 
 function getTwitchClientId() {

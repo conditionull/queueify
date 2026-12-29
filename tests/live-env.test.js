@@ -38,7 +38,7 @@ test('OBS settings written after startup are picked up without a restart', () =>
             'OBS_WEBSOCKET_PORT=4455',
             'OBS_WEBSOCKET_PASSWORD=secret',
             'OBS_SCENE=Gaming',
-            'OBS_SOURCE=Queueify'
+            'OBS_SOURCE=queueify'
         ].join('\n'));
 
         assert.deepStrictEqual(liveEnv.getObsConfig(), {
@@ -46,7 +46,7 @@ test('OBS settings written after startup are picked up without a restart', () =>
             port: '4455',
             password: 'secret',
             scene: 'Gaming',
-            source: 'Queueify',
+            source: 'queueify',
             connectable: true,
             configured: true
         });
@@ -59,10 +59,10 @@ test('a changed value replaces the one read a moment earlier', () => {
     const { module: liveEnv, envFile } = freshLiveEnv();
 
     try {
-        fs.writeFileSync(envFile, 'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_SCENE=Gaming\nOBS_SOURCE=Queueify\n');
+        fs.writeFileSync(envFile, 'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_SCENE=Gaming\nOBS_SOURCE=queueify\n');
         assert.strictEqual(liveEnv.getObsConfig().scene, 'Gaming');
 
-        fs.writeFileSync(envFile, 'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_SCENE=Just Chatting\nOBS_SOURCE=Queueify\n');
+        fs.writeFileSync(envFile, 'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_SCENE=Just Chatting\nOBS_SOURCE=queueify\n');
         assert.strictEqual(liveEnv.getObsConfig().scene, 'Just Chatting');
     } finally {
         cleanup();

@@ -5,7 +5,7 @@
  * Before this, the queue was only looked at when somebody requested a song,
  * ran !queue or !np, or the widget happened to be on screen. A request could
  * start, play and finish in a quiet stretch with nothing noticing, and what
- * Queueify believed afterwards was a guess. Now every song change is seen
+ * queueify believed afterwards was a guess. Now every song change is seen
  * within a few seconds of happening, whatever chat is doing.
  *
  * Each tick is the cheap read the widget already shares (spotify.js keeps it

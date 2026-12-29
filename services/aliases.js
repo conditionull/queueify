@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Two files, the second winning command by command. aliases.json ships with
-// Queueify and is never changed again: a streamer who edited it by hand would
+// queueify and is never changed again: a streamer who edited it by hand would
 // otherwise have `git pull` refuse to update. What the dashboard saves goes to
 // aliases.local.json, which git ignores. New default aliases belong in the
 // command module's own `aliases`.

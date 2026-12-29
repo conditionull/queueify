@@ -17,7 +17,7 @@ test('every OBS failure names the setting to fix, in chat', () => {
         [obsError('obs_target_missing', { ip: '127.0.0.1', port: '4455' }), /http:\/\/127\.0\.0\.1:\d+/],
         [obsError('obs_unreachable', { ip: '127.0.0.1', port: '4455' }), /127\.0\.0\.1:4455/],
         [obsError('obs_scene_missing', { scene: 'Gaming' }), /Gaming/],
-        [obsError('obs_source_missing', { scene: 'Gaming', source: 'Queueify' }), /Queueify/]
+        [obsError('obs_source_missing', { scene: 'Gaming', source: 'queueify' }), /queueify/]
     ];
 
     for (const [err, expected] of cases) {

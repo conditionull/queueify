@@ -234,7 +234,7 @@ function canvasStatus() {
 }
 
 
-// Overridable so tests never reach a Queueify that happens to be running on
+// Overridable so tests never reach a queueify that happens to be running on
 // this machine - hitting the real widget server would change a live overlay.
 const WIDGET_URL = process.env.QUEUEIFY_WIDGET_URL || 'http://localhost:3001';
 const WIDGET_CONFIG_FILE = process.env.QUEUEIFY_WIDGET_CONFIG_FILE || require('../core/paths').dataFile('widget-config.json');
@@ -355,6 +355,16 @@ function createApp() {
     app.post('/api/update/dismiss', (req, res) => {
         require('../services/updater').clearResult();
         res.json({ ok: true });
+    });
+
+    /** The Quit button. The same clean stop as Ctrl+C, once the page has its answer. */
+    app.post('/api/quit', (req, res) => {
+        if (require('../services/updater').isBusy() || require('../services/desktopSwitch').isBusy()) {
+            res.status(409).json({ error: 'An update is being installed. queueify restarts by itself when it is done.', code: 'busy' });
+            return;
+        }
+        res.json({ ok: true, release: Boolean(require('../services/updater').installDir()) });
+        setTimeout(() => require('../core/lifecycle').stop(0), 300);
     });
 
     /** From a git copy to the desktop version - see services/desktopSwitch.js. */
@@ -1074,7 +1084,7 @@ function createApp() {
         });
     });
 
-    // How sharp the widget is is not a setting any more - Queueify sizes the
+    // How sharp the widget is is not a setting any more - queueify sizes the
     // browser source for the design and the space it is shown in. This just
     // re-runs that, for the dashboard's "check it again" button.
     app.post('/api/widget/rematch', async (req, res) => {

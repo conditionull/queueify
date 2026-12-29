@@ -3,8 +3,8 @@
 Hosts each viewer's yearly recap at its own link for 14 days, so they can open
 it on their phone. Viewers get their link by typing `!recap` in chat.
 
-Runs on Cloudflare's free plan. The Queueify maintainer sets it up once.
-Streamers do nothing: every copy of Queueify uploads to this one service.
+Runs on Cloudflare's free plan. The queueify maintainer sets it up once.
+Streamers do nothing: every copy of queueify uploads to this one service.
 
 ## What it keeps
 
@@ -26,7 +26,7 @@ So no one channel can use up the free plan for everyone:
 - At most 10 parts of 2 MB, about 1,500 viewers, for affiliates and partners (Twitch's `broadcaster_type`).
   Other channels get 2 parts, about 300 viewers. A bigger channel keeps its recaps on its Stats page only
 - One viewer's recap can be at most 64 KB. A real one is about 15 KB
-- Only from Queueify's own Twitch app (`ALLOWED_CLIENT_IDS` adds more)
+- Only from queueify's own Twitch app (`ALLOWED_CLIENT_IDS` adds more)
 - Every channel together stays under 900 MB, counted by one Durable Object (`Storage`). Channels that
   aren't affiliates share 300 MB of that, so throwaway accounts can't lock real channels out
 - `BLOCKED_CHANNELS` (Twitch user ids, comma-separated) turns a channel away: it can't upload, and its
@@ -35,7 +35,7 @@ So no one channel can use up the free plan for everyone:
 ## Who can open what
 
 - Each viewer's link is `/r/#<id>/<login>/<signature>`. The signature is HMAC(key, `queueify-recap-v1:<id>:<login>`);
-  the key stays on the service and the streamer's Queueify. Changing the name in a link opens nothing
+  the key stays on the service and the streamer's queueify. Changing the name in a link opens nothing
 - The page sends the link in a header, so it stays out of request logs
 - Taking the links down and putting them back gives a new id and key, so a leaked link stays dead.
   A takedown can take up to a minute to reach every Cloudflare location
@@ -48,7 +48,7 @@ So no one channel can use up the free plan for everyone:
   goes up in parts and takes two more than its number of parts
 - 100,000 recap views a day
 - Going over gives errors until midnight UTC, never a bill. Viewers see that the
-  daily limit was reached and when it resets. Queueify retries the upload then
+  daily limit was reached and when it resets. queueify retries the upload then
 
 ## One-time setup
 
@@ -71,6 +71,6 @@ To update it after changing the recap page: `npm run deploy` again.
 1. Put `DEV_FAKE_TWITCH=1` in a file named `.dev.vars` in this folder. It lets
    any token starting with `dev:` upload, and lets a year that isn't over upload
 2. `npm run dev`. It runs at http://127.0.0.1:8787
-3. Start Queueify with `QUEUEIFY_RECAP_LINKS_URL=http://127.0.0.1:8787`
+3. Start queueify with `QUEUEIFY_RECAP_LINKS_URL=http://127.0.0.1:8787`
 
 Never deploy with `DEV_FAKE_TWITCH` set.

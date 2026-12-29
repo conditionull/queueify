@@ -11,7 +11,7 @@ const presets = require('../services/widgetPresets');
  * to be typed again. Two causes, both here.
  *
  * The saved scale was measured against the browser source size of the day, and
- * Queueify resizes that source every time the theme changes. And every resize
+ * queueify resizes that source every time the theme changes. And every resize
  * used to multiply every saved scale by the factor it had just changed by,
  * which compounded across themes - unevenly, so saved positions ended up
  * stretching the widget as well as misplacing it.

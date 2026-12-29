@@ -5,7 +5,7 @@
  * name: Spotify "relinks" a track that is not available in the streamer's
  * country to a copy that is, so a link pasted by a viewer in another country
  * plays under a different id from the one that was queued. Every track object
- * Queueify builds carries `ids` - the id Spotify plays and the one it was
+ * queueify builds carries `ids` - the id Spotify plays and the one it was
  * linked from - and two tracks match when they share any of them.
  */
 function trackIds(track) {

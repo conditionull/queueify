@@ -46,7 +46,7 @@ function moveOldFiles(paths) {
         console.error(`    ${err.from}`);
         console.error('');
         console.error('  Close anything that might have it open (an editor, a file window),');
-        console.error('  then start Queueify again. It picks up where it stopped.');
+        console.error('  then start queueify again. It picks up where it stopped.');
         console.error('');
         process.exit(1);
     }

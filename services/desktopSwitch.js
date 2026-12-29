@@ -67,7 +67,7 @@ function versionIn(root) {
     }
 }
 
-/** Throws when what the installer left is not a Queueify that can start. */
+/** Throws when what the installer left is not a queueify that can start. */
 function verifyInstalled(root, version) {
     updater.verifyUnpacked(path.join(root, 'app'), version);
     for (const file of ['Queueify.bat', path.join('runtime', 'node.exe'), path.join('runtime', 'launcher.js')]) {
@@ -213,10 +213,15 @@ async function takeTurn() {
 
 /** Starts the program that takes over, and waits to hear it is running. */
 async function startHelper(work) {
-    const helper = spawn(process.execPath, [path.join(__dirname, 'switchHandoff.js'), work], {
-        // Not in the git folder: nothing should be held open there.
-        cwd: work, detached: true, windowsHide: true, stdio: 'ignore'
-    });
+    // Through cmd, and not detached. Windows makes a detached program ignore
+    // Ctrl+C, and so does every program it opens: Ctrl+C did nothing in the
+    // desktop version's window. Node ends the cmd along with this copy, but
+    // what cmd started lives on, in a hidden window of its own.
+    const helper = spawn(process.env.ComSpec || 'cmd.exe',
+        ['/d', '/s', '/c', `""${process.execPath}" "${path.join(__dirname, 'switchHandoff.js')}" "${work}""`], {
+            // Not in the git folder: nothing should be held open there.
+            cwd: work, windowsVerbatimArguments: true, windowsHide: true, stdio: 'ignore'
+        });
     let gone = null;
     helper.once('error', err => { gone = err.message; });
     helper.once('exit', code => { gone = `code ${code}`; });
@@ -224,7 +229,8 @@ async function startHelper(work) {
     const deadline = Date.now() + READY_TIMEOUT_MS;
     while (!fs.existsSync(path.join(work, 'ready'))) {
         if (gone || Date.now() > deadline) {
-            helper.kill();
+            // All of it: a helper that got going later would end this copy.
+            if (!gone) spawn('taskkill', ['/pid', String(helper.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {});
             throw new UpdateError(`The move could not start (${gone || 'no answer'}).`, 'helper_failed');
         }
         await new Promise(resolve => setTimeout(resolve, 100));
@@ -277,7 +283,7 @@ async function switchToDesktop({ keep } = {}) {
         // page would leave the bot holding what the desktop version needs.
         const widgetPort = Number(getLiveValue('QUEUEIFY_WIDGET_PORT')) || 3001;
         if (path.basename(require.main?.filename || '') === 'setup.js' && await portBusy(widgetPort)) {
-            throw new UpdateError('Queueify is running in another window. Close that one first.', 'running');
+            throw new UpdateError('queueify is running in another window. Close that one first.', 'running');
         }
 
         work = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-switch-'));
@@ -336,6 +342,11 @@ async function switchToDesktop({ keep } = {}) {
     return { ...progress };
 }
 
+/** Partway through a switch: not a moment to stop. */
+function isBusy() {
+    return !['idle', 'failed'].includes(progress.phase);
+}
+
 /** Lets a test stand in for the parts that need Windows. Returns the real ones. */
 function replaceForTests(parts) {
     const real = system;
@@ -344,4 +355,4 @@ function replaceForTests(parts) {
     return real;
 }
 
-module.exports = { getStatus, switchToDesktop, clearResult, targetDir, desktopData, replaceForTests };
+module.exports = { getStatus, switchToDesktop, clearResult, isBusy, targetDir, desktopData, replaceForTests };

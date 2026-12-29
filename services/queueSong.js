@@ -10,7 +10,7 @@ const { subStatus, isStreamer } = require('./subOnly');
 
 const activeQueueRequests = new Set();
 
-// Spotify is refusing this step for longer than Queueify waits (a rate limit,
+// Spotify is refusing this step for longer than queueify waits (a rate limit,
 // or a used-up quota - see spotify.js), so the true answer is that Spotify is
 // busy - not that the song doesn't exist or the queue can't be read.
 const spotifyBusy = (...steps) => refusing(...steps);
@@ -260,7 +260,7 @@ async function queueSongInternal({
     // never let in - nobody's name is then ever in doubt over it.
     const asked = { id: track.id, ids: [trackId, track.id, track.linked_from?.id].filter(Boolean) };
     //
-    // Queueify's own lists are asked too: Spotify only shows the next twenty
+    // queueify's own lists are asked too: Spotify only shows the next twenty
     // songs, so one further back is not in its answer.
     if (state.blockQueuedSongs !== false &&
         ((queueBefore || []).some(item => sameTrack(item, asked)) || alreadyWaiting(state, asked))) {

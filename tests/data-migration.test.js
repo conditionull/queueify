@@ -345,7 +345,7 @@ test('a release, a test or the sandbox never has the project\'s files moved into
     }
 });
 
-test('after the move, Queueify reads the streamer\'s settings back from the data folder', async () => {
+test('after the move, queueify reads the streamer\'s settings back from the data folder', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-migrate-read-'));
     const appDir = path.join(root, 'app');
     const dataDir = path.join(appDir, 'data');

@@ -5,7 +5,7 @@ const DEVICE_ENDPOINT = 'https://id.twitch.tv/oauth2/device';
 const TOKEN_ENDPOINT = 'https://id.twitch.tv/oauth2/token';
 const USERS_ENDPOINT = 'https://api.twitch.tv/helix/users';
 
-// Everything Queueify needs: chat read/write plus channel point redemptions.
+// Everything queueify needs: chat read/write plus channel point redemptions.
 const REQUIRED_SCOPES = [
     'chat:read',
     'chat:edit',

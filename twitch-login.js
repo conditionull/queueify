@@ -17,7 +17,7 @@ const BROADCASTER = process.env.TWITCH_BROADCASTER_USERNAME;
             signal: controller.signal,
             onPrompt: prompt => {
                 console.log('');
-                console.log('  Authorize Queueify on Twitch:');
+                console.log('  Authorize queueify on Twitch:');
                 console.log('');
                 console.log(`    ${prompt.verificationUri}`);
                 console.log('');

@@ -184,9 +184,9 @@ function openWindow(title, folder, command, env) {
 }
 
 const system = {
-    startDesktop: (job, env) => openWindow('Queueify', job.root,
+    startDesktop: (job, env) => openWindow('queueify', job.root,
         `"${process.env.ComSpec || 'cmd.exe'}" /d /s /c ""${path.join(job.root, 'Queueify.bat')}""`, env),
-    startSource: (job, env) => openWindow('Queueify', job.sourceApp, `"${process.execPath}" "${job.sourceScript}"`, env),
+    startSource: (job, env) => openWindow('queueify', job.sourceApp, `"${process.execPath}" "${job.sourceScript}"`, env),
     stopTree: pid => {
         try {
             execFileSync('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
@@ -232,11 +232,11 @@ async function handOff(job, { env = process.env, log = () => {}, limits = {}, ..
             // It was told to close and is stuck partway: no use to anybody.
             run.stopTree(job.pid);
             await until(() => !isRunning(job.pid), 5000);
-            throw new SwitchFailed('Queueify took too long to close.');
+            throw new SwitchFailed('queueify took too long to close.');
         }
         for (const port of job.ports) {
             if (!await until(async () => !await portBusy(port), limit.ports)) {
-                throw new SwitchFailed('Another Queueify is still running. Close its window first.');
+                throw new SwitchFailed('Another queueify is still running. Close its window first.');
             }
         }
         if (launcherPid(job.root)) throw new SwitchFailed('The desktop version was opened in the meantime. Close it first.');

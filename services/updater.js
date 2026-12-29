@@ -304,7 +304,7 @@ function verifyUnpacked(dir, version) {
     }
 
     // Every package it depends on, the way the app's own startup check looks
-    // for them - an update that would stop at "part of Queueify is missing"
+    // for them - an update that would stop at "part of queueify is missing"
     // is refused here instead.
     const packages = Object.keys(pkg.dependencies || {}).map(name => path.join('node_modules', ...name.split('/'), 'package.json'));
 
@@ -375,7 +375,7 @@ async function installUpdate({ restart = true } = {}) {
     }
 
     const root = installDir();
-    if (!root) throw new UpdateError('This copy of Queueify came from git. Update it with git pull.', 'not_release');
+    if (!root) throw new UpdateError('This copy of queueify came from git. Update it with git pull.', 'not_release');
 
     install = { phase: 'checking' };
 
@@ -387,7 +387,7 @@ async function installUpdate({ restart = true } = {}) {
             throw new UpdateError('You already have the newest version.', 'up_to_date');
         }
         if (feed.minNode && Number(process.versions.node.split('.')[0]) < feed.minNode) {
-            throw new UpdateError('This update needs a fresh download from the Queueify website.', 'runtime');
+            throw new UpdateError('This update needs a fresh download from the queueify website.', 'runtime');
         }
 
         const paths = layout(root);
@@ -405,7 +405,7 @@ async function installUpdate({ restart = true } = {}) {
             fs.writeFileSync(probe, '');
             fs.rmSync(probe, { force: true });
         } catch {
-            throw new UpdateError(`Queueify cannot write to its own folder (${root}). Move the Queueify folder somewhere you own, like Documents, and try again.`, 'read_only');
+            throw new UpdateError(`queueify cannot write to its own folder (${root}). Move the queueify folder somewhere you own, like Documents, and try again.`, 'read_only');
         }
 
         setPhase('downloading', { received: 0, total: feed.size });
@@ -463,8 +463,13 @@ function reportStarted() {
     try {
         fs.writeFileSync(file, currentVersion());
     } catch (err) {
-        console.warn(`Could not tell the launcher Queueify started: ${err.message}`);
+        console.warn(`Could not tell the launcher queueify started: ${err.message}`);
     }
+}
+
+/** Partway through an update: not a moment to stop. */
+function isBusy() {
+    return !['idle', 'failed'].includes(install.phase);
 }
 
 function resetForTests() {
@@ -479,6 +484,7 @@ module.exports = {
     getStatus,
     installUpdate,
     clearResult,
+    isBusy,
     reportStarted,
     fetchFeed,
     readFeed,

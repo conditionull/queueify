@@ -25,7 +25,7 @@ const YES_WINDOW_MS = 30 * 60 * 1000;
 // A month that finished longer ago than this is not news: a first install in
 // the middle of a year should not open by announcing an old month. Last
 // year's recap stays news all through this year, so a streamer who first runs
-// Queueify in March still hears about it.
+// queueify in March still hears about it.
 const NEWS_FOR_MS = 31 * 24 * 60 * 60 * 1000;
 // How long the dashboard keeps offering one that was never opened.
 const DASHBOARD_FOR_MS = 14 * 24 * 60 * 60 * 1000;

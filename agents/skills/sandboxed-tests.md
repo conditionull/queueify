@@ -1,6 +1,6 @@
 # Writing a test that cannot touch real data
 
-Queueify's tests run against a live install: the same machine holds real
+queueify's tests run against a live install: the same machine holds real
 tokens, real themes and real settings. Every one of those is overridable, and a
 test that forgets one writes to the user's own files.
 
@@ -77,7 +77,7 @@ full shape.
 process.env.QUEUEIFY_WIDGET_URL = 'http://127.0.0.1:9';
 ```
 
-Without it, `activateTheme` and `saveRenderScale` reach a Queueify the user has
+Without it, `activateTheme` and `saveRenderScale` reach a queueify the user has
 running and change their live overlay. Port 9 refuses instantly, which also
 exercises the file-write fallback those functions have.
 

@@ -157,7 +157,7 @@ function watch() {
 
         try {
             // Whatever OBS is showing right now counts as a scene change we
-            // missed - Queueify may have started with OBS already open.
+            // missed - queueify may have started with OBS already open.
             lastApplied = null;
             await onSceneChange(await obs.currentProgramScene());
         } catch {

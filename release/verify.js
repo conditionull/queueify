@@ -14,7 +14,7 @@
  *   node release/verify.js --build              build it first
  *   node release/verify.js --platform linux-x64
  *   node release/verify.js --platform mac-x64 --no-start   unpack and inspect only
- *   node release/verify.js --folder <Queueify>  an installed copy, as it is
+ *   node release/verify.js --folder <queueify>  an installed copy, as it is
  *
  * Built-ins only, like the launcher: CI runs it with nothing installed.
  */
@@ -173,7 +173,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 /** Starts the double-click script, as a person would, on spare ports. */
 function startStarter(folder, spec, ports) {
     const env = {};
-    // Whatever Queueify settings this shell has (a test's, a dev's) must not
+    // Whatever queueify settings this shell has (a test's, a dev's) must not
     // leak into the copy being checked.
     for (const [key, value] of Object.entries(process.env)) {
         if (!key.startsWith('QUEUEIFY_') && key !== 'SETUP_PORT') env[key] = value;
@@ -305,8 +305,8 @@ async function verify(args = process.argv.slice(2)) {
         const into = path.join(scratch, 'My Stuff ünï');
         unpack(archive, into);
         folder = path.join(into, 'Queueify');
-        if (!fs.existsSync(folder)) fail('the archive does not unpack to a Queueify folder');
-        ok('it unpacks to a Queueify folder');
+        if (!fs.existsSync(folder)) fail('the archive does not unpack to a queueify folder');
+        ok('it unpacks to a queueify folder');
     }
 
     try {

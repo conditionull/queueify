@@ -9,7 +9,7 @@ CI installs with `--omit=dev`; this is a local step.
 
 ## The quick path
 
-With Queueify running:
+With queueify running:
 
 ```
 npm run screenshot                      # http://localhost:3001 -> widget-screenshot.png

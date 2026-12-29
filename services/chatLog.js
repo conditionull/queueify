@@ -1,10 +1,10 @@
 /**
- * What tmi.js prints in the window Queueify runs in.
+ * What tmi.js prints in the window queueify runs in.
  *
  * With `debug: true` tmi.js logs every chat message, ban, timeout, and room
- * mode change, and on a busy channel that buries Queueify's own lines and the
+ * mode change, and on a busy channel that buries queueify's own lines and the
  * dashboard link within minutes. Terminals all cap their scrollback already,
- * each its own way, and Queueify cannot change their settings, so the place to
+ * each its own way, and queueify cannot change their settings, so the place to
  * keep the window readable is here, before anything is printed.
  *
  * tmi.js writes everything that belongs to a channel as `[#channel] ...` and

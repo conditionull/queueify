@@ -3,7 +3,7 @@
  *
  * A preset used to be stored as OBS handed it over, scale included - and a
  * scale only means anything against the browser source size it was measured
- * at. Queueify recomputes that size whenever the theme changes, so a preset
+ * at. queueify recomputes that size whenever the theme changes, so a preset
  * framed under one theme was later applied against a different number of
  * pixels: the widget came back the wrong size, and being anchored by its
  * top-left corner, in the wrong place.

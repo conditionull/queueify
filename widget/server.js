@@ -395,7 +395,7 @@ async function currentSong() {
 function startWidgetServer({ queue } = {}) {
     queueSource = typeof queue === 'function' ? queue : null;
 
-    // Overridable so a test never binds the port a running Queueify is using -
+    // Overridable so a test never binds the port a running queueify is using -
     // on Windows a second bind succeeds and the two fight over requests. Note
     // that 0 is a real answer (pick a free port), so `||` will not do here.
     const configured = Number(process.env.QUEUEIFY_WIDGET_PORT);
@@ -418,7 +418,7 @@ function startWidgetServer({ queue } = {}) {
             if (err.code === 'EADDRINUSE') {
                 const busy = new Error(
                     `Port ${port} is already in use, so the widget could not start. ` +
-                    'Queueify is probably already running in another window.'
+                    'queueify is probably already running in another window.'
                 );
                 busy.code = 'EADDRINUSE';
                 busy.port = port;

@@ -36,7 +36,7 @@ function withFakeObs(item, run, { inputKind = 'browser_source', laggyResize = fa
     const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-obs-'));
     process.env.QUEUEIFY_ENV_FILE = path.join(sandbox, '.env');
     fs.writeFileSync(process.env.QUEUEIFY_ENV_FILE,
-        'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_SCENE=Gaming\nOBS_SOURCE=Queueify\n');
+        'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_SCENE=Gaming\nOBS_SOURCE=queueify\n');
 
     const sent = [];
     let current = item;
@@ -53,7 +53,7 @@ function withFakeObs(item, run, { inputKind = 'browser_source', laggyResize = fa
 
             switch (request) {
                 case 'GetSceneItemList':
-                    return { sceneItems: [{ sourceName: 'Queueify', sceneItemId: 7 }] };
+                    return { sceneItems: [{ sourceName: 'queueify', sceneItemId: 7 }] };
                 case 'GetSceneItemTransform':
                     return { sceneItemTransform: current };
                 case 'GetInputSettings':
@@ -179,7 +179,7 @@ test('a source that is not a browser source is refused, by name', () => {
             () => obs.matchWidgetToScreen({ designWidth: 680, designHeight: 192 }),
             err => {
                 assert.strictEqual(err.code, 'obs_not_browser_source');
-                assert.match(err.message, /Queueify/);
+                assert.match(err.message, /queueify/);
                 assert.match(err.message, /image_source/);
                 return true;
             }

@@ -32,7 +32,7 @@ const spotify = {
     // Only asked when a sync fails, to tell a Spotify that cannot be read
     // from one whose song changed mid-read.
     getUserQueue: async () => spotify.nextQueue,
-    // Which steps Spotify is refusing for longer than Queueify waits. See spotify.js.
+    // Which steps Spotify is refusing for longer than queueify waits. See spotify.js.
     refusing: (...steps) => steps.some(step => spotify.refused.includes(step)),
     refused: [],
     addCalls: 0,
@@ -141,6 +141,12 @@ async function run(args = {}, state = freshState()) {
     // queueSong (it is what stops a burst of requests racing the cooldown).
     // Production timing is not changed to suit the test; the test waits.
     await new Promise(resolve => setTimeout(resolve, 1100));
+
+    // Then for the line itself, which a busy computer can be late with. Every
+    // request here logs one.
+    const deadline = Date.now() + 10000;
+    while (!history.readEvents().length && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+    await history.flush();
 
     return history.readEvents();
 }
@@ -342,7 +348,7 @@ test('two songs sent back to back by one viewer are both counted against the lim
     assert.strictEqual(events[0].outcome, 'userLimit');
 });
 
-// Spotify asked for a wait longer than Queueify sits through. Whichever step
+// Spotify asked for a wait longer than queueify sits through. Whichever step
 // it showed up in, the viewer hears that Spotify is busy - not that the song
 // doesn't exist - and a redeem gets its points back.
 test('a request while Spotify is rate limiting says Spotify is busy and refunds a redeem', async () => {

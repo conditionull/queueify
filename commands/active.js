@@ -8,7 +8,7 @@ const history = require('../services/history');
  * Who asked for the song that is playing, if anyone did.
  *
  * Spotify has no idea who queued anything - its queue is just tracks - so the
- * attribution is Queueify's own bookkeeping, worked out in core/state.js's
+ * attribution is queueify's own bookkeeping, worked out in core/state.js's
  * updateActiveTrack. This only reads the answer, and only when it is about the
  * song actually being named: the same read, the same track.
  *

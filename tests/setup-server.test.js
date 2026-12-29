@@ -428,14 +428,14 @@ test('status follows .env as it is written, not as it was at startup', async () 
       'OBS_WEBSOCKET_PORT=4455',
       'OBS_WEBSOCKET_PASSWORD=secret',
       'OBS_SCENE=Gaming',
-      'OBS_SOURCE=Queueify',
+      'OBS_SOURCE=queueify',
       'SP_DC=cookie-value'
     ].join('\n'));
 
     const after = await (await fetch(`${base}/api/status`)).json();
     assert.strictEqual(after.obs.configured, true);
     assert.strictEqual(after.obs.scene, 'Gaming');
-    assert.strictEqual(after.obs.source, 'Queueify');
+    assert.strictEqual(after.obs.source, 'queueify');
     assert.strictEqual(after.obs.hasPassword, true);
     assert.strictEqual(after.canvas.configured, true);
 
@@ -494,12 +494,12 @@ test('a comment left where a value should be is not read back as the value', () 
   const { module: envModule, envFile } = freshEnvFile();
 
   // The shape the old README taught people to write, with the value cleared.
-  fs.writeFileSync(envFile, 'OBS_SCENE=   # match it to yours\nOBS_SOURCE=Queueify # match it to yours\n');
+  fs.writeFileSync(envFile, 'OBS_SCENE=   # match it to yours\nOBS_SOURCE=queueify # match it to yours\n');
 
   try {
     const values = envModule.readEnv();
     assert.strictEqual(values.OBS_SCENE, '', 'a comment is not a scene name');
-    assert.strictEqual(values.OBS_SOURCE, 'Queueify');
+    assert.strictEqual(values.OBS_SOURCE, 'queueify');
 
     envModule.updateEnv({ OBS_SCENE: 'Gaming' });
     const contents = fs.readFileSync(envFile, 'utf8');

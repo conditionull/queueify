@@ -1,4 +1,4 @@
-// Queueify's side of the recap links: uploading each viewer's yearly recap
+// queueify's side of the recap links: uploading each viewer's yearly recap
 // once the year is over, and what !recap says. The service is faked.
 const test = require('node:test');
 const logFiles = require('./log-files');
@@ -155,7 +155,7 @@ test('last year\'s links can go up any time this year, and none before the first
     assert.strictEqual(recapLinks.dueYear(new Date('2027-07-01').getTime()), null);
 });
 
-test('a streamer who first runs Queueify in March still gets 14 days, from then', async () => {
+test('a streamer who first runs queueify in March still gets 14 days, from then', async () => {
     reset([request('2027-03-03T20:00:00', 'ada', 's1')]);
     const march = new Date('2028-03-10T12:00:00').getTime();
     const up = fakeService({ token: 'TOKENTOKENTOKENMAR', key: 'KEYKEYKEYKEYKEYKEYKEYKEYKEYKEYKEYKEYKEYKEYk', expiresIn: 14 * 864e5 });

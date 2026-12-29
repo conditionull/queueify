@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 
-// Nothing is listening here, so no test can reach a running Queueify.
+// Nothing is listening here, so no test can reach a running queueify.
 process.env.QUEUEIFY_WIDGET_URL = 'http://127.0.0.1:9';
 
 const layoutPath = path.join(__dirname, '..', 'services', 'widgetLayout.js');
@@ -26,7 +26,7 @@ function freshLayout({ widgetConfig = {}, obsConfigured = false } = {}) {
 
     fs.writeFileSync(process.env.QUEUEIFY_WIDGET_CONFIG_FILE, JSON.stringify(widgetConfig));
     fs.writeFileSync(process.env.QUEUEIFY_ENV_FILE, obsConfigured
-        ? 'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_SCENE=Gaming\nOBS_SOURCE=Queueify\n'
+        ? 'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_SCENE=Gaming\nOBS_SOURCE=queueify\n'
         : 'OBS_WEBSOCKET_IP=\n');
 
     for (const modulePath of [envFilePath, liveEnvPath, storePath, statePath, layoutPath]) {
@@ -126,7 +126,7 @@ test('reconciling never rewrites a saved position', async () => {
     const { layout, sandbox } = freshLayout({ obsConfigured: true });
     fs.writeFileSync(process.env.QUEUEIFY_ENV_FILE,
         ['OBS_WEBSOCKET_IP=127.0.0.1', 'OBS_WEBSOCKET_PORT=1',
-            'OBS_SCENE=Gaming', 'OBS_SOURCE=Queueify', ''].join('\n'));
+            'OBS_SCENE=Gaming', 'OBS_SOURCE=queueify', ''].join('\n'));
 
     try {
         const state = require(statePath);
@@ -183,7 +183,7 @@ test('an unreachable OBS is reported, not thrown', async () => {
     // Port 1 refuses immediately, so this exercises the failure path quickly.
     const { layout, sandbox } = freshLayout({ obsConfigured: true });
     fs.writeFileSync(process.env.QUEUEIFY_ENV_FILE,
-        'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_WEBSOCKET_PORT=1\nOBS_SCENE=Gaming\nOBS_SOURCE=Queueify\n');
+        'OBS_WEBSOCKET_IP=127.0.0.1\nOBS_WEBSOCKET_PORT=1\nOBS_SCENE=Gaming\nOBS_SOURCE=queueify\n');
 
     try {
         const result = await layout.reconcile();

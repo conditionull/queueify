@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Queueify Setup</title>
+<title>queueify Setup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Familjen+Grotesk:wght@400..700&display=swap">
@@ -599,13 +599,14 @@
       <div class="progress-text" id="progress-text">Checking…</div>
       <div class="progress"><span id="bar"></span></div>
       <a class="rail-support" href="https://buymeacoffee.com/bobabeans" target="_blank" rel="noopener noreferrer"
-         title="Queueify is free and always will be">
+         title="queueify is free and always will be">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>
         </svg>
         Buy me a coffee
       </a>
+      <q-quit></q-quit>
     </div>
   </aside>
 
@@ -622,17 +623,17 @@
     </div>
     <div class="step-body">
       <div id="twitch-idle">
-        <p>Approve Queueify on Twitch. Nothing to copy or paste.</p>
+        <p>Approve queueify on Twitch. Nothing to copy or paste.</p>
         <div class="field">
           <label for="broadcaster">Your Twitch channel name</label>
-          <input id="broadcaster" placeholder="yourchannel" autocomplete="off" spellcheck="false" title="The channel Queueify reads chat from - your Twitch name, without the @" />
+          <input id="broadcaster" placeholder="yourchannel" autocomplete="off" spellcheck="false" title="The channel queueify reads chat from - your Twitch name, without the @" />
         </div>
-        <div class="row"><button id="btn-twitch" title="Opens Twitch so you can approve Queueify. Nothing to copy or paste.">Connect Twitch</button></div>
+        <div class="row"><button id="btn-twitch" title="Opens Twitch so you can approve queueify. Nothing to copy or paste.">Connect Twitch</button></div>
         <p class="aside">Approve with your own account, or one that mods your channel. Channel points need that.</p>
       </div>
 
       <div id="twitch-pending" class="hidden">
-        <p class="tight">Approve Queueify in the tab that opened. If it did not open, <a id="twitch-link" href="#" target="_blank" rel="noreferrer">use this link</a>.</p>
+        <p class="tight">Approve queueify in the tab that opened. If it did not open, <a id="twitch-link" href="#" target="_blank" rel="noreferrer">use this link</a>.</p>
         <div class="code" id="twitch-code">--------</div>
         <div class="row">
           <span class="step-state"><span class="spin">◠</span> Waiting for approval…</span>
@@ -779,7 +780,7 @@
       </button></a></div>
 
       <h3 id="scene-themes-heading">A theme per OBS scene</h3>
-      <p>Give a scene a theme and Queueify switches to it the moment OBS cuts to that scene -
+      <p>Give a scene a theme and queueify switches to it the moment OBS cuts to that scene -
       a slim strip while you play, the big panel while you talk to chat. Scenes left on
       <em>Leave as-is</em> change nothing, so this is safe to fill in one scene at a time.</p>
 
@@ -799,7 +800,7 @@
       <div class="step-state" id="state-commands"></div>
     </div>
     <div class="step-body">
-      <p>Everything Queueify answers to in chat, including the aliases you added in the
+      <p>Everything queueify answers to in chat, including the aliases you added in the
       <a href="admin.html#aliases">Admin panel</a>.</p>
       <input class="cmd-search" id="cmd-search" placeholder="Filter commands..." autocomplete="off" spellcheck="false" title="Search by command name, alias or what it does" />
       <div id="cmd-list"></div>
@@ -812,7 +813,7 @@
       <div class="step-state" id="state-changelog"></div>
     </div>
     <div class="step-body">
-      <p>Everything worth knowing that has changed in Queueify. The terminal points here whenever
+      <p>Everything worth knowing that has changed in queueify. The terminal points here whenever
       there is an update waiting.</p>
       <div id="changelog">Loading…</div>
     </div>
@@ -884,7 +885,7 @@ function botStarting() {
   clearInterval(statusTimer);
   clearInterval(twitchTimer);
   clearInterval(spotifyTimer);
-  $('final-title').textContent = 'Queueify is running';
+  $('final-title').textContent = 'queueify is running';
   $('final-sub').textContent = 'Add this as a Browser source in OBS.';
   $('close-hint').textContent = 'The bot is running in your terminal. Come back to this page any time. Changes apply without restarting.';
   $('close-hint').classList.remove('hidden');
@@ -1229,7 +1230,7 @@ async function saveObs() {
     // The choices came from a live OBS, so this is as confirmed as it gets.
     setDot('obs', 'done', 'Configured');
     note('obs-notes', 'Saved "' + escapeHtml(source) + '" in "' + escapeHtml(scene) +
-      '". Queueify uses it on the next !tr / !bc - no restart needed.', 'good');
+      '". queueify uses it on the next !tr / !bc - no restart needed.', 'good');
     await refreshStatus();
     return true;
   } catch (err) {
@@ -1300,7 +1301,7 @@ async function connectObs(options) {
 
     if (!scene || !source) {
       setDot('obs', 'error', 'Nothing to pick');
-      note('obs-notes', 'Connected, but that scene has no sources. Add the Queueify browser source in OBS, then press Connect again.', 'bad');
+      note('obs-notes', 'Connected, but that scene has no sources. Add the queueify browser source in OBS, then press Connect again.', 'bad');
       return;
     }
 
@@ -1587,7 +1588,7 @@ function renderSceneThemes() {
 
   if (!obs || !obs.ok) {
     host.innerHTML = '<div class="note">' +
-      '<strong>Connect OBS first.</strong> Queueify needs OBS to tell it which scenes you have, ' +
+      '<strong>Connect OBS first.</strong> queueify needs OBS to tell it which scenes you have, ' +
       'and to hear when you switch between them.' +
       (obs && obs.error ? '<span class="why">' + escapeHtml(obs.error) + '</span>' : '') +
       '</div>';
@@ -1902,7 +1903,7 @@ const UPDATE_PHASES = {
   downloading: 'Downloading...',
   unpacking: 'Unpacking...',
   'backing-up': 'Backing up your data folder...',
-  restarting: 'Restarting Queueify...'
+  restarting: 'Restarting queueify...'
 };
 
 function renderUpdate(status) {
@@ -1926,7 +1927,7 @@ function renderUpdate(status) {
       UPDATE_PHASES[install.phase] +
       (downloading ? ' ' + megabytes(install.received) + ' of ' + megabytes(install.total) + ' MB' : '') +
       '<div class="update-bar' + (downloading ? '' : ' busy') + '"><span style="width:' + width + '%"></span></div>' +
-      '<div class="update-hint" style="margin-top:8px">Keep this page open. It comes back by itself when Queueify has restarted.</div>');
+      '<div class="update-hint" style="margin-top:8px">Keep this page open. It comes back by itself when queueify has restarted.</div>');
     return;
   }
 
@@ -1935,7 +1936,7 @@ function renderUpdate(status) {
     show('good',
       '<strong>You are on the desktop version now</strong>' +
       (result.kept === 'this' ? 'Your logins, settings, themes, and stats came along. ' : 'It kept the data it already had. ') +
-      'From now on, open Queueify from the Start menu, and updates are one click.' +
+      'From now on, open queueify from the Start menu, and updates are one click.' +
       '<p class="folders">Your git copy is still in <code>' + escapeHtml(result.from) + '</code>. Don\'t run both at once. Delete it when you no longer want it.</p>' +
       (result.backup ? '<p class="folders">What the desktop version had before is in <code>' + escapeHtml(result.backup) + '</code>.</p>' : '') +
       '<div class="update-actions"><button class="ghost" id="btn-update-dismiss">OK</button></div>');
@@ -1955,14 +1956,14 @@ function renderUpdate(status) {
   }
 
   const rolledBack = result && result.kind === 'rolled-back'
-    ? '<p style="margin:0 0 8px">Queueify ' + escapeHtml(result.version) + ' could not start, so ' +
+    ? '<p style="margin:0 0 8px">queueify ' + escapeHtml(result.version) + ' could not start, so ' +
       escapeHtml(result.from || 'your previous version') + ' was put back. Nothing in your data folder changed.</p>'
     : '';
 
   if (install.phase === 'failed') {
     show('bad',
       '<strong>The update did not install</strong>' + escapeHtml(install.error || 'Something went wrong.') +
-      '<br />Nothing was changed. Queueify is still on ' + escapeHtml(status.current) + '.' +
+      '<br />Nothing was changed. queueify is still on ' + escapeHtml(status.current) + '.' +
       (status.canInstall ? '<div class="update-actions"><button id="btn-update">Try again</button></div>' : ''));
     $('btn-update')?.addEventListener('click', startUpdate);
     return;
@@ -1982,11 +1983,11 @@ function renderUpdate(status) {
   const changes = status.changes && status.changes.length
     ? '<details class="update-changes"><summary>What changed</summary>' + changeList(status.changes) + '</details>'
     : '';
-  const title = '<strong>Queueify ' + escapeHtml(status.latest) + ' is out</strong>';
+  const title = '<strong>queueify ' + escapeHtml(status.latest) + ' is out</strong>';
 
   if (status.reason === 'git') {
     show('update', title +
-      '<span class="git-update">You installed Queueify with git. To update, stop Queueify, then run <code>git pull</code>, ' +
+      '<span class="git-update">You installed queueify with git. To update, stop queueify, then run <code>git pull</code>, ' +
       '<code>npm install</code> and <code>npm start</code>.</span>' + changes);
     loadSwitch();
     return;
@@ -1996,7 +1997,7 @@ function renderUpdate(status) {
     show('update', title +
       'This version needs a fresh download. Get it from the ' +
       '<a href="https://queueify-docs.vercel.app/download" target="_blank" rel="noopener">download page</a>, ' +
-      'then copy your <code>data</code> folder into the new Queueify folder.' + changes);
+      'then copy your <code>data</code> folder into the new queueify folder.' + changes);
     return;
   }
 
@@ -2004,7 +2005,7 @@ function renderUpdate(status) {
     'You are on ' + escapeHtml(status.current) + '. Your logins, settings and themes stay as they are.' +
     changes +
     '<div class="update-actions"><button id="btn-update">' + (rolledBack ? 'Try again' : 'Update now') + '</button>' +
-    '<span class="update-hint">Queueify restarts and the widget reloads, so do it before you go live.</span></div>');
+    '<span class="update-hint">queueify restarts and the widget reloads, so do it before you go live.</span></div>');
   $('btn-update').addEventListener('click', startUpdate);
 }
 
@@ -2077,7 +2078,7 @@ async function waitForRestart(before) {
   }
 
   updateBusy = false;
-  renderUpdate({ install: { phase: 'failed', error: 'Queueify has not come back yet. Check the Queueify window for what it says.' } });
+  renderUpdate({ install: { phase: 'failed', error: 'queueify has not come back yet. Check the queueify window for what it says.' } });
 }
 
 /* ------------------------------------------ from git to the desktop version */
@@ -2087,7 +2088,7 @@ const SWITCH_PHASES = {
   checking: 'Checking the release...',
   downloading: 'Downloading...',
   installing: 'Installing the desktop version...',
-  moving: 'Moving your data. Queueify is away for about half a minute...'
+  moving: 'Moving your data. queueify is away for about half a minute...'
 };
 let switchBusy = false;
 
@@ -2161,7 +2162,7 @@ function renderSwitch(status) {
       '<label><input type="radio" name="switch-keep" value="desktop" /><span>The data the desktop version has, last used ' +
       escapeHtml(new Date(lastUsed).toLocaleDateString(undefined, { dateStyle: 'medium' })) + '</span></label></fieldset>' : '') +
     '<div class="update-actions"><button id="btn-switch">Switch to desktop</button><button class="ghost" id="btn-switch-stay">Stay on git</button>' +
-    '<span class="update-hint">Switching takes Queueify away for about half a minute, so don\'t do it while live.</span></div>');
+    '<span class="update-hint">Switching takes queueify away for about half a minute, so don\'t do it while live.</span></div>');
   $('btn-switch').addEventListener('click', startSwitch);
   $('btn-switch-stay').addEventListener('click', () => { stayOnGit(true); loadSwitch(); });
 }
@@ -2225,7 +2226,7 @@ async function waitForDesktop() {
   }
 
   switchBusy = false;
-  renderSwitch({ phase: 'failed', error: 'Queueify has not come back yet. Open it from the Start menu, or start this copy again.' });
+  renderSwitch({ phase: 'failed', error: 'queueify has not come back yet. Open it from the Start menu, or start this copy again.' });
 }
 
 /* ------------------------------------------------------------- what's new */

@@ -11,7 +11,7 @@ const path = require('path');
  * FakeSpotify below is a small player: a queue, a playlist behind it, a
  * playhead and a clock. Every entry carries who really put it there, so after
  * any step the test knows the true requester of the song playing and can hold
- * Queueify's answer up against it. Each named test is a way this used to come
+ * queueify's answer up against it. Each named test is a way this used to come
  * out wrong; the random ones at the end throw thousands of mixed-up sessions
  * at it.
  */
@@ -284,14 +284,14 @@ const sync = state => syncWithQueue(state);
 
 // Whether request() turns away songs already in the queue - see request().
 let turnAwayQueued = false;
-// How many requests Spotify is given before the rest wait in Queueify, or null
+// How many requests Spotify is given before the rest wait in queueify, or null
 // for no waiting list - see services/waitingList.js.
 let spotifyRoom = null;
 
 /**
  * A viewer's request, the way services/queueSong.js takes one: read Spotify
  * first, add it to Spotify's queue, see where it went, then write it down.
- * `meanwhile` starts between Spotify taking it and Queueify writing it down,
+ * `meanwhile` starts between Spotify taking it and queueify writing it down,
  * and runs alongside - a read it makes waits, as the watcher's would.
  */
 async function request(state, by, track, meanwhile = null) {
@@ -339,7 +339,7 @@ async function sendWaiting(state) {
     }).feed();
 }
 
-/** Who Queueify would credit for the song playing right now, by !np's rule. */
+/** Who queueify would credit for the song playing right now, by !np's rule. */
 function credited(state) {
     const playing = fake.nowPlaying();
     if (!playing.id) return undefined;
@@ -503,7 +503,7 @@ test('after a long blind spot, the playlist playing a requested song again is no
     assert.strictEqual(fake.truth(), 'ada');
     assert.strictEqual(credited(state), 'ada');
 
-    // Queueify is down while Ada's finishes, p2 plays, and the playlist's own
+    // queueify is down while Ada's finishes, p2 plays, and the playlist's own
     // copy of the same song gets 40 seconds in.
     await state.saved();
     fake.advance(150000 + 180000 + 40000);
@@ -538,7 +538,7 @@ test('a request that went in just after its song began is credited on the next l
     fake = new FakeSpotify();
     const state = boot();
 
-    // Spotify takes the song and starts it before Queueify writes it down.
+    // Spotify takes the song and starts it before queueify writes it down.
     await request(state, 'ada', song('A'), async () => {
         fake.startNext();
         await sync(state);
@@ -781,7 +781,7 @@ function random(seed) {
 const VIEWERS = ['ada', 'ben', 'cy', 'dot'];
 
 /**
- * One made-up stream. `look` decides when Queueify gets to read Spotify.
+ * One made-up stream. `look` decides when queueify gets to read Spotify.
  * Returns what was checked, for the caller to judge.
  *
  * With `repeats`, songs come from a catalog of `catalogSize` - six by default

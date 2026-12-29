@@ -1,10 +1,10 @@
 @echo off
-rem Starts Queueify. Double-click this file.
-title Queueify
+rem Starts queueify. Double-click this file.
+title queueify
 cd /d "%~dp0"
 "%~dp0runtime\node.exe" "%~dp0runtime\launcher.js"
 if errorlevel 1 (
   echo.
-  echo Queueify stopped. Press any key to close this window.
+  echo queueify stopped. Press any key to close this window.
   pause >nul
 )

@@ -397,7 +397,7 @@ async function updateSong() {
         const res = await fetch(wantsQueue() ? "/api/widget/song?queue=1" : "/api/widget/song");
         song = await res.json();
     } catch (err) {
-        // Queueify restarting, or Spotify not answering. The interval tries
+        // queueify restarting, or Spotify not answering. The interval tries
         // again shortly; until then the widget keeps whatever it had rather
         // than throwing on every tick.
         console.error("Could not read what is playing:", err);

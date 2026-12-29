@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * Where Queueify keeps what belongs to the streamer.
+ * Where queueify keeps what belongs to the streamer.
  *
  * Everything a streamer makes or is given - logins, settings, the queue, their
  * own themes - lives in one data folder, apart from the code. A download of a
@@ -37,7 +37,7 @@ function ensureDataDir() {
     return dataDir();
 }
 
-// The hand-written themes that ship with Queueify. Every other theme folder is
+// The hand-written themes that ship with queueify. Every other theme folder is
 // somebody's own and lives in the data folder. tests/data-migration.test.js
 // checks this against what git tracks, because a shipped theme missing here
 // would be moved out of the app on every git install.

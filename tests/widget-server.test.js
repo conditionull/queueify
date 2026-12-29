@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 
-// A random free port: never the one a running Queueify is using.
+// A random free port: never the one a running queueify is using.
 process.env.QUEUEIFY_WIDGET_PORT = '0';
 
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-widget-'));
@@ -103,7 +103,7 @@ test('the themes list reports what is on disk', async () => {
 });
 
 /**
- * Starting a second copy of Queueify used to crash with a TypeError from
+ * Starting a second copy of queueify used to crash with a TypeError from
  * inside the listen callback, because the address was read after the socket
  * had already failed. It has to come back as a plain, explainable error.
  */

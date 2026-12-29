@@ -144,7 +144,7 @@ async function connect() {
  * OBS does not announce that it has started, so the only way to notice is to
  * knock - but only while there is no connection. Once OBS answers it pushes
  * every scene change and resize itself, and nothing is asked again until it
- * closes. Without this, starting Queueify before OBS (or restarting OBS
+ * closes. Without this, starting queueify before OBS (or restarting OBS
  * mid-stream) left scene themes and widget sizing dead until someone happened
  * to type !tr or !bc.
  */

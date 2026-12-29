@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Queueify Admin</title>
+<title>queueify Admin</title>
 <link rel="stylesheet" href="docus.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -356,6 +356,11 @@
     transform: translateY(105%); visibility: hidden; transition: transform .32s var(--ease), visibility 0s .32s;
   }
   .savebar.show { transform: none; visibility: visible; transition: transform .32s var(--ease), visibility 0s; }
+  /* The end of the sidebar, with Quit in it, moves up out from under the bar. */
+  @media (min-width: 861px) {
+    .d-aside { transition: padding-bottom .32s var(--ease); }
+    body:has(.savebar.show) .d-aside { padding-bottom: 92px; }
+  }
   .savebar .status { flex: 1; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
   .savebar .status.error { color: var(--red); }
   .savebar button.btn.ghost { background: none; }
@@ -453,7 +458,7 @@
 <div class="d-shell">
   <aside class="d-aside">
     <q-nav active="admin"></q-nav>
-    <div class="d-aside-foot">Changes apply while the bot runs.</div>
+    <div class="d-aside-foot">Changes apply while the bot runs.<q-quit></q-quit></div>
   </aside>
 
   <main class="d-main">
@@ -708,7 +713,7 @@ async function renderSettings() {
     ['Songs', 'What gets in', ['allowExplicit', 'blockQueuedSongs'], { allowExplicit: '!explicit' }],
     ['In chat', 'What the bot says', ['botReplies', 'announceRequests', 'sayWaitTime'], {}],
     ['Recaps', 'After the year is over', ['recapLinks'], {}],
-    ['Queueify window', 'Where Queueify runs', ['showChatInTerminal'], {}]
+    ['queueify window', 'Where queueify runs', ['showChatInTerminal'], {}]
   ];
   // Anything new the server adds still shows up, under More, instead of vanishing.
   const rest = Object.keys(fields).filter(key => !placed.has(key) && !sections.some(section => section[2].includes(key)));
@@ -2324,6 +2329,7 @@ $('btn-discard').addEventListener('click', async () => {
   await views[state.view].render();
 });
 
+window.addEventListener('queueify-quit', () => setDirty(false));
 window.addEventListener('beforeunload', event => {
   if (!state.dirty) return;
   event.preventDefault();

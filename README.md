@@ -12,7 +12,7 @@ An application that handles Spotify song queuing for your Twitch stream, with an
 ## [Documentation > queueify-docs.vercel.app](https://queueify-docs.vercel.app/getting-started/introduction)
 <br />
 
-### ✦・゜゜・✧ &nbsp;&nbsp;&nbsp; [Queueify OBS Widget Preview ](https://imgur.com/OpbsxM2) &nbsp;&nbsp;&nbsp; ✧・゜゜・✦
+### ✦・゜゜・✧ &nbsp;&nbsp;&nbsp; [queueify OBS Widget Preview ](https://imgur.com/OpbsxM2) &nbsp;&nbsp;&nbsp; ✧・゜゜・✦
 
 <img src="assets/default.png" />
 <img src="assets/swag.png" />

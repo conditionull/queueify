@@ -4,7 +4,7 @@ const history = require('./history');
  * When the stream goes live and when it ends, written to the history log.
  *
  * Two sources, and they overlap on purpose. EventSub says so as it happens,
- * but only while Queueify is running, and the bot is often started after going
+ * but only while queueify is running, and the bot is often started after going
  * live or closed before ending. So Twitch is also asked once per EventSub
  * session whether the channel is live right now.
  *
@@ -33,7 +33,7 @@ function noteOnline({ startedAt, kind = null }) {
     const previous = lastEvent();
     if (previous?.state === 'online' && previous.startedAt === startedAt) return false;
 
-    // A stream that ended while Queueify was closed never got its offline.
+    // A stream that ended while queueify was closed never got its offline.
     // Close it before opening the next one, marked late: when it really ended
     // is not known, so the recaps end it at its last song instead.
     if (previous?.state === 'online') {

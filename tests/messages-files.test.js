@@ -87,7 +87,7 @@ test('wording changed in messages.json is moved to messages.local.json once', ()
             queue: {
                 added: '@{{username}} added!! dancer ({{count}} in queue)',
                 closed: '@{{username}} the queue is currently closed Sadge',
-                gone: 'a message Queueify no longer has'
+                gone: 'a message queueify no longer has'
             },
             nonsense: { a: 'b' }
         }
@@ -96,7 +96,7 @@ test('wording changed in messages.json is moved to messages.local.json once', ()
     try {
         assert.strictEqual(messages.moveSavedWording(), 1);
         // Only the reworded one: the unchanged one would pin today's default,
-        // and the others are not Queueify's.
+        // and the others are not queueify's.
         assert.deepStrictEqual(readLocal(), { queue: { added: '@{{username}} added!! dancer ({{count}} in queue)' } });
         assert.strictEqual(messages.message('queue.added', { username: 'a', count: 2 }), '@a added!! dancer (2 in queue)');
 

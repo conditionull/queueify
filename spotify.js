@@ -223,7 +223,7 @@ function quotaBlockedFor(endpoint) {
 }
 
 /**
- * Whether Spotify is refusing these steps for longer than Queueify waits:
+ * Whether Spotify is refusing these steps for longer than queueify waits:
  * a long rate limit, or a quota used up on any of them. `steps` are keys of
  * ENDPOINTS. A failure then is Spotify being busy, not the song or the queue.
  */
@@ -239,7 +239,7 @@ function resetRateLimit() {
 }
 
 function rateLimitError(waitMs) {
-  return new SpotifyApiError(429, `Spotify asked Queueify to wait ${Math.ceil(waitMs / 1000)} seconds before asking again`);
+  return new SpotifyApiError(429, `Spotify asked queueify to wait ${Math.ceil(waitMs / 1000)} seconds before asking again`);
 }
 
 async function waitForRateLimit() {

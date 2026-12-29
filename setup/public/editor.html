@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Queueify Theme Editor</title>
+<title>queueify Theme Editor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="font-menu-css" rel="stylesheet" href="">
@@ -1697,7 +1697,7 @@ function obsOutcome(result) {
   if (result && result.reason === 'obs_not_configured') {
     return {
       text: '<br /><strong style="color:var(--ui-error-text)">Refresh the widget source in OBS to see it on stream.</strong>' +
-        ' (Connect OBS on the dashboard and Queueify will do that for you.)',
+        ' (Connect OBS on the dashboard and queueify will do that for you.)',
       bad: true
     };
   }
@@ -2675,12 +2675,12 @@ function checkFit() {
       blocks.push('<div class="note">' +
         '<strong>Set your OBS browser source to ' + width + ' × ' + height + '.</strong><br />' +
         'This design is that size, and OBS crops whatever will not fit. ' +
-        'Connect OBS on the dashboard and Queueify does this for you, every time you change it.' +
+        'Connect OBS on the dashboard and queueify does this for you, every time you change it.' +
         '</div>');
     }
   } else if (!fit.connected) {
     blocks.push('<div class="note">' +
-      '<strong>Queueify cannot reach OBS at the moment</strong>, so it cannot size the browser ' +
+      '<strong>queueify cannot reach OBS at the moment</strong>, so it cannot size the browser ' +
       'source for this design. It will as soon as OBS is back.' +
       (fit.message ? '<span class="why">' + escapeHtml(fit.message) + '</span>' : '') +
       '</div>');
@@ -2705,7 +2705,7 @@ function checkFit() {
       '<strong>Run <code>' + preset.command + ' set</code> again once you are happy with this layout.</strong><br />' +
       'You framed this theme at ' + preset.framedWidth + ' × ' + preset.framedHeight +
       ', a different shape from the ' + width + ' × ' + height +
-      ' it is now. Queueify will keep it at ' + escapeHtml(preset.holds) +
+      ' it is now. queueify will keep it at ' + escapeHtml(preset.holds) +
       ', but at a size you did not pick.' +
       '<span class="why">Type it in your own chat with the theme on stream, framed how you want it.</span>' +
       '</div>');
@@ -7645,7 +7645,7 @@ function mediaInput(props) {
 /**
  * The two OBS positions, as buttons instead of chat commands.
  *
- * `!tr` / `!bc` and their `set` forms were the only part of Queueify you had
+ * `!tr` / `!bc` and their `set` forms were the only part of queueify you had
  * to leave the dashboard and type in chat to use. These call the same
  * widgetLayout code the commands do, so the two cannot drift apart.
  *
@@ -9121,7 +9121,7 @@ $('import-file').addEventListener('change', async event => {
     if (popup.open) closeThemes();
     note('Imported "' + escapeHtml(model.label) + '". Save it to keep it.', 'good');
   } catch (err) {
-    note('That file is not a Queueify theme: ' + escapeHtml(err.message), 'bad');
+    note('That file is not a queueify theme: ' + escapeHtml(err.message), 'bad');
   }
 });
 

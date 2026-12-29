@@ -122,7 +122,7 @@ for (const [mode, says] of [['wrong', /did not match/], ['drop', /stopped partwa
     });
 }
 
-test('an installer that fails, or leaves half a Queueify, stops it there', async () => {
+test('an installer that fails, or leaves half a queueify, stops it there', async () => {
     let calls = await setUp({ runInstaller: async () => { throw new updater.UpdateError('The installer did not finish (code 5).', 'install_failed'); } });
     await assert.rejects(() => desktop.switchToDesktop(), /code 5/);
     assert.strictEqual(calls.job, null);
@@ -355,7 +355,7 @@ test('a copy that will not close is ended before its data is touched', async () 
     assert.ok(!fs.existsSync(path.join(root, 'data')));
 });
 
-test('another Queueify still holding a port stops it', async () => {
+test('another queueify still holding a port stops it', async () => {
     const other = net.createServer();
     await new Promise(resolve => other.listen(0, '127.0.0.1', resolve));
     const { done, desktop: env } = await hand({ ports: [other.address().port] });
@@ -371,6 +371,43 @@ test('settings this copy loaded are not passed on, whatever way they are written
 });
 
 /* ------------------------------------------------------------- closing */
+
+test('Quit answers the page, then stops, but never partway through a switch', async () => {
+    const lifecycle = require('../core/lifecycle');
+    const real = lifecycle.stop;
+    const stops = [];
+    lifecycle.stop = code => stops.push(code);
+    const { createApp } = require('../setup/server');
+    const dash = createApp().listen(0, '127.0.0.1');
+    await new Promise(resolve => dash.once('listening', resolve));
+    const quit = headers => fetch(`http://127.0.0.1:${dash.address().port}/api/quit`, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', ...headers } });
+    const later = () => new Promise(resolve => setTimeout(resolve, 450));
+    try {
+        assert.strictEqual((await quit({ origin: 'http://evil.example' })).status, 403);
+
+        let install;
+        await setUp({ runInstaller: async (file, dir) => { await new Promise(resolve => { install = resolve; }); installFiles(dir); } });
+        const switching = desktop.switchToDesktop();
+        while (!install) await new Promise(resolve => setTimeout(resolve, 10));
+        assert.strictEqual((await quit()).status, 409);
+        await later();
+        assert.deepStrictEqual(stops, []);
+        install();
+        await switching;
+        await settle();
+        server.close();
+
+        await setUp();
+        assert.deepStrictEqual(await (await quit()).json(), { ok: true, release: false });
+        await later();
+        assert.deepStrictEqual(stops, [0]);
+    } finally {
+        lifecycle.stop = real;
+        dash.closeAllConnections();
+        dash.close();
+    }
+});
+
 
 test('closing waits for the last save, but not forever', async () => {
     const lifecycle = require('../core/lifecycle');

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Starts a downloaded Queueify, and swaps in updates while nothing is running.
+ * Starts a downloaded queueify, and swaps in updates while nothing is running.
  *
  * A release is one folder:
  *
  *   Queueify.bat       what the streamer double-clicks (.command on a Mac)
  *   runtime/           Node itself, and this file
- *   app/               Queueify - replaced whole by an update
+ *   app/               queueify - replaced whole by an update
  *   data/              the streamer's logins, settings and themes - never touched
  *
  * The app downloads an update into app.new beside itself and exits with
@@ -38,7 +38,7 @@ const HEALTH_POLL_MS = 500;
 // Shipped in app/release/, installed at these places in the folder. The
 // launcher sits in runtime/ rather than beside the start script because
 // Windows hides extensions, and double-clicking a .js file there runs it with
-// Windows Script Host - an error box, not Queueify.
+// Windows Script Host - an error box, not queueify.
 const LAUNCHER_FILES = {
     'launcher.js': path.join('runtime', 'launcher.js'),
     'Queueify.bat': 'Queueify.bat',
@@ -138,7 +138,7 @@ function recover(root, options) {
             // Stopped partway through putting the old version back.
             renameRetrying(p.old, p.app, options);
         } else {
-            throw new Error(`The app folder is missing from ${root}. Download Queueify again and copy your data folder into it.`);
+            throw new Error(`The app folder is missing from ${root}. Download queueify again and copy your data folder into it.`);
         }
     }
 
@@ -307,7 +307,7 @@ async function run(root, options = {}) {
                 // staged copy is tried again next time.
                 log(`Could not install the update yet (${err.code || err.message}). Starting ${versionOf(p.app)} as it is; it will try again next time.`);
             }
-            if (swapped) log(`Updating Queueify from ${swapped.from} to ${swapped.to}...`);
+            if (swapped) log(`Updating queueify from ${swapped.from} to ${swapped.to}...`);
 
             const pending = readJson(p.pending);
             fs.rmSync(p.health, { force: true });
@@ -355,7 +355,7 @@ async function run(root, options = {}) {
                     at: new Date().toISOString()
                 });
                 log('');
-                log(`Queueify ${pending.to} could not start, so ${pending.from} has been put back. Nothing in your data folder was changed.`);
+                log(`queueify ${pending.to} could not start, so ${pending.from} has been put back. Nothing in your data folder was changed.`);
                 log('');
                 continue;
             }
@@ -373,7 +373,7 @@ async function main() {
 
     if (!release) {
         console.error('');
-        console.error('  Queueify is already running in another window.');
+        console.error('  queueify is already running in another window.');
         console.error('');
         process.exitCode = 1;
         return;
@@ -383,7 +383,7 @@ async function main() {
         process.exitCode = await run(root);
     } catch (err) {
         console.error('');
-        console.error(`  Queueify could not start: ${err.message}`);
+        console.error(`  queueify could not start: ${err.message}`);
         console.error('');
         process.exitCode = 1;
     } finally {

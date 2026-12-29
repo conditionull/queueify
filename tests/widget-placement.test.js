@@ -23,7 +23,7 @@ process.env.QUEUEIFY_DATA_DIR = sandbox;
 process.env.QUEUEIFY_ENV_FILE = path.join(sandbox, '.env');
 process.env.QUEUEIFY_SCENE_THEMES_FILE = path.join(sandbox, 'scene-themes.json');
 process.env.QUEUEIFY_HISTORY_FILE = path.join(sandbox, 'history.jsonl');
-// Nothing is listening there, so nothing can reach a running Queueify.
+// Nothing is listening there, so nothing can reach a running queueify.
 process.env.QUEUEIFY_WIDGET_URL = 'http://127.0.0.1:9';
 
 fs.writeFileSync(process.env.QUEUEIFY_WIDGET_CONFIG_FILE, JSON.stringify({ theme: 'demo' }));

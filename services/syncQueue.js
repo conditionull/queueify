@@ -173,7 +173,7 @@ async function runSync(state, own = null) {
         snapshot = await readSnapshot();
         if (!snapshot) return false;
         // A request went into Spotify while this was reading: the read may
-        // hold it before Queueify has written it down. Read again after.
+        // hold it before queueify has written it down. Read again after.
         if ((placements.get(state)?.epoch ?? 0) !== epoch || othersPlacing(state, own).length) snapshot = null;
     } while (!snapshot);
 
@@ -216,7 +216,7 @@ async function syncQueue(state) {
  * before the song goes into Spotify's queue, and call what it returns once it
  * is written down in the pending list (or turned out not to go in at all).
  *
- * In between, the song is in Spotify's queue but not in Queueify's list, and a
+ * In between, the song is in Spotify's queue but not in queueify's list, and a
  * read taken then - by the watcher, the widget, !np - would file it as a song
  * nobody asked for and follow it as one from then on. A read waits a second at
  * most for this.

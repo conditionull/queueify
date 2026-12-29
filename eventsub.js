@@ -190,7 +190,7 @@ module.exports = function startEventSub(client) {
 
         const reward = await findReward(broadcasterId, rewardName(), state.spotifyRewardId);
 
-        // No reward is a perfectly normal way to run Queueify: channel points
+        // No reward is a perfectly normal way to run queueify: channel points
         // need an Affiliate or Partner channel, and chat requests do not. Say
         // so once and leave the socket alone rather than treating it as a
         // failure and reconnecting over and over.

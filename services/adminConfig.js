@@ -21,7 +21,7 @@ const subOnlyReward = require('./subOnly');
  */
 
 // Where the dashboard saves chat messages - not config/messages.json, which
-// ships with Queueify. See services/messages.js. Worked out here as well as
+// ships with queueify. See services/messages.js. Worked out here as well as
 // there, so a test's sandbox is used even when messages.js was loaded first.
 const MESSAGES_FILE = process.env.QUEUEIFY_MESSAGES_FILE
     || require('../core/paths').dataFile('messages.local.json');
@@ -29,7 +29,7 @@ const SHIPPED_MESSAGES_FILE = process.env.QUEUEIFY_SHIPPED_MESSAGES_FILE
     || path.join(__dirname, '..', 'config', 'messages.json');
 
 // Where the dashboard saves aliases - not config/aliases.json, which ships
-// with Queueify. See services/aliases.js.
+// with queueify. See services/aliases.js.
 const ALIASES_FILE = process.env.QUEUEIFY_ALIASES_FILE || aliases.LOCAL_FILE;
 
 class ConfigError extends Error {
@@ -101,9 +101,9 @@ const QUEUE_FIELDS = {
         hint: 'When the year is over, each viewer gets a link to their recap for 14 days with !recap'
     },
     showChatInTerminal: {
-        label: 'Show chat in the Queueify window',
+        label: 'Show chat in the queueify window',
         type: 'boolean',
-        hint: "Prints every chat message in the window Queueify runs in. Off, the window only shows what Queueify does, so its own messages don't scroll away"
+        hint: "Prints every chat message in the window queueify runs in. Off, the window only shows what queueify does, so its own messages don't scroll away"
     }
 };
 
@@ -291,7 +291,7 @@ function writeWidgetAccess({ allowed, denied } = {}) {
     const body = `// Viewers who may move the widget with !topright / !bottomcenter even though
 // they are not mods. Usernames are case-insensitive.
 //
-// Queueify re-reads this file whenever it changes, so save and use the command
+// queueify re-reads this file whenever it changes, so save and use the command
 // straight away - no restart needed.
 
 module.exports = {
@@ -476,7 +476,7 @@ async function writeMessages(input = {}) {
     const shipped = readMessageJson(SHIPPED_MESSAGES_FILE);
     const saved = readMessageJson(MESSAGES_FILE);
 
-    // Starts from what is saved, Queueify's own messages only.
+    // Starts from what is saved, queueify's own messages only.
     const output = {};
     for (const [category, entries] of Object.entries(defaults)) {
         for (const key of Object.keys(entries)) {

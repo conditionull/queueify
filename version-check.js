@@ -41,7 +41,7 @@ function printUpdateNotice(url = DEFAULT_UPDATE_URL, commitMessage = null) {
     // The commit line is one change; the changelog is the whole story.
     lines.push(`${COLOR_PINK}  What's new: ${CHANGELOG_URL}${COLOR_RESET}`);
 
-    // Queueify is installed by cloning, so an update is a pull - not a
+    // queueify is installed by cloning, so an update is a pull - not a
     // re-download. Say so: the link above looks like a download page, and
     // somebody who has never used git will not guess the three commands.
     lines.push(`${COLOR_PINK}  To update: git pull, then npm install, then npm start${COLOR_RESET}`);
@@ -104,7 +104,7 @@ function printReleaseNotice(latest, dashboardUrl) {
     const lines = [
         '',
         `${COLOR_PINK}${UPDATE_BOX_LINE}${COLOR_RESET}`,
-        `${COLOR_PINK}  Queueify ${latest} is out${COLOR_RESET}`,
+        `${COLOR_PINK}  queueify ${latest} is out${COLOR_RESET}`,
         `${COLOR_PINK}  Update with one click on the dashboard: ${dashboardUrl}${COLOR_RESET}`,
         `${COLOR_PINK}  Your logins, settings and themes stay as they are.${COLOR_RESET}`,
         `${COLOR_PINK}${UPDATE_BOX_LINE}${COLOR_RESET}`,

@@ -37,13 +37,13 @@ const { execFileSync, execSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const REPOSITORY = process.env.GITHUB_REPOSITORY || 'conditionull/queueify';
 // The Node bundled with every download. Its newest release is picked at build
-// time, so security fixes arrive with the next Queueify release.
+// time, so security fixes arrive with the next queueify release.
 const NODE_MAJOR = Number(process.env.QUEUEIFY_NODE_MAJOR) || 24;
 // How many changelog sections latest.json carries, for somebody several
 // versions behind to see what they are getting.
 const CHANGES_IN_FEED = 15;
 
-// Parts of packages Queueify never reads, left out of every download. The
+// Parts of packages queueify never reads, left out of every download. The
 // theme editor reads lucide-static's icons/ folder and LICENSE only (see
 // LUCIDE_DIR in services/themeStore.js); its fonts and bundles are most of a
 // 60 MB package.
@@ -150,7 +150,7 @@ function stageApp(stage) {
     }
 
     // The runtime dependencies only: no Playwright, and no install scripts -
-    // Queueify has no native modules, which is also why one app folder runs
+    // queueify has no native modules, which is also why one app folder runs
     // on every platform.
     // One fixed command line, through the shell: npm is a .cmd on Windows,
     // which Node only runs that way.
@@ -168,7 +168,7 @@ function stageApp(stage) {
 
 /**
  * npm puts each package's command-line tools in node_modules/.bin, and on
- * Linux and macOS, where releases are built, those are symlinks. Queueify
+ * Linux and macOS, where releases are built, those are symlinks. queueify
  * never runs them, and a symlink in a download is broken everywhere: copying
  * the app into a package turned one into an absolute path on the build
  * computer, the Windows installer could not read it, and Windows' tar can
@@ -309,7 +309,7 @@ function assemble(platform, { stage, runtimeDir, out }) {
 function readme(platform) {
     const start = PLATFORMS[platform].scripts[0];
     const lines = [
-        'Queueify',
+        'queueify',
         '',
         // Named without its extension, which Windows and macOS hide.
         platform === 'linux-x64'
@@ -317,10 +317,10 @@ function readme(platform) {
             : `Start it: double-click "${start.replace(/\.\w+$/, '')}".`,
         '',
         'It opens the setup page in your browser. Keep the window it opens running',
-        'while you stream - closing it stops Queueify.',
+        'while you stream - closing it stops queueify.',
         '',
         'Your logins, settings, and themes are saved in the "data" folder here.',
-        'Updates never touch it. To move Queueify, move this whole folder.',
+        'Updates never touch it. To move queueify, move this whole folder.',
         '',
         'Updating: the dashboard shows an Update button when a new version is out.',
         '',
@@ -384,15 +384,15 @@ function releaseNotes(version) {
         '| Your computer | Download this | Then |',
         '| --- | --- | --- |',
         `| **Windows** | ${file('Queueify-Setup.exe')} | Open it and click through |`,
-        `| **Mac** with an M1 chip or newer | ${file('Queueify-mac-arm64.zip')} | Unzip it and double-click **Queueify** |`,
-        `| **Mac** with an Intel chip | ${file('Queueify-mac-x64.zip')} | Unzip it and double-click **Queueify** |`,
+        `| **Mac** with an M1 chip or newer | ${file('Queueify-mac-arm64.zip')} | Unzip it and double-click **queueify** |`,
+        `| **Mac** with an Intel chip | ${file('Queueify-mac-x64.zip')} | Unzip it and double-click **queueify** |`,
         `| **Linux**, 64-bit Intel or AMD | ${file('Queueify-linux-x64.tar.gz')} | Unpack it and run \`./start.sh\` |`,
         '',
         '- **Not sure which Mac you have?** Open the Apple menu and choose **About This Mac**',
         '- **Windows warns you the first time?** Click **More info**, then **Run anyway**',
         '- **Mac warns you the first time?** Click **Done**, then go to **System Settings → Privacy & Security → Open Anyway**',
-        `- **Don't want to install anything on Windows?** Get ${file('Queueify-windows-x64.zip')}, unzip it, and double-click **Queueify**`,
-        '- **Already have Queueify?** Press **Update now** in the dashboard',
+        `- **Don't want to install anything on Windows?** Get ${file('Queueify-windows-x64.zip')}, unzip it, and double-click **queueify**`,
+        '- **Already have queueify?** Press **Update now** in the dashboard',
         '',
         'Stuck? [Read the install guide](https://queueify-docs.vercel.app/getting-started/installation)',
         '',

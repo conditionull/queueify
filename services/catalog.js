@@ -70,7 +70,7 @@ const UNKNOWN = { name: 'Unknown song', artists: [] };
 
 /**
  * Puts the looked-up details on each event's song, in place. An event's own
- * id and Queueify's facts are never changed.
+ * id and queueify's facts are never changed.
  */
 function hydrate(events, now = Date.now()) {
     const known = knownIn(events);

@@ -265,7 +265,7 @@ function buildStreams(streamEvents, requests, heard, now) {
         real.push(open);
     }
 
-    // An end Queueify never saw: the stream lasted until its last song or
+    // An end queueify never saw: the stream lasted until its last song or
     // request, as far as anyone can tell.
     const activity = [...requests.map(r => r.at), ...heard.map(h => h.at + (h.playedMs || 0))].sort((a, b) => a - b);
     real.forEach((stream, index) => {

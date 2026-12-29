@@ -1,8 +1,8 @@
 /**
- * Queueify recap links: each viewer's yearly recap at a link of its own, for
+ * queueify recap links: each viewer's yearly recap at a link of its own, for
  * 14 days, so they can open it on their phone.
  *
- * One upload per channel per year, sent by that channel's Queueify on its
+ * One upload per channel per year, sent by that channel's queueify on its
  * own. The recap page itself is a static file (public/r/index.html, copied
  * from setup/public/recap.html by build.js) - Cloudflare serves those free and
  * without limit, so even on a day the free plan's limits are reached the page
@@ -19,7 +19,7 @@
 
 import { DAYS, nextReset } from './limits.mjs';
 export { Channel, Storage } from './channel.mjs';
-// Queueify sends parts of up to 2 MB (about 150 viewers); a little over that
+// queueify sends parts of up to 2 MB (about 150 viewers); a little over that
 // for the header. Checking a part has to fit the free plan's 10 ms of CPU.
 const MAX_PART = 2.5 * 1024 * 1024;
 // About 1,500 viewers, 25 MB, for affiliates and partners. Anyone else gets 2
@@ -36,9 +36,9 @@ const OPEN_POOL_CAP = 300 * 1024 * 1024;
 const MAX_LINE = 64 * 1024;
 // Signed into every link, so a key can only ever vouch for its own bundle.
 const SIG_VERSION = 'queueify-recap-v1';
-// Queueify's own Twitch app. A token another app got from the same streamer
-// isn't accepted - only Queueify uploads recaps. ALLOWED_CLIENT_IDS (comma
-// separated) adds more, for someone running Queueify with their own app.
+// queueify's own Twitch app. A token another app got from the same streamer
+// isn't accepted - only queueify uploads recaps. ALLOWED_CLIENT_IDS (comma
+// separated) adds more, for someone running queueify with their own app.
 const QUEUEIFY_CLIENT_ID = '0o55rqq21tii8am27wymksvpn1nh9k';
 // The channel's record of its 14 days outlives them, so turning the links off
 // and on again can't start a new 14 days.
@@ -69,7 +69,7 @@ const fromB64url = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(
 /**
  * A viewer's own part of the link. The bundle's id alone opens nothing: each
  * viewer's link carries HMAC(key, login), and the key never leaves the server
- * and the streamer's Queueify. So changing the name in a link opens nobody
+ * and the streamer's queueify. So changing the name in a link opens nobody
  * else's recap.
  */
 async function signatureFor(key, token, login) {
@@ -203,7 +203,7 @@ async function upload(request, env) {
     if (firsts && (!Array.isArray(firsts) || firsts.length !== parts || !firsts.every(login => LOGIN.test(login)))) return json({ error: 'Not a recap upload.' }, 400);
     // Parsing every recap here would take more CPU than the free plan gives a
     // request, so this is a scan: no character HTML is made of, and no
-    // backslash, so no escape in the JSON can hide one either. Queueify swaps
+    // backslash, so no escape in the JSON can hide one either. queueify swaps
     // them all for lookalikes before uploading. Each recap is parsed and
     // checked properly when it's opened, one at a time (see viewer()).
     const lines = body.slice(newline + 1);

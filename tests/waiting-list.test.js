@@ -220,7 +220,7 @@ test('a new request never jumps the ones waiting, even with room in Spotify', as
     assert.deepStrictEqual(names(fake.queue).slice(-2), ['a', 'b']);
 });
 
-test('restarting Queueify keeps the ones waiting, and never sends one twice', async () => {
+test('restarting queueify keeps the ones waiting, and never sends one twice', async () => {
     let state = boot();
     await fill(state);
     await ask(state, 'ada', 'a');
@@ -378,7 +378,7 @@ test('!qclear empties the waiting list, and gives redeems their points back', as
     assert.deepStrictEqual(said, [{ key: 'settings.waitingCleared', count: 2 }]);
     assert.deepStrictEqual(refunds, ['R1']);
     assert.strictEqual(state.heldQueue.length, 0);
-    assert.strictEqual(state.pendingQueue.length, IN_SPOTIFY, 'what Spotify has is not Queueify\'s to clear');
+    assert.strictEqual(state.pendingQueue.length, IN_SPOTIFY, 'what Spotify has is not queueify\'s to clear');
 
     await qclear.execute({ client: {}, channel: '#t', state });
     assert.strictEqual(said.at(-1).key, 'settings.waitingEmpty');
@@ -464,7 +464,7 @@ test('a song Spotify never answered about, already playing: it keeps its name an
     state.addHeldTrack({ ...track('a'), url: link('a') }, 'ada', { maybeSent: true });
     await written();
 
-    // Started while Queueify was closed.
+    // Started while queueify was closed.
     state = boot(state.dataDir);
     fake.current = { ...track('a'), progressMs: 0 };
     fake.queue = [];

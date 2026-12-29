@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Queueify Stats</title>
+<title>queueify Stats</title>
 <link rel="stylesheet" href="docus.css">
 <script src="docus.js"></script>
 <script src="recap-art.js"></script>
@@ -314,9 +314,9 @@
   <aside class="d-aside">
     <q-nav active="stats"></q-nav>
     <div class="d-aside-foot">
-      Counted from the <code>queue-history</code> files on this computer, one for each year. They're the
-      only copy of your stats and recaps, so keep them when you reinstall or move.
+      The <code>queue-history</code> files are the only copy of your stats. Keep them when you move.
       <a class="backup" href="/api/stats/backup" download>Back up your stats</a>
+      <q-quit></q-quit>
     </div>
   </aside>
 
@@ -352,6 +352,7 @@
 </aside>
 
 <div class="tip" id="tip" role="status"></div>
+<script src="dialogs.js"></script>
 <script>
 document.addEventListener('click', event => {
   const button = event.target.closest('.what');
@@ -650,9 +651,9 @@ function render(data) {
 }
 
 /*
- * All time reads every year's log, so Queueify loads it in the background
+ * All time reads every year's log, so queueify loads it in the background
  * and this page shows how far along it is, asking again every second. Once
- * the page leaves All time, or closes, it tells Queueify to let it all go.
+ * the page leaves All time, or closes, it tells queueify to let it all go.
  */
 let loadToken = 0;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));

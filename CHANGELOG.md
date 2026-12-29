@@ -1,9 +1,22 @@
 # Changelog
 
-What has changed in Queueify. The dashboard shows the same list under **What's new**, at
+What has changed in queueify. The dashboard shows the same list under **What's new**, at
 <http://127.0.0.1:3002/#changelog>.
 
 Newest version at the top.
+
+## 45.3.0
+
+### Added
+
+- **A Quit queueify button.** It's at the bottom left of the dashboard, the Admin panel, and Stats. You
+  can also press **q**, then **Enter**, in the queueify window
+
+### Fixed
+
+- **Ctrl+C works after switching from git to the desktop version.** It did nothing until you opened
+  queueify again
+- **Closing the queueify window saves your last change first**
 
 ## 45.2.0
 
@@ -37,7 +50,7 @@ Newest version at the top.
 
 ### Fixed
 
-- **Closing Queueify waits for your last change to be saved.** On a busy computer it could be lost
+- **Closing queueify waits for your last change to be saved.** On a busy computer it could be lost
 
 ## 45.1.0
 
@@ -53,11 +66,11 @@ Newest version at the top.
   - Choose how the number changes: roll, slide, flip, pop, fade, or none
   - The number can have its own font and color
   - It can hide when nobody is waiting
-- **Long queues wait their turn.** Once 50 requests are in Spotify, Queueify keeps the rest in order
+- **Long queues wait their turn.** Once 50 requests are in Spotify, queueify keeps the rest in order
   and adds them as songs play
   - `!q` and the widget still count all of them, and they survive a restart
-  - They don't show in the Spotify app until it's their turn, and only move while Queueify is open
-- **`!queueifyabout` tells chat what Queueify is.** It links to the website and the download page
+  - They don't show in the Spotify app until it's their turn, and only move while queueify is open
+- **`!queueifyabout` tells chat what queueify is.** It links to the website and the download page
   - Add a shorter name or change how often it can run in **Admin panel → Commands**
   - Change what it says in **Admin panel → Chat messages**
 - **`!qclear` clears the requests waiting their turn.** Channel point redeems get their points back
@@ -85,8 +98,8 @@ Newest version at the top.
 - **The editor asks for a theme's name when you first save it**
 - **Island: bloom has a new animation**
 - **The Island song changes are gentler on big widgets**
-- **Chat no longer shows in the Queueify window.** The window only shows what Queueify does
-  - To see chat there again, turn on **Admin panel → Settings → Show chat in the Queueify window**
+- **Chat no longer shows in the queueify window.** The window only shows what queueify does
+  - To see chat there again, turn on **Admin panel → Settings → Show chat in the queueify window**
 - **The bot's replies are paced to stay inside Twitch's chat limits.** When many requests come in
   at once, their replies go out together in one message, and everyone is still tagged
 - **The setup pages, Admin panel, and Stats have a new look, in dark and light**
@@ -94,7 +107,7 @@ Newest version at the top.
   blocked by Twitch for an hour if it replies too often
   - Type `/mod` and the bot's name in your Twitch chat to fix it
 - **Stats and recaps open much faster on busy channels**
-- **Your request history is now one file for each year.** Queueify sorts it the first time it starts
+- **Your request history is now one file for each year.** queueify sorts it the first time it starts
   - Your old `queue-history.jsonl` stays in the `data` folder
 - **All time on the Stats page shows a loading bar while it reads every year**
 - **A year's recap only counts that year.** Tickets, first songs, and who brought an artist first
@@ -109,9 +122,9 @@ Newest version at the top.
 - **The Island song changes no longer skip as they close**
 - **Island: slide now works on tall widgets**
 - **The widget no longer blinks when you try a milestone and then another effect**
-- **Queueify no longer stops if it replies while Twitch chat is reconnecting**
-- **Queueify no longer freezes while it makes the year's recap links**
-- **A long request history no longer slows Queueify down during streams.** A very long one no
+- **queueify no longer stops if it replies while Twitch chat is reconnecting**
+- **queueify no longer freezes while it makes the year's recap links**
+- **A long request history no longer slows queueify down during streams.** A very long one no
   longer shows up as empty in stats, recaps, and perks
 - **A song far back in a long queue can't be requested again** while **Turn away songs already in
   the queue** is on
@@ -125,7 +138,7 @@ Newest version at the top.
 
 ### New
 
-- **Download Queueify for Windows, macOS, or Linux.** No git, Node, or terminal needed
+- **Download queueify for Windows, macOS, or Linux.** No git, Node, or terminal needed
   - Get it from <https://queueify-docs.vercel.app/download>
   - Windows has an installer, with a Start menu shortcut
 - **Update with one click.** When a new version is out, the dashboard shows **Update now**
@@ -136,7 +149,7 @@ Newest version at the top.
 
 - **Your files now live in one `data` folder.** That's `.env`, your logins, settings, aliases,
   chat messages, and the themes you made
-  - They're moved there the first time you start Queueify. Nothing else is needed
+  - They're moved there the first time you start queueify. Nothing else is needed
   - To move to a new computer, copy the `data` folder
 
 ### Fixed
@@ -158,9 +171,9 @@ Newest version at the top.
 - **Admin panel → Settings:** the four limits have a ? that explains them
 - **Admin panel → Settings:** the ? next to **Turn away songs already in the queue** explains what
   it does
-- **Chat messages you reword are saved to `config/messages.local.json`.** Updating Queueify no
+- **Chat messages you reword are saved to `config/messages.local.json`.** Updating queueify no
   longer clashes with them
-  - Wording you changed before is moved there when you start Queueify
+  - Wording you changed before is moved there when you start queueify
   - If `git status` still lists `config/messages.json` as changed after that, run
     `git restore config/messages.json` to clear it
 
@@ -220,13 +233,13 @@ Newest version at the top.
     crowd, and more
   - Click a cover to open its album on Spotify
   - A recap opens once its month or year is over
-  - When one opens, Queueify tells you in chat, in the terminal, and with a banner on the
+  - When one opens, queueify tells you in chat, in the terminal, and with a banner on the
     dashboard
     - Type `yes` in chat, click **Dismiss**, or open the recap to stop the reminders
     - Reword the chat lines under **Admin panel → Chat messages → Recaps**
   - Open anyone from the **Stats** page for their own recap
   - Viewers get their yearly recap on their phone: they type `!recap` in chat for their own link
-    - The links go up the first time Queueify runs after the year is over, and last 14 days
+    - The links go up the first time queueify runs after the year is over, and last 14 days
     - Every recap stays on your Stats page after that
     - Turn them off under **Admin panel → Queue → Share viewer recaps as links**
   - Thanks to [@olticul](https://github.com/Olticul) for testing the recaps
@@ -249,7 +262,7 @@ Newest version at the top.
 ### Fixed
 
 - **The "Reconnect Twitch" warning goes away as soon as you reconnect.** Before, it stayed until
-  Queueify restarted
+  queueify restarted
 - **A Twitch login that stops working is renewed** without a restart
 - **Updating no longer fails after `!qoff` or picking a theme.** Before, `git pull` could refuse
   to update
@@ -286,7 +299,7 @@ Newest version at the top.
 
 ### Changed
 
-- **Aliases you set on the dashboard are saved in `config/aliases.local.json`.** Updating Queueify
+- **Aliases you set on the dashboard are saved in `config/aliases.local.json`.** Updating queueify
   never clashes with them
   - Aliases you already set keep working
 
@@ -528,7 +541,7 @@ Newest version at the top.
 
 ### New
 
-- **Queueify connects to OBS as soon as OBS opens.** If you started OBS after Queueify, or
+- **queueify connects to OBS as soon as OBS opens.** If you started OBS after queueify, or
   restarted it mid-stream, scene themes and widget sizing used to stay off until someone typed
   `!tr` or `!bc`
 - **A tidier theme-per-scene list.** The Widget themes page shows one row per OBS scene, with its
@@ -553,7 +566,7 @@ Newest version at the top.
 ### New
 
 - **Block an account from using any command.** Add it to the **Command blocklist** on the Admin
-  panel's Settings page. Queueify ignores all of its commands, including song requests, even if it
+  panel's Settings page. queueify ignores all of its commands, including song requests, even if it
   is a mod. Use this for bots that repeat chat, such as a translation bot copying `!skip`.
   Suggested by [olticul](https://github.com/Olticul)
 
@@ -645,7 +658,7 @@ Newest version at the top.
   - Artists requested exactly once
   - One row per stream
 - **The Admin Panel's pages are tabs across the top**
-- **`!np` says who queued the song.** It only names someone when Queueify queued that song for
+- **`!np` says who queued the song.** It only names someone when queueify queued that song for
   them. Change the wording in **Admin Panel → Chat messages**
 - **Every command can have a cooldown.** Set it in **Admin Panel → Commands**, for the whole chat,
   for each person, or both. Mods skip cooldowns. Only `!np` has one by default
@@ -662,7 +675,7 @@ Newest version at the top.
 
 - **Spamming `!q` no longer queues the same song several times.** Chat requests and redeems now
   share one cooldown per person. By [meislucas](https://github.com/meislucas)
-- **A channel without channel points no longer reconnects in a loop.** Queueify takes chat
+- **A channel without channel points no longer reconnects in a loop.** queueify takes chat
   requests only on those channels. By [meislucas](https://github.com/meislucas)
 
 ## 41.0.0
@@ -673,7 +686,7 @@ Newest version at the top.
   the other. You can move, restyle, or hide them. Themes made before this have them turned off
 - **An outline on any text.** Add an edge in any color around the title, artist, and song times. It
   keeps text readable over busy gameplay
-- **A theme per OBS scene.** Give a scene a theme in **Widget themes** on the dashboard. Queueify
+- **A theme per OBS scene.** Give a scene a theme in **Widget themes** on the dashboard. queueify
   switches to it when OBS switches to that scene
 - **Revert to last save.** One button in the theme editor throws away everything since you last
   saved. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it
@@ -710,9 +723,9 @@ Newest version at the top.
 - **Visual theme editor.** Drag the album art, title, artist, and progress bar around a canvas,
   then save it as a theme you can switch to with `!theme`. It has 50 fonts, gradients, glow, and
   colors from the album art
-- **Share themes.** Export a theme to a file, and anyone running Queueify can import it as a new
+- **Share themes.** Export a theme to a file, and anyone running queueify can import it as a new
   theme
-- **Twitch login without a developer app.** Approve Queueify on Twitch and you are done. Logins
+- **Twitch login without a developer app.** Approve queueify on Twitch and you are done. Logins
   renew themselves
 - **Spotify Canvas videos.** Paste your `sp_dc` cookie on the dashboard, and the widget plays
   Spotify's looping clips instead of the album cover. The dashboard shows how to find the cookie
@@ -737,9 +750,9 @@ Newest version at the top.
 - Long titles and artists only scroll when they do not fit
 - The queue no longer drifts out of step with what Spotify is playing
 - Viewers get their channel points back when their song is refused
-- Queueify starts without a channel point reward, so channels that are not Affiliate or Partner can
+- queueify starts without a channel point reward, so channels that are not Affiliate or Partner can
   use chat requests
 
 ## Earlier
 
-- Queueify did not keep a changelog before 40.0.0
+- queueify did not keep a changelog before 40.0.0

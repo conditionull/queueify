@@ -56,7 +56,7 @@ const playing = { id: 'TRACK1', name: 'Clocks', artists: 'Coldplay' };
 /**
  * A state stub standing in for core/state.
  *
- * `pending` is what Queueify believes it queued. updateActiveTrack mirrors the
+ * `pending` is what queueify believes it queued. updateActiveTrack mirrors the
  * real rule: attribution only survives if the playing track is the head of the
  * pending queue.
  */

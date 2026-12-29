@@ -262,7 +262,7 @@ for (const [moment, crash] of Object.entries(CRASHES)) {
 test('with the app folder gone and nothing to restore, it says so instead of guessing', () => {
     const root = makeInstall({});
     fs.rmSync(path.join(root, 'app'), { recursive: true });
-    assert.throws(() => launcher.recover(root, quiet), /Download Queueify again/);
+    assert.throws(() => launcher.recover(root, quiet), /Download queueify again/);
 });
 
 /* ------------------------------------------------------------ the lock */

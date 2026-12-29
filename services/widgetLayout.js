@@ -27,7 +27,7 @@ const CONFIG_FILE = process.env.QUEUEIFY_WIDGET_CONFIG_FILE
 
 const WIDGET_URL = process.env.QUEUEIFY_WIDGET_URL || 'http://localhost:3001';
 
-// What a theme is designed at when it does not say - the size Queueify's
+// What a theme is designed at when it does not say - the size queueify's
 // hand-written themes have always been documented with.
 const DEFAULT_WIDTH = 680;
 const DEFAULT_HEIGHT = 192;
@@ -59,7 +59,7 @@ function renderScaleOf(config) {
 }
 
 // Sizing is not a setting. There is one right answer for a given design and a
-// given size on the canvas, and Queueify works it out.
+// given size on the canvas, and queueify works it out.
 function isAutomatic() {
     return true;
 }

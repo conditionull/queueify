@@ -35,7 +35,7 @@ const HISTORY_FILE = process.env.QUEUEIFY_HISTORY_FILE
  *
  * HISTORY_FILE itself is the log as it was before the split. It is copied
  * into the year files once and never changed or deleted: it is the
- * streamer's backup, and a Queueify rolled back to an older version still
+ * streamer's backup, and a queueify rolled back to an older version still
  * finds it and carries on writing to it. What that version adds is picked
  * up after the split mark (see ensureSplit).
  */
@@ -76,7 +76,7 @@ function yearsOnDisk() {
  * Never overwrites a year file: if any exist and there is no mark, the split
  * already happened (or somebody made them by hand), so the mark is written
  * and nothing else. A legacy file that grew past the mark was written to by an
- * older Queueify after a rolled-back update, and only that new part is
+ * older queueify after a rolled-back update, and only that new part is
  * copied over. One that shrank was replaced by hand; the year files win.
  *
  * It can fail halfway: a full disk, or a virus scanner holding a file. The
@@ -380,7 +380,7 @@ function recordPlay({ track, queuedBy, queuedAt }) {
  * from the next song's start (and the stream's end), so there is nothing to
  * keep in step and a crash cannot leave a song that never ended.
  *
- * `startedAt` is when Queueify noticed it, and `progressMs` how far in it was
+ * `startedAt` is when queueify noticed it, and `progressMs` how far in it was
  * then, which is not 0 for a song already playing when the bot started.
  */
 function recordHeard({ track, startedAt, progressMs, queuedBy, context, shuffle, previous }) {
@@ -389,7 +389,7 @@ function recordHeard({ track, startedAt, progressMs, queuedBy, context, shuffle,
         trackId: track.id,
         startedAt,
         progressMs: Number.isFinite(progressMs) ? progressMs : null,
-        // How far the song before this one had got the last time Queueify
+        // How far the song before this one had got the last time queueify
         // looked, and when that was. The gap to this song's start is time it
         // went on playing unseen, or sat paused - the log cannot tell which,
         // so it keeps both numbers rather than a guess.

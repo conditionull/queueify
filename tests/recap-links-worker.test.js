@@ -305,7 +305,7 @@ test('a recap that is not one JSON object is refused, so it can\'t rewrite the r
     assert.strictEqual(kv.store.size, 0);
 });
 
-test('Queueify swaps HTML characters for lookalikes before uploading, and the service takes the result', async () => {
+test('queueify swaps HTML characters for lookalikes before uploading, and the service takes the result', async () => {
     const recapLinks = require('../services/recapLinks');
     const cleaned = recapLinks.plainText({ recap: { name: 'Love <3 "Live"', list: ['a>b', 5], 'k<': '`x`' } });
     assert.doesNotMatch(JSON.stringify(cleaned).replace(/\\"/g, '').replace(/^"|"$/g, ''), /[<>`]/);
@@ -330,7 +330,7 @@ test('a line that only looks like one recap is never passed on: it is parsed and
     assert.deepStrictEqual(bo.viewer, { recap: { a: 'y' } });
 });
 
-test('only Queueify\'s own Twitch app, and a brand-new account is fine', async () => {
+test('only queueify\'s own Twitch app, and a brand-new account is fine', async () => {
     const { default: worker } = await load();
     const lastYear = String(new Date().getUTCFullYear() - 1);
     const saved = globalThis.fetch;

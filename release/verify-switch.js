@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Rehearses moving from a git copy to the desktop version, for real: a copy
- * of Queueify started with node, its own switch endpoint, the installer,
+ * of queueify started with node, its own switch endpoint, the installer,
  * and Queueify.bat in a window. Then once more with a desktop version that
  * cannot start, which has to end with the git copy running again.
  *
@@ -9,7 +9,7 @@
  *   node release/verify-switch.js --setup dist/Queueify-Setup.exe   with the real installer
  *
  * The first leaves out the installer, because running it here would replace
- * the Queueify somebody has installed. The release workflow does the second,
+ * the queueify somebody has installed. The release workflow does the second,
  * on a computer that has none. Everything else is the same in both.
  */
 const assert = require('assert');
@@ -59,6 +59,34 @@ async function until(what, check, seconds = 120) {
 
 const running = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
+const CONSOLE = `Add-Type -Namespace W -Name C -MemberDefinition '
+        [DllImport("kernel32.dll")] public static extern bool FreeConsole();
+        [DllImport("kernel32.dll")] public static extern bool AttachConsole(uint pid);
+        [DllImport("kernel32.dll")] public static extern bool GenerateConsoleCtrlEvent(uint e, uint g);
+        [DllImport("kernel32.dll")] public static extern bool SetConsoleCtrlHandler(IntPtr h, bool add);'`;
+
+/**
+ * Starts the git copy as a terminal would, listening to Ctrl+C. Whatever runs
+ * this script may be ignoring it, and everything started from here would too.
+ */
+function startGitCopy(cwd, env) {
+    const script = `${CONSOLE}
+        [void][W.C]::SetConsoleCtrlHandler([IntPtr]::Zero, $false)
+        & $env:REHEARSE_NODE index.js`;
+    return spawn('powershell', ['-NoProfile', '-Command', script], { cwd, env: { ...env, REHEARSE_NODE: process.execPath }, stdio: 'ignore', windowsHide: true });
+}
+
+/** Presses Ctrl+C in the window a program runs in. */
+function pressCtrlC(pid) {
+    const script = `${CONSOLE}
+        [void][W.C]::FreeConsole()
+        if (-not [W.C]::AttachConsole(${pid})) { exit 3 }
+        [void][W.C]::SetConsoleCtrlHandler([IntPtr]::Zero, $true)
+        if (-not [W.C]::GenerateConsoleCtrlEvent(0, 0)) { exit 4 }
+        Start-Sleep -Milliseconds 500`;
+    execFileSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'ignore', windowsHide: true });
+}
+
 /** Ends whatever was started from under a folder: windows, launchers, and copies. */
 function stopUnder(folder) {
     const script = 'Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($env:STOP_UNDER) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; exit 0';
@@ -101,7 +129,7 @@ async function rehearse(name, { broken = false, useSetup = false, own = false } 
 
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('QUEUEIFY_') && key !== 'SETUP_PORT'));
     env.QUEUEIFY_SWITCH_DIR = desktop;
-    const child = spawn(process.execPath, ['index.js'], { cwd: git, env, stdio: 'ignore' });
+    const child = startGitCopy(git, env);
     const page = `http://127.0.0.1:${ports[0]}`;
 
     try {
@@ -139,6 +167,10 @@ async function rehearse(name, { broken = false, useSetup = false, own = false } 
             assert.ok(fs.existsSync(path.join(up.result.backup, '.env')));
             ok('what the desktop version had is in backups');
         }
+        const launcher = Number(fs.readFileSync(path.join(desktop, '.launcher.lock'), 'utf8'));
+        pressCtrlC(launcher);
+        await until('Ctrl+C to close it', () => !running(launcher), 20);
+        ok('Ctrl+C in its window closes it');
     } finally {
         server.close();
         stopUnder(place);

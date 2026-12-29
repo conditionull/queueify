@@ -24,7 +24,7 @@ function asModCommand(run) {
 
 /**
  * `key` is the message's "category.key", or null for text that is not one of
- * Queueify's messages (the !fx reminder, which has its own switch).
+ * queueify's messages (the !fx reminder, which has its own switch).
  *
  * `reply` false is for what the bot says on its own - a song starting, a
  * reminder - which is never an answer to a mod, even when a mod's !skip is

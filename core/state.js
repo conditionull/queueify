@@ -186,7 +186,7 @@ function normalizeHeldItem(item) {
 
 /**
  * The held requests on disk, without any that had already gone to Spotify: the
- * two lists are written a moment apart, and Queueify may have stopped between.
+ * two lists are written a moment apart, and queueify may have stopped between.
  */
 function loadHeld(pendingQueue) {
     const sent = new Set(pendingQueue.map(item => `${item.id}|${item.queuedBy}|${item.queuedAt}`));
@@ -269,7 +269,7 @@ function runsTouched(before, moved, songStarted) {
  * sight, with the answer full, may be behind twenty other songs - treating
  * that as gone used to throw away every request whenever the streamer had a
  * long queue of their own. The one exception is a request nobody has read the
- * queue since that is what is playing: Spotify started it before Queueify
+ * queue since that is what is playing: Spotify started it before queueify
  * wrote it down.
  */
 function mayBeOutOfSight(item, full, playing, playStartedAt) {
@@ -510,7 +510,7 @@ function couldHaveEnded(active, now) {
  * already, in the time nobody was looking - leaving what is on now as some
  * other copy of the same song, from the playlist or the streamer.
  *
- * With Queueify looking every few seconds this is never true: no song is that
+ * With queueify looking every few seconds this is never true: no song is that
  * short. It is what keeps a long blind spot - the bot restarting, Spotify not
  * answering for a while - from turning into a confident wrong name. Unknown
  * counts as yes.
@@ -533,7 +533,7 @@ function couldHavePlayedUnseen(request, playing, active, observedAt, now) {
  * copy of the track beginning, or the streamer restarting it. Or a gap long
  * enough to have hidden one - the old play finishing and a new one getting as
  * far as this one is. That second check is what stops a request being credited
- * again when the playlist comes round to the same song while Queueify could
+ * again when the playlist comes round to the same song while queueify could
  * not see.
  *
  * Landing anywhere else after a jump backwards is somebody dragging the
@@ -636,8 +636,8 @@ const state = {
     // Each viewer's yearly recap at a link for 14 days - see
     // services/recapLinks.js.
     recapLinks: settings.recapLinks ?? true,
-    // Print chat in the window Queueify runs in - see services/chatLog.js.
-    // Off unless asked for, so the window keeps to what Queueify does.
+    // Print chat in the window queueify runs in - see services/chatLog.js.
+    // Off unless asked for, so the window keeps to what queueify does.
     showChatInTerminal: settings.showChatInTerminal ?? false,
     // Whether the bot replies in chat, and single messages switched off - see
     // services/replies.js. On, with nothing switched off, unless asked.
@@ -893,7 +893,7 @@ const state = {
      * null when nothing is.
      *
      * Spotify has no idea who queued anything, so the name comes from matching
-     * what plays against Queueify's own pending list. A request is credited
+     * what plays against queueify's own pending list. A request is credited
      * only when what Spotify shows could not have come about another way:
      *
      * - That very copy has left Spotify's queue (sortPending follows each one
@@ -965,7 +965,7 @@ const state = {
         const left = sorted.left;
         const leftCopy = lastIndexWhere(left, item => sameTrack(item, playing));
 
-        // A request Spotify started before Queueify wrote it down is a new play
+        // A request Spotify started before queueify wrote it down is a new play
         // even with no jump in the playhead: it has never been in the queue
         // when read. One that has been is a different matter - leaving while
         // the same song carries on means it was taken out.

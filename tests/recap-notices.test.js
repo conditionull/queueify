@@ -167,7 +167,7 @@ test('an old finished month is not news on a first install', () => {
     assert.strictEqual(said.length + printed.length, 0);
 });
 
-test('last year\'s recap is still news to a streamer who first runs Queueify in March', () => {
+test('last year\'s recap is still news to a streamer who first runs queueify in March', () => {
     log([request('2027-05-03T20:00:00', 'ada', 's1')]);
     const { n, said } = harness('2028-03-15T20:00:00');
     n.tick();

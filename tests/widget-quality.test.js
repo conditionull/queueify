@@ -16,7 +16,7 @@ const serverPath = path.join(__dirname, '..', 'setup', 'server.js');
 const modules = [envFilePath, liveEnvPath, storePath, layoutPath, serverPath];
 
 /**
- * Sharpness is no longer something to choose: Queueify sizes the browser
+ * Sharpness is no longer something to choose: queueify sizes the browser
  * source from the theme's design and the space it is given in OBS. These
  * cover what the dashboard still reports and offers.
  */

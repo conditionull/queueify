@@ -77,7 +77,7 @@ function createClient() {
     // reaches the window: chat only when the streamer asked for it.
     // skipUpdatingEmotesets: tmi.js otherwise asks Twitch's retired v5
     // emote API for the bot's emote sets, with its login, every 60 s. That
-    // API answers 404, and Queueify never uses emote sets.
+    // API answers 404, and queueify never uses emote sets.
     options: { debug: true, skipUpdatingEmotesets: true },
     logger: createChatLogger({ showChat: () => state.showChatInTerminal }),
     identity: {
@@ -124,7 +124,7 @@ async function ensureSetup() {
   }
 
   console.log('');
-  console.log(`  Queueify needs setup. Open:  ${url}`);
+  console.log(`  queueify needs setup. Open:  ${url}`);
   console.log('');
 
   if (close) {
@@ -136,13 +136,13 @@ async function ensureSetup() {
     }
   }
 
-  console.log('Setup complete. Starting Queueify...');
+  console.log('Setup complete. Starting queueify...');
 
   // Deliberately left running: the same page is the settings page from here on.
   return close ? { url, close } : null;
 }
 
-/** Is a dashboard - another Queueify, or `npm run setup` - already serving? */
+/** Is a dashboard - another queueify, or `npm run setup` - already serving? */
 async function dashboardIsServed(url) {
   const controller = new AbortController();
   // Cleared in `finally`: a live timer here would outlast the probe and keep
@@ -204,7 +204,7 @@ function printBanner(dashboard, widget) {
   const { version } = require('./package.json');
 
   const lines = [
-    `${green('●')} ${bold('Queueify is running')}  ${dim('v' + version)}`,
+    `${green('●')} ${bold('queueify is running')}  ${dim('v' + version)}`,
     '',
     `${dim('OBS source')}   ${cyan('http://localhost:3001')}   ${dim(widget.width + ' × ' + widget.height)}`,
     `${dim('Dashboard')}    ${cyan(dashboard.url)}`,
@@ -213,6 +213,7 @@ function printBanner(dashboard, widget) {
     dim('the dashboard. Changes apply right away, no restart needed.'),
     '',
     `Press ${pink('Enter')} to show this again, or ${pink('o')} then ${pink('Enter')} to open the dashboard.`,
+    `To quit queueify, press ${pink('q')} then ${pink('Enter')}.`,
   ];
 
   // Padding goes by what shows on screen, not by the escape codes around it.
@@ -230,12 +231,12 @@ function printBanner(dashboard, widget) {
 
   // The tab title keeps the dashboard's address in view once the log has
   // pushed this box off the screen.
-  if (process.stdout.isTTY) process.stdout.write(`\x1b]0;Queueify  ${dashboard.url}\x07`);
+  if (process.stdout.isTTY) process.stdout.write(`\x1b]0;queueify  ${dashboard.url}\x07`);
 }
 
 /**
- * The links above scroll away under the log. Enter brings them back, and o
- * opens the dashboard. Whole lines rather than single keys, so the terminal
+ * The links above scroll away under the log. Enter brings them back, o opens
+ * the dashboard, and q quits. Whole lines rather than single keys, so the terminal
  * stays in its usual mode and Ctrl+C still stops the bot.
  */
 function listenForKeys(dashboard) {
@@ -244,6 +245,7 @@ function listenForKeys(dashboard) {
   lines.on('line', async line => {
     const key = line.trim().toLowerCase();
     if (key === 'o') openInBrowser(dashboard.url);
+    else if (key === 'q') require('./core/lifecycle').stop(0);
     else if (key === '') printBanner(dashboard, await widgetSourceSize());
   });
   return lines;
@@ -265,7 +267,7 @@ function openInBrowser(url) {
 }
 
 /**
- * A port already in use almost always means Queueify is running in another
+ * A port already in use almost always means queueify is running in another
  * window. That deserves a sentence, not a stack trace - and stopping here is
  * right, because a second copy would fight the first over OBS and the queue.
  */
@@ -273,9 +275,9 @@ function reportBusyPort(err, what) {
   if (err?.code !== 'EADDRINUSE') return false;
 
   console.error('');
-  console.error(`  Queueify cannot start: ${what} needs port ${err.port}, and something else has it.`);
+  console.error(`  queueify cannot start: ${what} needs port ${err.port}, and something else has it.`);
   console.error('');
-  console.error('  If Queueify is already running in another terminal, close that one first.');
+  console.error('  If queueify is already running in another terminal, close that one first.');
   console.error('  Otherwise, quit whatever is using the port and try again.');
   console.error('');
 
@@ -343,7 +345,7 @@ async function main() {
       }
     } catch (err) {
       console.warn("Could not connect to OBS yet:", err.message);
-      console.warn("Queueify connects on its own as soon as OBS is open.");
+      console.warn("queueify connects on its own as soon as OBS is open.");
     }
   } else {
     console.log('OBS is not set up yet. The dashboard link below adds it - no restart needed afterwards.');
@@ -390,6 +392,8 @@ async function main() {
   // and start again".
   const shutdown = async (code = 0) => {
     console.log('Shutting down...');
+    // Offline, saying goodbye to Twitch can take forever. Quitting must not.
+    setTimeout(() => process.exit(code), 10000).unref();
     keys?.close();
     eventSub.stop();
     playbackWatcher.stop();
@@ -407,6 +411,8 @@ async function main() {
   require('./core/lifecycle').onShutdown(shutdown);
   process.once('SIGINT', () => require('./core/lifecycle').stop(0));
   process.once('SIGTERM', () => require('./core/lifecycle').stop(0));
+  // The window's X. Not on Linux, where it would undo nohup.
+  if (process.platform !== 'linux') process.once('SIGHUP', () => require('./core/lifecycle').stop(0));
 }
 
 main().catch(err => {

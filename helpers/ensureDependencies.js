@@ -22,7 +22,7 @@ function missingPackages() {
     }
 
     // The package's own folder, not require.resolve: a release trims parts of
-    // some packages Queueify never loads (release/build.js), and resolving
+    // some packages queueify never loads (release/build.js), and resolving
     // one of those by its main entry would call a whole install broken.
     return Object.keys(dependencies).filter(name =>
         !fs.existsSync(path.join(ROOT, 'node_modules', ...name.split('/'), 'package.json')));
@@ -36,7 +36,7 @@ function nodeIsTooOld() {
 function ensureDependencies() {
     if (nodeIsTooOld()) {
         console.error('');
-        console.error(`  Queueify needs Node ${MINIMUM_NODE} or newer - this is Node ${process.versions.node}.`);
+        console.error(`  queueify needs Node ${MINIMUM_NODE} or newer - this is Node ${process.versions.node}.`);
         console.error('  Install the current version from https://nodejs.org and try again.');
         console.error('');
         process.exit(1);
@@ -48,10 +48,10 @@ function ensureDependencies() {
     // A downloaded release ships its packages; there is no npm to run.
     if (process.env.QUEUEIFY_INSTALL_DIR) {
         console.error('');
-        console.error('  Part of Queueify is missing from this folder:');
+        console.error('  Part of queueify is missing from this folder:');
         console.error(`    ${ROOT}`);
         console.error('');
-        console.error('  Download Queueify again and copy your data folder into the new one.');
+        console.error('  Download queueify again and copy your data folder into the new one.');
         console.error(`  (missing: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? ', ...' : ''})`);
         console.error('');
         process.exit(1);
@@ -61,12 +61,12 @@ function ensureDependencies() {
 
     console.error('');
     console.error(installed
-        ? '  Some of Queueify\'s packages are missing or half-installed.'
-        : '  Queueify\'s packages are not installed yet.');
+        ? '  Some of queueify\'s packages are missing or half-installed.'
+        : '  queueify\'s packages are not installed yet.');
     console.error('');
     console.error('      npm install');
     console.error('');
-    console.error(`  Run that in ${ROOT}, then start Queueify again.`);
+    console.error(`  Run that in ${ROOT}, then start queueify again.`);
     console.error(`  (missing: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? ', ...' : ''})`);
     console.error('');
 

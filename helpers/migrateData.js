@@ -4,7 +4,7 @@ const path = require('path');
 /**
  * Moves an older install's files into the data folder, once.
  *
- * Before the data folder existed, Queueify kept the streamer's files wherever
+ * Before the data folder existed, queueify kept the streamer's files wherever
  * the code that wrote them happened to live: the project root, config/ and
  * widget/. This puts each one where core/paths.js now looks for it.
  *
@@ -14,7 +14,7 @@ const path = require('path');
  * simply run again and pick up where it stopped.
  *
  * It never overwrites. If a file is in both places, the data folder's copy is
- * the one Queueify has been using, so it stays, and the old one is left where
+ * the one queueify has been using, so it stays, and the old one is left where
  * it is with a warning - unless the two are byte for byte the same, in which
  * case the old one is only clutter.
  */

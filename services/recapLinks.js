@@ -5,7 +5,7 @@ const path = require('path');
  * Each viewer's yearly recap at a link of its own for 14 days, so they can
  * open it on their phone: `!recap` in chat gives it to them.
  *
- * Once a year is over, Queueify uploads every viewer's recap for it in one
+ * Once a year is over, queueify uploads every viewer's recap for it in one
  * go to the recap links service (cloud/recap-links), with nothing for the
  * streamer to do. The streamer's Twitch login proves which channel it is;
  * the service asks Twitch about it and keeps nothing of it. The request log
@@ -16,7 +16,7 @@ const path = require('path');
  */
 
 // The service the maintainer runs (cloud/recap-links). Every copy of
-// Queueify shares with this one.
+// queueify shares with this one.
 const SERVICE_URL = 'https://queueify-recaps.queueify-recap-links.workers.dev';
 const DAYS = 14;
 const TICK_MS = 60 * 60 * 1000;
@@ -58,7 +58,7 @@ const MAX_LINE = 64 * 1024;
 
 /**
  * The year whose links can go up: last year, any time this year. Its 14 days
- * start whenever they first go up - the first time Queueify runs after the
+ * start whenever they first go up - the first time queueify runs after the
  * year ends - not on January 1. Null before the first year with recaps.
  */
 function dueYear(now = Date.now()) {
@@ -252,18 +252,18 @@ async function sync({ state, now = Date.now(), fetchImpl = fetch, build = buildU
         if (response.status === 503 && answer.error === 'limit') {
             all[year] = { ...withoutPartial(entry), ...(progress.next > 0 ? { partial: progress } : {}), limit: true, retryAt: answer.resetAt };
             write(all);
-            log(`  ♪ Cloudflare's free daily limit for recap links was reached. Queueify tries again tomorrow.`);
+            log(`  ♪ Cloudflare's free daily limit for recap links was reached. queueify tries again tomorrow.`);
             return 'limit';
         }
         if (response.status === 403) {
-            // Not Queueify's own Twitch app, or a channel the service turned
+            // Not queueify's own Twitch app, or a channel the service turned
             // away: it won't take recaps from it. Tried again a day later, in
             // case that's changed.
             all[year] = { ...withoutPartial(entry), refused: answer.error || 'refused', retryAt: now + 24 * 60 * 60 * 1000 };
             write(all);
             log(answer.error === 'blocked'
                 ? '  ♪ The recap links service has turned this channel away. Your recaps are still on the Stats page.'
-                : '  ♪ Recap links only work with Queueify\'s own Twitch app. Your recaps are still on the Stats page.');
+                : '  ♪ Recap links only work with queueify\'s own Twitch app. Your recaps are still on the Stats page.');
             return 'refused';
         }
         if (response.status === 413 && answer.error === 'too-many-parts') {

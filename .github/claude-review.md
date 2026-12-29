@@ -1,4 +1,4 @@
-# How to review a Queueify pull request
+# How to review a queueify pull request
 
 Point the reviewer at this file. It is what makes a review about *this* project
 rather than about JavaScript in general.

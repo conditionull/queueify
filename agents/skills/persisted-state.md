@@ -34,7 +34,7 @@ from anyone.
 
 The `!tr` / `!bc` bug is the case to learn from. A position was stored as a
 *scale*, which only means something against the browser source size it was
-measured at — and Queueify recomputes that size on every theme change. So the
+measured at — and queueify recomputes that size on every theme change. So the
 stored number silently stopped meaning what it said.
 
 It was then "kept in step" by multiplying every saved scale by the factor the

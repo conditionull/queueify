@@ -46,7 +46,7 @@ http://creativecommons.org/publicdomain/zero/1.0/
 
 Thank you, Kenney. Support their work: http://support.kenney.nl
 
-Turned into white masks and resized for Queueify by scripts/build-fx-textures.js.
+Turned into white masks and resized for queueify by scripts/build-fx-textures.js.
 `;
 
 async function main() {

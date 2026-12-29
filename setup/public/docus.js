@@ -61,6 +61,7 @@
         chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
         sparkles: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
         book: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
+        power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
         moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
         sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
     };
@@ -117,14 +118,14 @@
             if (this.firstChild) return;
             this.innerHTML =
                 '<header class="d-header">' +
-                  '<a class="d-wordmark" href="/" aria-label="Queueify dashboard">queueify</a>' +
+                  '<a class="d-wordmark" href="/" aria-label="queueify dashboard">queueify</a>' +
                   '<span class="d-version" id="brand-version"></span>' +
                   '<div class="d-spacer"></div>' +
-                  '<a class="d-icon-btn with-label" href="' + DOCS + '" target="_blank" rel="noopener noreferrer" title="The Queueify documentation">' +
+                  '<a class="d-icon-btn with-label" href="' + DOCS + '" target="_blank" rel="noopener noreferrer" title="The queueify documentation">' +
                     icon('book') + '<span class="d-hide-narrow">Docs</span></a>' +
                   '<button type="button" class="d-icon-btn d-mode" data-color-mode-toggle title="Switch between light and dark" aria-label="Switch between light and dark">' +
                     '<span class="moon">' + icon('moon') + '</span><span class="sun">' + icon('sun') + '</span></button>' +
-                  '<a class="d-icon-btn" href="' + GITHUB + '" target="_blank" rel="noopener noreferrer" title="Queueify on GitHub" aria-label="Queueify on GitHub">' +
+                  '<a class="d-icon-btn" href="' + GITHUB + '" target="_blank" rel="noopener noreferrer" title="queueify on GitHub" aria-label="queueify on GitHub">' +
                     GITHUB_MARK + '</a>' +
                 '</header>';
             recapRibbon(this);
@@ -177,7 +178,7 @@
             const views = this.hasAttribute('views');
             const active = this.getAttribute('active');
 
-            this.innerHTML = '<nav class="d-groups" aria-label="Queueify">' + GROUPS.map(group =>
+            this.innerHTML = '<nav class="d-groups" aria-label="queueify">' + GROUPS.map(group =>
                 '<div class="d-group">' +
                   '<div class="d-group-title">' + icon(group.icon) + group.title + '</div>' +
                   '<div class="d-links">' + group.items.map(item => {
@@ -196,4 +197,63 @@
             ).join('') + '</nav>';
         }
     });
+
+    /*
+     * Stops queueify, from the end of the sidebar. The question is askConfirm
+     * from dialogs.js, which every page with a sidebar loads.
+     */
+    customElements.define('q-quit', class extends HTMLElement {
+        connectedCallback() {
+            if (this.firstChild) return;
+            this.innerHTML = '<button type="button" class="d-quit">' + icon('power') + 'Quit queueify</button>';
+            this.firstChild.addEventListener('click', quit);
+        }
+    });
+
+    /** Whether this page would ask before being left, the way it says so itself. */
+    function hasUnsavedChanges() {
+        const leaving = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(leaving);
+        return leaving.defaultPrevented;
+    }
+
+    async function quit() {
+        const unsaved = hasUnsavedChanges();
+        let words = 'The bot leaves your chat, and the widget in OBS stops updating.' +
+            (unsaved ? ' You have changes on this page that aren\'t saved. They will be lost.' : '');
+        let yes = unsaved ? 'Quit without saving' : 'Quit';
+
+        while (await window.askConfirm(words, { title: 'Quit queueify?', confirm: yes, cancel: 'Keep it running' })) {
+            try {
+                const res = await fetch('/api/quit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                const answer = await res.json();
+                if (res.ok) return waitUntilBack(answer.release);
+                words = answer.error;
+            } catch {
+                words = 'queueify is not answering. It may be closed already.';
+            }
+            yes = 'Try again';
+        }
+    }
+
+    /** Covers the page, which has nothing left to talk to, until queueify is running again. */
+    async function waitUntilBack(release) {
+        const cover = document.createElement('div');
+        cover.className = 'd-quit-done';
+        cover.setAttribute('role', 'status');
+        cover.innerHTML = '<h2>Closing queueify...</h2><p>Saving your last changes.</p>';
+        document.body.append(cover);
+        // Losing what wasn't saved has been agreed to, so a page that asks
+        // before it is left lets go of it here, and doesn't ask again.
+        window.dispatchEvent(new Event('queueify-quit'));
+
+        const answers = () => fetch('/api/update').then(() => true, () => false);
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        do await wait(500); while (await answers());
+        cover.innerHTML = '<h2>queueify is closed</h2><p>You can close this page.<br>' +
+            (release ? 'To start it again, open queueify.' : 'To start it again, run <code>npm start</code>.') + '</p>';
+        do await wait(3000); while (!await answers());
+        location.reload();
+    }
 })();

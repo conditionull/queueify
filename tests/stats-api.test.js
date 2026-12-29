@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 
-// A dead port, so nothing here can reach a Queueify the user is running.
+// A dead port, so nothing here can reach a queueify the user is running.
 process.env.QUEUEIFY_WIDGET_URL = 'http://127.0.0.1:9';
 
 const MODULES = [

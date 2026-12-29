@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// Nothing is listening here, so no test can reach a running Queueify.
+// Nothing is listening here, so no test can reach a running queueify.
 process.env.QUEUEIFY_WIDGET_URL = 'http://127.0.0.1:9';
 
 const twitchAuthPath = require.resolve('../services/twitchAuth.js');
@@ -229,7 +229,7 @@ test('the dashboard switches sub-only, checks the note, and updates the reward',
         state.spotifyRewardId = 'R1';
         state.broadcasterId = 'B1';
 
-        assert.strictEqual(state.subOnly, false, 'off for everybody who had Queueify before it');
+        assert.strictEqual(state.subOnly, false, 'off for everybody who had queueify before it');
         assert.strictEqual(state.subOnlySuffix, '[SUBS ONLY]');
         assert.strictEqual(state.announceRequests, true);
 

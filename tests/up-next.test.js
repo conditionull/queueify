@@ -38,7 +38,7 @@ test('it is capped, and survives a queue that is not a list', () => {
     assert.deepStrictEqual(upcoming([null, item('a')], 'a'), []);
 });
 
-test('a requester is named only for the song Queueify queued for them', () => {
+test('a requester is named only for the song queueify queued for them', () => {
     const state = { activeTrack: { id: 'a', queuedBy: 'nightowl' }, pendingQueue: [item('b', 'lena')] };
 
     assert.strictEqual(requesterOf(state, 'a'), 'nightowl', 'the song that has been carried onto activeTrack');
@@ -156,7 +156,7 @@ test('several widgets asking at once cost one request', async () => {
     assert.strictEqual(asks, 1);
 });
 
-test('when Spotify cannot be asked, the requests Queueify knows about still show', async () => {
+test('when Spotify cannot be asked, the requests queueify knows about still show', async () => {
     const state = { activeTrack: null, pendingQueue: [item('a', 'nightowl'), item('b', 'lena')] };
 
     for (const failure of [async () => false, async () => { throw new Error('Spotify is down'); }]) {

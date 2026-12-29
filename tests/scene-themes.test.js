@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 
-// Nothing is listening here, so no test can reach a running Queueify.
+// Nothing is listening here, so no test can reach a running queueify.
 process.env.QUEUEIFY_WIDGET_URL = 'http://127.0.0.1:9';
 
 const modules = [

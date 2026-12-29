@@ -13,7 +13,7 @@ const SETTINGS_FILE = process.env.QUEUEIFY_USER_SETTINGS_FILE || require('../cor
 const TEMPLATE = `// Viewers who may move the widget with !topright / !bottomcenter even though
 // they are not mods. Usernames are case-insensitive.
 //
-// Queueify re-reads this file whenever it changes, so save and use the command
+// queueify re-reads this file whenever it changes, so save and use the command
 // straight away - no restart needed.
 
 module.exports = {

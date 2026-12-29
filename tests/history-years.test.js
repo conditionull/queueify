@@ -68,7 +68,7 @@ test('the split happens once, and never overwrites a year file', () => {
     }
 });
 
-test('what an older Queueify writes after a rolled-back update is picked up', () => {
+test('what an older queueify writes after a rolled-back update is picked up', () => {
     const { file, cleanup } = sandbox();
     try {
         fs.writeFileSync(file('queue-history.jsonl'), line(at(2027, 2, 2), { n: 1 }));
@@ -141,7 +141,7 @@ test('the newest matching event is found from the end, in older years if needed'
     }
 });
 
-/** A fresh start of Queueify on the same folder. */
+/** A fresh start of queueify on the same folder. */
 function restart() {
     delete require.cache[require.resolve('../services/history')];
     return require('../services/history');

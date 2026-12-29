@@ -209,6 +209,32 @@ q-header, q-nav { display: contents; }
   font-size: 13px; color: var(--ui-text-dimmed);
 }
 
+/* Quit, at the end of the sidebar on every page. Lined up with the links
+   above it, and in view however short the window is: the rest of the sidebar
+   scrolls behind it. The power sign is a quiet red: findable, not an alarm. */
+q-quit {
+  display: block; position: sticky; bottom: -20px; margin: 6px -12px -20px; padding: 4px 0 14px;
+  background: var(--ui-bg);
+}
+button.d-quit, button.d-quit:hover:not(:disabled) { background: none; }
+button.d-quit {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 8px 12px;
+  border: 0; border-radius: 999px; cursor: pointer; text-align: left;
+  font: inherit; font-size: 16px; font-weight: 500; line-height: 24px; color: var(--ui-text-muted);
+}
+button.d-quit svg { width: 16px; height: 16px; flex: none; color: #d08585; }
+.light button.d-quit svg { color: #b95c5c; }
+button.d-quit:hover:not(:disabled) { color: var(--ui-text-highlighted); background: color-mix(in srgb, var(--ui-bg-elevated) 60%, transparent); }
+button.d-quit:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+
+/* Over the whole page once queueify is closed. */
+.d-quit-done {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; padding: 24px;
+  text-align: center; background: var(--ui-bg); color: var(--ui-text);
+}
+.d-quit-done h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; color: var(--ui-text-highlighted); }
+.d-quit-done p { margin: 0; font-size: 16px; line-height: 1.6; }
+
 .d-main { min-width: 0; padding: 32px 0 96px; }
 
 /* The page title block from the docs: a green eyebrow, a 36px title, a lead
@@ -311,6 +337,7 @@ body:has(.d-shell) .d-header {
   .d-link.active { border-bottom-color: var(--ui-primary); }
   .d-link .d-link-tag { display: none; }
   .d-aside-foot { padding-top: 10px; }
+  q-quit { position: static; margin-bottom: 0; padding-bottom: 0; }
   .d-main { padding-top: 24px; }
   .d-page-head { padding-bottom: 24px; margin-bottom: 24px; }
   .d-page-head h1 { font-size: 30px; }
