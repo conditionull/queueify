@@ -95,7 +95,9 @@ function stopUnder(folder) {
 
 async function rehearse(name, { broken = false, useSetup = false, own = false } = {}) {
     console.log(`\n${name}`);
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-rehearse-'));
+    // The full spelling. GitHub's temp folder is under RUNNER~1, PowerShell starts
+    // the git copy from runneradmin, and stopUnder() would not know them as one.
+    const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'queueify-rehearse-')));
     const place = path.join(scratch, 'My Stuff ünï');
     const unpack = into => { fs.mkdirSync(into, { recursive: true }); execFileSync(TAR, ['-xf', ZIP, '-C', into]); return path.join(into, 'Queueify'); };
     const git = path.join(unpack(path.join(place, 'git')), 'app');
