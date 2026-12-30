@@ -33,6 +33,17 @@ test('a theme saved before icons could move keeps the page and stylesheet it had
     assert.strictEqual(store.generateHtml('demo', old), store.generateHtml('demo', now));
 });
 
+test('a drawing made of moving parts has all of them', () => {
+    for (const name of ['blue-flowers', 'wild-grass', 'block-sheep']) {
+        // Painted ones are pictures side by side, and the rest are groups.
+        const body = store.iconBody(name);
+        const parts = (body.match(/<image /g) || body.match(/^\s*<g[ >]|> *<g>|<\/g>\s*<g/g)).length;
+        for (const [, child] of motionCss([{ name, motion: 'own' }]).matchAll(/ > svg > :nth-child\((\d+)\) \{/g)) {
+            assert.ok(Number(child) <= parts, `${name} has no part ${child}`);
+        }
+    }
+});
+
 test('every simple motion works on any icon', () => {
     assert.ok(SIMPLE.length >= 5);
     for (const motion of SIMPLE) {
@@ -81,6 +92,30 @@ test('the wrapper is never animated: it holds the rotation and the shadow', () =
     assert.match(css, /\.icon-i0 \{[^}]*transform: rotate\(20deg\);/);
 });
 
+/**
+ * Chromium rounds a picture that moves to whole pixels as long as it is square
+ * to the page, and a slow icon then stands still and jumps. See STEADY.
+ */
+test('nothing moves or grows while square to the page', () => {
+    const everything = [...iconMotion.OWN.map(name => ({ name, motion: 'own' })), ...SIMPLE.map(motion => ({ name: 'star', motion }))];
+    const css = everything.map(icon => motionCss([icon])).join('\n');
+    const moves = [...css.matchAll(/transform: ([^;]+);/g)].map(match => match[1]);
+
+    assert.ok(moves.length > 50);
+    for (const move of moves) assert.match(move, /rotate\(|skewX\(/, move);
+});
+
+test('the heart only rests once, after both of its beats', () => {
+    const css = motionCss([{ name: 'heart', motion: 'own' }]);
+    const sizes = [...css.matchAll(/^    (\d+)% \{ transform: \S+ scale\((?:1|calc\(1 \+ var\(--qf-on, 1\) \* ([\d.]+)\)),/gm)]
+        .map(([, at, more]) => [Number(at), Number(more || 0)]);
+
+    const beats = sizes.filter(([, more], at) => at && at < sizes.length - 1 && more > sizes[at - 1][1] && more > sizes[at + 1][1]);
+    assert.strictEqual(beats.length, 2);
+    assert.ok(beats[0][1] > beats[1][1], 'the first is the strong one');
+    assert.ok(sizes.filter(([at]) => at > beats[0][0] && at < beats[1][0]).every(([, more]) => more > 0.02));
+});
+
 test('everything stops with the music, and eases back to rest', () => {
     const css = motionCss([{ name: 'bell', motion: 'own' }, { name: 'star', motion: 'bounce' }]);
 
@@ -90,10 +125,11 @@ test('everything stops with the music, and eases back to rest', () => {
     assert.match(css, /\.widget\.paused \.icon-i0 \{ --qf-on: 0; \}/);
     assert.match(css, /@property --qf-on \{ syntax: '<number>'; inherits: true; initial-value: 1; \}/);
 
-    // Every movement is multiplied by it. A record is the one thing that
+    // Every movement is multiplied by it, but for the hair's turn that keeps
+    // it steady. A record is the one thing that
     // stops where it is.
     for (const [, name, body] of css.matchAll(/@keyframes (queueify-icon-[\w-]+) \{\n([\s\S]*?)\n\}/g)) {
-        const left = body.replace(/calc\((?:[^()]|\([^()]*\))*\)/g, 'at rest');
+        const left = body.replaceAll('rotate(.03deg) ', '').replace(/calc\((?:[^()]|\([^()]*\))*\)/g, 'at rest');
         assert.ok(!/(?:rotate|translate[XY]|skewX)\((?!0|at rest)/.test(left), `${name}: ${left}`);
         assert.ok(!/scale\((?!(?:1|at rest), (?:1|at rest)\))/.test(left), `${name}: ${left}`);
     }

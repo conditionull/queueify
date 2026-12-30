@@ -9,7 +9,7 @@
  * It is CSS and nothing else, so an icon moves the same in the widget and in
  * the editor's preview, which share the stylesheet.
  *
- * Three rules keep it from looking broken:
+ * Four rules keep it from looking broken:
  *
  * - The wrapper is never animated. It carries the icon's rotation and drop
  *   shadow, and the song changes fade it. Only the <svg> and its shapes move
@@ -20,6 +20,12 @@
  *   --qf-on, which goes from 1 to 0 while the animation itself is held still.
  *   An OBS too old to know @property goes to rest at once instead. The two
  *   that stop where they are, the record and the waveform, say why
+ *
+ * - Nothing moves or grows without STEADY. The browser rounds a moving picture
+ *   to whole pixels as long as it is square to the page, so a small icon that
+ *   moves slowly stood still and then jumped, up to a pixel at a time. Turned
+ *   by even a hair, it is drawn between the pixels. Measured frame by frame,
+ *   `float` stood still for four frames out of five without it
  *
  * Movement is written as `transform`, not `translate` or `rotate`: OBS 28 to
  * 30 has a Chromium from before those were properties of their own.
@@ -39,6 +45,11 @@ const by = (value, unit = '') => (value ? `calc(${ON} * ${round(value)}${unit})`
 const from1 = value => (value === 1 ? '1' : `calc(1 + ${ON} * ${round(value - 1)})`);
 
 const scale = (x, y = x) => `scale(${from1(x)}, ${from1(y)})`;
+
+// Far too small a turn to see. First in a transform, and in every one of its
+// keyframes, so that it never changes along the way. Not needed for what
+// already turns or leans.
+const STEADY = 'rotate(.03deg)';
 
 /* --------------------------------------------------------- the bars */
 
@@ -106,7 +117,7 @@ const SIMPLE = {
         label: 'Pulse',
         parts: [{
             name: 'pulse', seconds: 1.7, ease: 'ease-in-out',
-            frames: [[0, `transform: ${scale(1)};`], [50, `transform: ${scale(1.16)};`], [100, `transform: ${scale(1)};`]]
+            frames: [[0, `transform: ${STEADY} ${scale(1)};`], [50, `transform: ${STEADY} ${scale(1.16)};`], [100, `transform: ${STEADY} ${scale(1)};`]]
         }]
     },
     // It stops where it is, like the record. Going back to upright would whip
@@ -123,11 +134,11 @@ const SIMPLE = {
         parts: [{
             name: 'bounce', seconds: 1, ease: 'linear', origin: '50% 100%',
             frames: [
-                [0, `transform: translateY(0%) ${scale(1.1, 0.88)}; animation-timing-function: ease-out;`],
-                [12, `transform: translateY(0%) ${scale(1)}; animation-timing-function: cubic-bezier(.2, .6, .4, 1);`],
-                [50, `transform: translateY(${by(-26, '%')}) ${scale(0.97, 1.03)}; animation-timing-function: cubic-bezier(.6, 0, .8, .4);`],
-                [88, `transform: translateY(0%) ${scale(1)}; animation-timing-function: ease-in;`],
-                [100, `transform: translateY(0%) ${scale(1.1, 0.88)};`]
+                [0, `transform: ${STEADY} translateY(0%) ${scale(1.1, 0.88)}; animation-timing-function: ease-out;`],
+                [12, `transform: ${STEADY} translateY(0%) ${scale(1)}; animation-timing-function: cubic-bezier(.2, .6, .4, 1);`],
+                [50, `transform: ${STEADY} translateY(${by(-26, '%')}) ${scale(0.97, 1.03)}; animation-timing-function: cubic-bezier(.6, 0, .8, .4);`],
+                [88, `transform: ${STEADY} translateY(0%) ${scale(1)}; animation-timing-function: ease-in;`],
+                [100, `transform: ${STEADY} translateY(0%) ${scale(1.1, 0.88)};`]
             ]
         }]
     },
@@ -143,8 +154,8 @@ const SIMPLE = {
         label: 'Float',
         parts: [{
             name: 'float', seconds: 3.4, ease: 'ease-in-out',
-            frames: [[0, `transform: translateY(${by(6, '%')});`], [50, `transform: translateY(${by(-8, '%')});`],
-                [100, `transform: translateY(${by(6, '%')});`]]
+            frames: [[0, `transform: ${STEADY} translateY(${by(6, '%')});`], [50, `transform: ${STEADY} translateY(${by(-8, '%')});`],
+                [100, `transform: ${STEADY} translateY(${by(6, '%')});`]]
         }]
     }
 };
@@ -153,10 +164,10 @@ const SIMPLE = {
 const soundWave = (child, at) => ({
     child, name: 'sound-wave', seconds: 1.5, ease: 'ease-in-out', origin: '11px 12px', delay: at * 0.2 - 1.5,
     frames: [
-        [0, `opacity: ${from1(0.15)}; transform: ${scale(0.84)};`],
-        [38, `opacity: 1; transform: ${scale(1.03)};`],
-        [62, `opacity: 1; transform: ${scale(1)};`],
-        [100, `opacity: ${from1(0.15)}; transform: ${scale(0.84)};`]
+        [0, `opacity: ${from1(0.15)}; transform: ${STEADY} ${scale(0.84)};`],
+        [38, `opacity: 1; transform: ${STEADY} ${scale(1.03)};`],
+        [62, `opacity: 1; transform: ${STEADY} ${scale(1)};`],
+        [100, `opacity: ${from1(0.15)}; transform: ${STEADY} ${scale(0.84)};`]
     ]
 });
 
@@ -184,6 +195,38 @@ const SIGNAL = {
 const waveLine = ([peak, dip, nextPeak, nextDip]) => 'd: path("M2 13A2 2 0 0 0 4 11' +
     `V${peak}A2 2 0 0 1 8 ${peak}V${dip}A2 2 0 0 0 12 ${dip}V${nextPeak}A2 2 0 0 1 16 ${nextPeak}` +
     `V${nextDip}A2 2 0 0 0 20 ${nextDip}V13A2 2 0 0 1 22 11");`;
+
+/**
+ * How big the heart is as it beats: a strong beat, a softer one, and a rest.
+ * Worked out from two smooth swells and written down in small steps, because
+ * an easing between a few big ones slows to a stop at every one of them.
+ */
+const HEARTBEAT = Array.from({ length: 51 }, (_, step) => {
+    const at = step * 2;
+    const swell = (peak, before, after) => Math.exp(-(((at - peak) / (at < peak ? before : after)) ** 2));
+    return [at, step ? round(1 + 0.17 * swell(20, 8, 10) + 0.1 * swell(44, 9, 17)) : 1];
+}).filter(([at, size]) => at === 0 || at === 100 || size > 1);
+
+/**
+ * Plants in a light wind. Each stem leans from its own foot, by its own amount
+ * and in its own time, so a bunch never swings as one. The leaves low down
+ * hardly move. Each row is [part, lean, seconds, where its foot is].
+ */
+const breeze = (name, stems) => stems.map(([child, lean, seconds, foot]) => ({
+    child, name: `${name}-${child}`, seconds, ease: 'ease-in-out', origin: foot, delay: -child * 0.37,
+    frames: [[0, -lean * 0.6], [38, lean], [62, lean * 0.35], [100, -lean * 0.6]]
+        .map(([at, turn]) => [at, `transform: rotate(${by(turn, 'deg')});`])
+}));
+
+const BREEZE = breeze('breeze', [
+    [1, .7, 3.4, '98px 132px'], [2, 2.6, 2.6, '82px 142px'], [3, 2.9, 2.9, '114px 143px'], [4, 2.4, 2.5, '98px 140px'],
+    [5, 1.9, 3.1, '102px 140px'], [6, 2.1, 2.7, '100px 142px'], [7, 3, 2.3, '96px 142px'], [8, .8, 3.3, '99px 140px']
+]);
+
+const TALL_GRASS = breeze('grass', [
+    [1, 3.4, 2.8, '66px 128px'], [2, 1.8, 3.3, '100px 128px'], [3, 1.6, 3, '112px 128px'], [4, 2.2, 2.6, '132px 128px'],
+    [5, 3.6, 2.4, '150px 128px']
+]);
 
 /**
  * The motions made for one icon, by its name in Lucide.
@@ -232,16 +275,20 @@ const OWN = {
             name: 'flicker', seconds: 1.9, ease: 'ease-in-out', origin: '50% 92%',
             frames: [[0, 1, 1, 0], [13, 0.96, 1.07, -3], [27, 1.03, 0.95, 2], [41, 0.95, 1.1, 4], [56, 1.02, 0.97, -2],
                 [70, 0.97, 1.06, -4], [85, 1.03, 0.96, 1.5], [100, 1, 1, 0]]
-                .map(([at, x, y, lean]) => [at, `transform: ${scale(x, y)} skewX(${by(lean, 'deg')});`])
+                // It is on its way past upright when it starts over, so it must
+                // not slow down for that.
+                .map(([at, x, y, lean]) => [at, `transform: ${scale(x, y)} skewX(${by(lean, 'deg')});` +
+                    ({ 0: ' animation-timing-function: ease-out;', 85: ' animation-timing-function: ease-in;' }[at] || '')])
         }]
     },
     heart: {
         label: 'Heartbeat',
         words: 'love beat pulse like',
+        // Two beats that run into each other: it only comes to rest once the
+        // second has died away. Stopping between them looked like a hitch.
         parts: [{
-            name: 'heartbeat', seconds: 1.25, ease: 'ease-in-out',
-            frames: [[0, 1], [13, 1.17], [27, 1], [39, 1.1], [57, 1], [100, 1]]
-                .map(([at, size]) => [at, `transform: ${scale(size)};`])
+            name: 'heartbeat', seconds: 1.25, ease: 'linear',
+            frames: HEARTBEAT.map(([at, size]) => [at, `transform: ${STEADY} ${scale(size)};`])
         }]
     },
     bell: {
@@ -257,7 +304,7 @@ const OWN = {
             {
                 child: 1, name: 'clapper', seconds: 2.4, ease: 'ease-in-out',
                 frames: [[0, 0], [10, -2.2], [20, 2], [30, -1.5], [40, 1], [50, -0.5], [60, 0], [100, 0]]
-                    .map(([at, across]) => [at, `transform: translateX(${by(across, 'px')});`])
+                    .map(([at, across]) => [at, `transform: ${STEADY} translateX(${by(across, 'px')});`])
             }
         ]
     },
@@ -272,7 +319,32 @@ const OWN = {
                 [84, 6, 15, 9, 18], [100, 7, 20, 4, 17]].map(([at, ...line]) => [at, waveLine(line)])
         }]
     },
-    activity: SIGNAL
+    activity: SIGNAL,
+
+    // queueify's own drawings, from services/drawings. Their shapes are groups,
+    // in the order the file has them.
+    'blue-flowers': {
+        label: 'Breeze',
+        words: 'flowers wind sway meadow plant',
+        parts: BREEZE
+    },
+    'wild-grass': {
+        label: 'Tall grass',
+        words: 'grass flowers wind sway meadow field',
+        parts: TALL_GRASS
+    },
+    'block-sheep': {
+        label: 'Grazing',
+        words: 'sheep animal eating farm blocks',
+        // Head down, a few bites, a look round, and down again. It moves by
+        // whole blocks, a frame at a time, as anything made of blocks does.
+        parts: [{
+            child: 2, name: 'graze', seconds: 3.6, ease: 'step-end',
+            frames: [[0, 0, 0], [30, 0, 1], [31.5, -1, 3], [33, -1, 5], [38, -1, 4], [40, -1, 5], [45, -1, 4], [47, -1, 5],
+                [53, -1, 4], [55, -1, 5], [62, -1, 3], [63.5, 0, 1], [65, 0, 0], [80, 0, 1], [82, 0, 0], [100, 0, 0]]
+                .map(([at, x, y]) => [at, `transform: ${STEADY} translate(${by(x * 4, 'px')}, ${by(y * 4, 'px')});`])
+        }]
+    }
 };
 
 const own = name => (Object.hasOwn(OWN, name) ? OWN[name] : null);

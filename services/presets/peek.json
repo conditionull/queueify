@@ -1,0 +1,317 @@
+{
+  "label": "Peek",
+  "description": "A slim indigo card with the art sticking out over the top edge, and only the song and artist beside it.",
+  "tags": [
+    "Pop-out",
+    "Slim"
+  ],
+  "order": 10,
+  "options": [
+    {
+      "id": "colors",
+      "label": "Colors",
+      "type": "choice",
+      "default": "lavender",
+      "hint": "Indigo and lavender, or colors out of the album art",
+      "choices": [
+        {
+          "value": "lavender",
+          "label": "Lavender",
+          "changes": {}
+        },
+        {
+          "value": "album",
+          "label": "From the art",
+          "changes": {
+            "canvas": {
+              "background": "var(--album-dark)"
+            },
+            "modules": {
+              "title": {
+                "color": "var(--album-light)"
+              },
+              "progress": {
+                "fillColor": "var(--album-vibrant)"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bar",
+      "label": "Show a progress bar",
+      "type": "toggle",
+      "default": false,
+      "hint": "A thin bar under the artist",
+      "on": {
+        "modules": {
+          "progress": {
+            "hidden": false
+          },
+          "title": {
+            "y": {
+              "add": -9
+            }
+          },
+          "artist": {
+            "y": {
+              "add": -9
+            }
+          }
+        }
+      }
+    }
+  ],
+  "model": {
+    "version": 13,
+    "label": "Peek",
+    "canvas": {
+      "width": 440,
+      "height": 142,
+      "hidden": false,
+      "locked": false,
+      "background": "#2a2a3f",
+      "backgroundMode": "solid",
+      "backgroundTo": "var(--album-vibrant)",
+      "gradientAngle": 135,
+      "radius": 14,
+      "corners": null,
+      "borderWidth": 0,
+      "borderColor": "rgba(255,255,255,0.08)",
+      "padding": 0,
+      "blur": 0,
+      "dim": 0,
+      "inset": [
+        28,
+        0,
+        0,
+        0
+      ]
+    },
+    "modules": [
+      {
+        "type": "art",
+        "hidden": false,
+        "locked": false,
+        "z": 0,
+        "x": 14,
+        "y": 6,
+        "w": 122,
+        "h": 122,
+        "radius": 9,
+        "corners": null,
+        "shadow": 14,
+        "fit": "cover",
+        "borderWidth": 0,
+        "borderColor": "rgba(255,255,255,0.35)",
+        "borderMode": "solid",
+        "borderTo": "var(--album-vibrant)",
+        "pixelate": 0,
+        "spin": 0,
+        "blur": 0
+      },
+      {
+        "type": "title",
+        "hidden": false,
+        "locked": false,
+        "z": 1,
+        "x": 154,
+        "y": 53,
+        "w": 270,
+        "h": 34,
+        "font": "poppins",
+        "fontSize": 24,
+        "fontWeight": 600,
+        "color": "#b3a6f7",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)"
+      },
+      {
+        "type": "artist",
+        "hidden": false,
+        "locked": false,
+        "z": 2,
+        "x": 154,
+        "y": 85,
+        "w": 270,
+        "h": 26,
+        "font": "poppins",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "color": "#cfcfdb",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)"
+      },
+      {
+        "type": "progress",
+        "hidden": true,
+        "locked": false,
+        "z": 3,
+        "x": 154,
+        "y": 122,
+        "w": 268,
+        "h": 4,
+        "radius": 999,
+        "corners": null,
+        "trackColor": "rgba(255,255,255,0.14)",
+        "fillColor": "#b3a6f7",
+        "style": "bar",
+        "bars": 48,
+        "barGap": 2,
+        "seed": 1,
+        "waveMotion": "none",
+        "waveSpeed": 1,
+        "cosmetic": false,
+        "fillMode": "solid",
+        "fillTo": "var(--album-light)",
+        "waveLength": 22,
+        "lineWidth": 3,
+        "knob": 0,
+        "knobColor": "#ffffff",
+        "knobShape": "circle"
+      },
+      {
+        "type": "elapsed",
+        "hidden": true,
+        "locked": false,
+        "z": 4,
+        "x": 154,
+        "y": 124,
+        "w": 48,
+        "h": 16,
+        "font": "poppins",
+        "fontSize": 11,
+        "fontWeight": 500,
+        "color": "#cfcfdb",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)"
+      },
+      {
+        "type": "duration",
+        "hidden": true,
+        "locked": false,
+        "z": 5,
+        "x": 374,
+        "y": 124,
+        "w": 48,
+        "h": 16,
+        "font": "poppins",
+        "fontSize": 11,
+        "fontWeight": 500,
+        "color": "#cfcfdb",
+        "letterSpacing": 0,
+        "align": "right",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "countdown": false
+      },
+      {
+        "type": "next",
+        "hidden": true,
+        "locked": false,
+        "z": 6,
+        "x": 154,
+        "y": 114,
+        "w": 270,
+        "h": 24,
+        "font": "poppins",
+        "fontSize": 13,
+        "fontWeight": 600,
+        "color": "#ffffff",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 0,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "rgba(0,0,0,0.55)",
+        "label": "Up next",
+        "labelColor": "var(--album-light)",
+        "count": 2,
+        "thumbs": true,
+        "requester": false,
+        "source": "queue",
+        "chipColor": "rgba(255,255,255,0.12)",
+        "chipRadius": 14
+      }
+    ],
+    "icons": [],
+    "cards": [],
+    "labels": [],
+    "properties": {
+      "media": {
+        "mode": "canvas"
+      },
+      "showProgress": true,
+      "updateInterval": 5000,
+      "hideAfter": 5,
+      "scroll": {
+        "enabled": true,
+        "speed": 70,
+        "pauseDuration": 7
+      },
+      "transition": "slide",
+      "transitionSpeed": 1,
+      "perks": true,
+      "milestone": {
+        "enabled": true,
+        "seconds": 4
+      },
+      "ambience": {
+        "style": "none",
+        "amount": 1,
+        "speed": 1,
+        "colors": "album"
+      }
+    }
+  }
+}

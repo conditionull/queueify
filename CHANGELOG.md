@@ -5,6 +5,38 @@ What has changed in queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 45.4.0
+
+### Added
+
+- **Four pop-out themes, where part of the design sticks out past the card.** In the theme editor,
+  click the theme's name, open **Premade**, and search "popout"
+  - They are Peek, Sticker, Encore, and Lollipop
+  - Peek can take its colors from the album art, and can show a progress bar
+- **Pixel Quest shows who requested the song.** To leave it out, turn off **Show who requested it** when
+  you pick the theme
+- **A Written by hand song change.** The title and artist are written on when the song changes. Pick it
+  under **Motion**, then **Song change**. Snapshot and Grimoire use it
+- **Drawings to add to your theme**, such as flowers, a sheep, and a spellbook. Press **Add a widget**, then
+  **Add** on **Icon**, and search for one
+- **Two fonts for old books**: IM Fell English and Cormorant Garamond
+
+### Changed
+
+- **Redrew Grimoire and Blocky.** Themes you already made from them stay as they are
+  - Grimoire is an open spellbook in a patch of flowers
+  - Blocky is a piece of a block world, with a sheep on it
+
+### Removed
+
+- **The Broadcast and Arcade premades.** Themes you already made from them stay as they are
+
+### Fixed
+
+- **Fixed choppy icon animations.** To fix a theme you already made, open
+  it in the theme editor and save it
+- **A short artist name no longer scrolls when the progress bar starts to its left**
+
 ## 45.3.0
 
 ### Added

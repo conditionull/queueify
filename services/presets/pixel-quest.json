@@ -6,6 +6,22 @@
     "Icons"
   ],
   "order": 70,
+  "options": [
+    {
+      "id": "requester",
+      "label": "Show who requested it",
+      "type": "toggle",
+      "default": true,
+      "hint": "Their name at the top, while a song somebody asked for plays",
+      "off": {
+        "labels": {
+          "l1": {
+            "hidden": true
+          }
+        }
+      }
+    }
+  ],
   "model": {
     "version": 13,
     "label": "Pixel Quest",
@@ -445,6 +461,39 @@
         "shadowAngle": 135,
         "shadowBlur": 0,
         "shadowColor": "rgba(0,0,0,0.55)",
+        "showFor": 0,
+        "countStyle": "roll",
+        "countEmpty": "show",
+        "countFont": null,
+        "countColor": null
+      },
+      {
+        "id": "l1",
+        "text": "requested by {requester}",
+        "hidden": false,
+        "locked": false,
+        "z": 16,
+        "x": 28,
+        "y": 13,
+        "w": 584,
+        "h": 38,
+        "font": "pixelify-sans",
+        "fontSize": 28,
+        "fontWeight": 400,
+        "color": "#ffffff",
+        "letterSpacing": 0,
+        "align": "left",
+        "opacity": 1,
+        "uppercase": false,
+        "italic": false,
+        "glow": 0,
+        "glowColor": "var(--album-vibrant)",
+        "outline": 0,
+        "outlineColor": "#000000",
+        "shadow": 3,
+        "shadowAngle": 135,
+        "shadowBlur": 0,
+        "shadowColor": "#000000",
         "showFor": 0,
         "countStyle": "roll",
         "countEmpty": "show",

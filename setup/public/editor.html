@@ -2217,14 +2217,14 @@ function showScrolling(root = $('widget'), props = state.model && state.model.pr
       let visible = room(artistWrapper);
 
       // As app.js: a bar on the artist's own line eats into its room, and one
-      // on a row of its own does not.
+      // on a row of its own, or starting before the text, does not.
       const bar = root.querySelector('.progress-container');
       if (bar) {
         const wrapperRect = artistWrapper.getBoundingClientRect();
         const barRect = bar.getBoundingClientRect();
         const scale = artistWrapper.offsetWidth ? wrapperRect.width / artistWrapper.offsetWidth : 1;
         const sharesTheLine = barRect.top < wrapperRect.bottom - scale && barRect.bottom > wrapperRect.top + scale;
-        if (sharesTheLine && barRect.left < wrapperRect.right) {
+        if (sharesTheLine && barRect.left > wrapperRect.left && barRect.left < wrapperRect.right) {
           visible = Math.max(0, (barRect.left - wrapperRect.left) / (scale || 1));
         }
       }
@@ -7153,11 +7153,14 @@ function selectionSections() {
   const section = group(isLabel(module.type) ? 'Words' : module.type === 'next' ? 'Songs' : kindOf(module.type) === 'text' ? 'Text' : 'Look');
 
   if (isIcon(module.type)) {
+    // One of queueify's own drawings has lines and colors of its own. Some
+    // have a part that takes a color, and no line to make heavier.
+    const drawn = iconLibrary.byName.get(module.name);
     section.body.append(
-      field('Color', colorInput(module, 'color')),
-      field('Line weight', sliderInput(module, 'strokeWidth', { min: 0.5, max: 4, step: 0.1 }),
+      ...(drawn?.box && !drawn.body.includes('currentColor') ? [] : [field('Color', colorInput(module, 'color'))]),
+      ...(drawn?.box ? [] : [field('Line weight', sliderInput(module, 'strokeWidth', { min: 0.5, max: 4, step: 0.1 }),
         'How heavy the drawing is. It is measured before the icon is scaled, so a big icon at 1 ' +
-        'still looks finer than a small one at 3.'),
+        'still looks finer than a small one at 3.')]),
       field('Rotation', sliderInput(module, 'rotate', { min: 0, max: 360, step: 5 })),
       ...iconMotionFields(module, [module]),
       field('Opacity', sliderInput(module, 'opacity', { min: 0, max: 1, step: 0.05 })),
@@ -8114,6 +8117,7 @@ function transitionInput(props) {
     ['pop', 'Pop'],
     ['wipe', 'Wipe'],
     ['glitch', 'Glitch'],
+    ['write', 'Written by hand'],
     ['island', 'Island: squeeze'],
     ['island-bloom', 'Island: bloom'],
     ['island-bounce', 'Island: bounce'],
@@ -8313,8 +8317,10 @@ function drawThemes() {
   }
 
   const host = $('themes-scroll');
-  const query = popup.query.trim().toLowerCase();
-  const has = (...texts) => !query || texts.some(text => String(text).toLowerCase().includes(query));
+  // Without dashes and spaces: "popout" and "pop out" both find Pop-out.
+  const plain = text => String(text).toLowerCase().replace(/[\s-]+/g, '');
+  const query = plain(popup.query);
+  const has = (...texts) => !query || texts.some(text => plain(text).includes(query));
 
   const cards = yours
     ? state.themes.filter(theme => theme.editable && has(theme.label, theme.name))
@@ -9950,8 +9956,9 @@ function iconSvg(name, strokeWidth = 2, motion = 'none') {
   const icon = iconLibrary.byName.get(name);
   if (!icon) return '';
 
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" ' +
-    'stroke="currentColor" stroke-width="' + strokeWidth + '" stroke-linecap="round" ' +
+  // One of queueify's own drawings has a size and colors of its own.
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (icon.box || '0 0 24 24') + '" fill="none" ' +
+    'stroke="' + (icon.box ? 'none' : 'currentColor') + '" stroke-width="' + strokeWidth + '" stroke-linecap="round" ' +
     'stroke-linejoin="round" aria-hidden="true">' + iconShapes(icon, motion) + '</svg>';
 }
 
@@ -10470,18 +10477,27 @@ function addIcon(name, motion = 'none') {
   note(iconTitle(name) + ' added. Drag it where you want it.', 'good');
 }
 
+/** A line icon starts small. One of queueify's own drawings starts at its own size, if it fits. */
+function iconSize(name, canvas) {
+  const [, , wide, tall] = (iconLibrary.byName.get(name)?.box || '').split(' ').map(Number);
+  if (!wide || !tall) return [32, 32];
+  const fit = Math.min(1, canvas.width / wide, canvas.height / tall);
+  return [Math.round(wide * fit), Math.round(tall * fit)];
+}
+
 function putIcon(name, motion = 'none') {
   const icons = state.model.icons || (state.model.icons = []);
   const canvas = state.model.canvas;
+  const [w, h] = iconSize(name, canvas);
 
   icons.push({
     id: 'i' + icons.length,
     name,
     // Middle of the canvas, so it lands somewhere visible whatever the
     // design is, rather than under the album art in the corner.
-    x: Math.round(canvas.width / 2 - 16),
-    y: Math.round(canvas.height / 2 - 16),
-    w: 32, h: 32,
+    x: Math.round((canvas.width - w) / 2),
+    y: Math.round((canvas.height - h) / 2),
+    w, h,
     color: wordsColor() || 'var(--album-light)',
     strokeWidth: 2, rotate: 0, opacity: 1, hidden: false,
     shadow: 0, shadowAngle: 135, shadowBlur: 0, shadowColor: 'rgba(0,0,0,0.55)',

@@ -53,7 +53,7 @@
 
     /* text */
     { id: 'font', q: 'How do I change the font?', words: 'typeface letters lettering style google', a: 'Open Words to change all the text at once. To change one line, click it on your theme and pick a Font.', show: { section: 'Words', setting: 'Font' } },
-    { id: 'own-font', q: 'Can I use my own font?', words: 'custom upload install ttf otf import typeface file', a: 'Not from a file. The list has 64 fonts, including pixel ones, and each one is shown in its own letters.', show: { section: 'Words', setting: 'Font' } },
+    { id: 'own-font', q: 'Can I use my own font?', words: 'custom upload install ttf otf import typeface file', a: 'Not from a file. The list has 66 fonts, including pixel ones, and each one is shown in its own letters.', show: { section: 'Words', setting: 'Font' } },
     { id: 'text-size', q: 'How do I make the text bigger?', words: 'font size larger smaller letters tiny small', a: 'Open Words. Sizes has a slider for every line of text.', show: { section: 'Words' } },
     { id: 'long', q: 'Why is the song title cut off?', words: 'long title scroll cropped ellipsis dots too fit truncated marquee slide', a: 'It is longer than its box. Drag the box wider, or turn on Scroll long text in Words to have it slide.', show: { section: 'Words', setting: 'Scroll long text' } },
     { id: 'readable', q: 'How do I make text easier to read?', words: 'readable hard see contrast bright cover outline glow shadow legible gameplay', a: 'Click the text and raise Outline or Glow under Effects. Then check Bright cover under Other songs.', show: { setting: 'Outline' } },
@@ -91,7 +91,7 @@
 
     /* themes and saving */
     { id: 'themes', q: 'Where are my themes?', words: 'open switch load saved list other change pick find', a: 'Click the theme\'s name at the top. Every theme has a picture, and the one on stream says so.', show: { on: '#btn-themes' } },
-    { id: 'premade', q: 'Are there ready-made themes?', words: 'premade preset template starter example default built in design', a: 'Yes, 18. Click the theme\'s name at the top, then Premade.', show: { on: '#btn-themes' } },
+    { id: 'premade', q: 'Are there ready-made themes?', words: 'premade preset template starter example default built in design popout pop out', a: 'Yes, 20. Click the theme\'s name at the top, then Premade.', show: { on: '#btn-themes' } },
     { id: 'new', q: 'How do I start a new theme?', words: 'blank create scratch fresh make', a: 'Click the theme\'s name at the top, then New theme.', show: { on: '#btn-themes' } },
     { id: 'rename', q: 'How do I rename, copy, or delete a theme?', words: 'duplicate name remove erase', a: 'Click the theme\'s name at the top. Those are all in the dots under each theme.', show: { on: '#btn-themes' } },
     { id: 'share', q: 'How do I share a theme?', words: 'export import file send friend download backup somebody else', a: 'Click the theme\'s name at the top. Export is in the dots under a theme, and Import opens a file somebody sent you.', show: { on: '#btn-themes' } },

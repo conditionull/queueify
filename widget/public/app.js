@@ -592,12 +592,13 @@ async function updateSong() {
             // count: a bar on its own row below (as themes made in the editor
             // have) shares no space at all, and treating it as an overlap left
             // the artist with zero width - so it scrolled a line that fitted
-            // perfectly well.
+            // perfectly well. Nor does one that starts before the text: it is
+            // behind it or to its left, and takes nothing off its right end.
             const sharesTheLine = progressRect &&
                 progressRect.top < wrapperRect.bottom - 1 &&
                 progressRect.bottom > wrapperRect.top + 1;
 
-            if (sharesTheLine && progressRect.left < wrapperRect.right) {
+            if (sharesTheLine && progressRect.left > wrapperRect.left && progressRect.left < wrapperRect.right) {
                 visibleWidth = Math.max(0, progressRect.left - wrapperRect.left);
             }
 

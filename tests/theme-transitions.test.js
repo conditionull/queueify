@@ -34,7 +34,9 @@ test('every style writes its way out, its way in, and the text a beat behind the
         assert.match(css, /@keyframes qf-text-in \{/, style);
         // A beat behind, however fast the animation runs.
         assert.match(css, /\.widget\.song-out \.title-wrapper \{ animation: qf-text-out [^;]+ \.0\d+s both; \}/, style);
-        assert.match(css, /\.widget\.song-in \.artist-wrapper \{ animation: qf-text-in [^;]+ \.\d+s both; \}/, style);
+        // Writing goes over the words themselves, not over their box.
+        const artist = style === 'write' ? 'artist' : 'artist-wrapper';
+        assert.match(css, new RegExp(`\\.widget\\.song-in \\.${artist} \\{ animation: qf-text-in [^;]+ \\.\\d+s both; \\}`), style);
         assert.match(css, /\.widget\.dir-prev \{ --qf-dir: -1; \}/, style);
     }
 });
@@ -58,6 +60,36 @@ test('spinning art keeps spinning through a song change', () => {
 
     assert.match(css, /\.widget\.song-out \.canvas \{ animation: queueify-spin 8s linear infinite, qf-art-out /);
     assert.match(css, /\.widget\.song-in \.canvas \{ animation: queueify-spin 8s linear infinite, qf-art-in /);
+});
+
+test('writing goes title, artist, then the rest, and the widget waits for all of it', () => {
+    const model = store.normalizeModel({
+        ...withTransition('write'),
+        labels: [{ text: 'requested by {requester}' }, { text: '{queue} waiting' }],
+        icons: [{ name: 'heart' }, { name: 'heart', motion: 'own' }, { name: 'spellbook' }]
+    });
+    const css = store.generateCss(model);
+    const starts = [...css.matchAll(/^(\.widget\.song-in [^{]*)\{ animation: (?:qf-text-in|qf-draw) ([\d.]+)s linear ([\d.]+)s both; \}/gm)]
+        .map(([, who, takes, from]) => ({ who, from: Number(from), done: Number(from) + Number(takes) }));
+
+    assert.deepStrictEqual(starts.map(({ who }) => who.trim()), [
+        '.widget.song-in .title', '.widget.song-in .artist',
+        // Not the counter, which has moves of its own, a moving icon, or a drawing.
+        '.widget.song-in .qlabel-l0 .qlabel-text', '.widget.song-in .icon-i0 > svg > *'
+    ]);
+    assert.ok(starts[0].from < starts[1].from && starts[1].from < starts[2].from);
+    const waits = Number(/--qf-in-ms: (\d+);/.exec(css)[1]);
+    assert.ok(starts.every(({ done }) => done * 1000 <= waits), 'nothing is cut short');
+
+    // The edge only ever goes forward, and leaves nothing hidden.
+    const edges = [...css.slice(css.indexOf('@keyframes qf-text-in')).split('\n')[0].matchAll(/, calc\((-?[\d.]+)% [^,]*-30%, calc\((-?[\d.]+)%/g)].map(([, top, bottom]) => [Number(top), Number(bottom)]);
+    assert.ok(edges.length > 10);
+    for (let at = 1; at < edges.length; at += 1) assert.ok(edges[at][0] >= edges[at - 1][0] && edges[at][1] >= edges[at - 1][1]);
+    assert.deepStrictEqual(edges[edges.length - 1], [100, 100]);
+
+    const slow = store.generateCss({ ...model, properties: { ...model.properties, transitionSpeed: 0.5 } });
+    assert.match(slow, /\.widget\.song-in \.title \{ animation: qf-text-in 1\.7s /);
+    assert.match(slow, new RegExp(`--qf-in-ms: ${waits * 2};`));
 });
 
 test('an unknown animation from a doctored file is none', () => {

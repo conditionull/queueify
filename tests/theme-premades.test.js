@@ -81,6 +81,64 @@ test('Detached Wide is Detached on its side, right after it, with every tile apa
     for (const type of ['progress', 'elapsed', 'duration']) assert.ok(inside(part(type), bar), `${type} on the bar tile`);
 });
 
+test('every pop-out premade has something sticking out past its card, with room for it', () => {
+    const popOuts = freshStore().listPresets().filter(preset => preset.tags.includes('Pop-out'));
+    const ids = popOuts.map(preset => preset.id);
+    for (const id of ['peek', 'sticker', 'encore', 'lollipop', 'vinyl', 'blocky', 'grimoire']) {
+        assert.ok(ids.includes(id), `${id} is a pop-out`);
+    }
+
+    for (const { id, model } of popOuts) {
+        const { canvas } = model;
+        const [top, right, bottom, left] = canvas.inset;
+        // The card the song is on: the panel, or the card or drawing behind the title.
+        const title = model.modules.find(module => module.type === 'title');
+        const under = [...model.cards, ...model.icons].filter(card => !card.hidden && card.z < title.z &&
+            title.x >= card.x && title.x + title.w <= card.x + card.w &&
+            title.y >= card.y && title.y + title.h <= card.y + card.h).sort((a, b) => b.z - a.z)[0];
+        const card = canvas.hidden ? under
+            : { x: left, y: top, w: canvas.width - left - right, h: canvas.height - top - bottom };
+        assert.ok(card, `${id} has the title on a card`);
+
+        const sticksOut = part => !part.hidden && (part.x < card.x || part.y < card.y ||
+            part.x + part.w > card.x + card.w || part.y + part.h > card.y + card.h);
+        const parts = [...model.modules, ...model.cards, ...model.icons].filter(part => part !== card);
+        assert.ok(parts.some(sticksOut), `nothing sticks out of ${id}`);
+        assert.ok(model.modules.filter(module => ['title', 'artist'].includes(module.type)).every(module => !sticksOut(module)),
+            `${id} keeps its words on the card`);
+    }
+});
+
+test('Peek has no progress bar unless asked, and can take its colors from the art', () => {
+    const store = freshStore();
+    const preset = store.listPresets().find(entry => entry.id === 'peek');
+    const bar = model => model.modules.find(module => module.type === 'progress');
+
+    assert.strictEqual(bar(preset.model).hidden, true);
+    assert.deepStrictEqual(store.presetWithOptions('peek', {}).model, preset.model);
+
+    const { model } = store.presetWithOptions('peek', { bar: true, colors: 'album' });
+    const artist = model.modules.find(module => module.type === 'artist');
+    assert.strictEqual(bar(model).hidden, false);
+    assert.ok(artist.y + artist.h <= bar(model).y, 'the artist moves up out of its way');
+    assert.strictEqual(model.canvas.background, 'var(--album-dark)');
+});
+
+test('Pixel Quest says who requested the song, unless that is turned off', () => {
+    const store = freshStore();
+    const line = choices => store.presetWithOptions('pixel-quest', choices).model.labels.find(label => label.text.includes('{requester}'));
+
+    assert.strictEqual(line({}).hidden, false);
+    assert.strictEqual(line({ requester: false }).hidden, true);
+    // In the empty space over the title, and not on it.
+    const title = store.presetWithOptions('pixel-quest', {}).model.modules.find(module => module.type === 'title');
+    assert.ok(line({}).y + line({}).h <= title.y);
+});
+
+test('Broadcast is no longer a premade', () => {
+    assert.ok(!freshStore().listPresets().some(preset => preset.id === 'broadcast'));
+});
+
 test('Orbit and Orbit Wide are no longer premades', () => {
     const ids = freshStore().listPresets().map(preset => preset.id);
     assert.ok(!ids.includes('orbit') && !ids.includes('orbit-wide'));
@@ -168,11 +226,11 @@ async function withServer(run) {
 test('the gallery gets every premade as a page it can draw, with no script in it', async () => {
     await withServer(async ({ base }) => {
         const { presets } = await (await fetch(`${base}/api/presets`)).json();
-        const broadcast = presets.find(preset => preset.id === 'broadcast');
+        const { page } = presets.find(preset => preset.id === 'aurora');
 
-        assert.ok(broadcast.page.includes('<style>html, body'), 'its stylesheet written in');
-        assert.ok(!broadcast.page.includes('<script'), 'nothing that would run');
-        assert.ok(broadcast.page.includes('next-wrapper'), 'with its Up next row');
+        assert.ok(page.includes('<style>html, body'), 'its stylesheet written in');
+        assert.ok(!page.includes('<script'), 'nothing that would run');
+        assert.ok(page.includes('requested by {requester}'), 'with its own words on it');
     });
 });
 

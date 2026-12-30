@@ -149,6 +149,28 @@ const LABEL_LENGTH = 60;
 const LUCIDE_DIR = process.env.QUEUEIFY_LUCIDE_DIR
     || path.join(__dirname, '..', 'node_modules', 'lucide-static', 'icons');
 
+/**
+ * queueify's own drawings: the things a line icon cannot be, like an open book
+ * or a sheep. They are used, placed, and named like any icon, and
+ * the same rules keep them safe, but each has a size and colors of its own.
+ * `currentColor` in one is the part of it a theme can color. The painted ones
+ * hold their pictures inside them, so a theme still fetches nothing.
+ */
+const DRAWINGS_DIR = path.join(__dirname, 'drawings');
+
+// What somebody might search for to find one.
+const DRAWING_TAGS = {
+    'spellbook': ['book', 'grimoire', 'magic', 'pages', 'open'],
+    'spell-circle': ['magic', 'circle', 'flower', 'ritual'],
+    'blue-flowers': ['flower', 'meadow', 'plant', 'spring', 'petals'],
+    'wild-grass': ['grass', 'flower', 'meadow', 'plant', 'field'],
+    'flower-stem': ['flower', 'leaves', 'plant', 'bar', 'line'],
+    'block-ground': ['grass', 'dirt', 'blocks', 'pixel', 'survival', 'ore'],
+    'block-frame': ['wood', 'frame', 'pixel', 'planks'],
+    'block-bar': ['bar', 'pixel', 'xp', 'segments'],
+    'block-sheep': ['sheep', 'animal', 'pixel', 'farm']
+};
+
 // At most this many on one theme. A widget is 680x192; past a dozen the
 // theme is not a widget any more, and the cap keeps a hand-written
 // theme.json from asking the generator to inline a megabyte of paths.
@@ -170,6 +192,16 @@ const ICON_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 let iconNamesCache = null;
 const iconBodyCache = new Map();
+const drawings = new Set(fs.existsSync(DRAWINGS_DIR)
+    ? fs.readdirSync(DRAWINGS_DIR).filter(file => file.endsWith('.svg')).map(file => file.slice(0, -4)) : []);
+
+const iconFile = name => path.join(drawings.has(name) ? DRAWINGS_DIR : LUCIDE_DIR, name + '.svg');
+
+/** The space one of queueify's own drawings is drawn in, "0 0 680 240", or null for Lucide's. */
+function drawingBox(name) {
+    if (!drawings.has(name)) return null;
+    return (/viewBox="([\d. ]+)"/.exec(fs.readFileSync(iconFile(name), 'utf8')) || [])[1] || null;
+}
 
 /** Every icon the installed Lucide offers, as a Set of names. */
 function iconNames() {
@@ -181,6 +213,7 @@ function iconNames() {
                 .filter(file => file.endsWith('.svg'))
                 .map(file => file.slice(0, -4))
                 .filter(name => ICON_NAME.test(name))
+                .concat([...drawings])
         );
     } catch (err) {
         // No package installed: the feature switches itself off rather than
@@ -207,7 +240,7 @@ function iconBody(name) {
 
     let body = null;
     try {
-        body = shapesIn(fs.readFileSync(path.join(LUCIDE_DIR, name + '.svg'), 'utf8'));
+        body = shapesIn(fs.readFileSync(iconFile(name), 'utf8'));
     } catch (err) {
         body = null;
     }
@@ -226,8 +259,14 @@ function shapesIn(file) {
 /** The icons a theme uses, with their shapes, for drawing just that theme. */
 function iconsOf(model) {
     return [...new Set((model.icons || []).map(icon => icon.name))]
-        .map(name => withOwnMotion({ name, body: iconBody(name) }))
+        .map(name => withOwnMotion(withBox({ name, body: iconBody(name) })))
         .filter(icon => icon.body);
+}
+
+/** `box` too, for one of queueify's own drawings: what the editor has to draw it in. */
+function withBox(icon) {
+    const box = drawingBox(icon.name);
+    return box ? { ...icon, box } : icon;
 }
 
 /** `own` too, for an icon with a motion made for it: what the editor calls it and draws it with. */
@@ -247,13 +286,13 @@ async function iconLibrary() {
 
     const read = async () => {
         for (let icon = waiting.pop(); icon; icon = waiting.pop()) {
-            const file = await fs.promises.readFile(path.join(LUCIDE_DIR, icon.name + '.svg'), 'utf8').catch(() => '');
+            const file = await fs.promises.readFile(iconFile(icon.name), 'utf8').catch(() => '');
             iconBodyCache.set(icon.name, shapesIn(file));
         }
     };
     await Promise.all(Array.from({ length: 16 }, read));
 
-    return catalog.map(icon => withOwnMotion({ ...icon, body: iconBodyCache.get(icon.name) })).filter(icon => icon.body);
+    return catalog.map(icon => withOwnMotion(withBox({ ...icon, body: iconBodyCache.get(icon.name) }))).filter(icon => icon.body);
 }
 
 /** The names and keywords the editor's picker searches over. */
@@ -265,13 +304,13 @@ function iconCatalog() {
         tags = {};
     }
 
-    return [...iconNames()].sort().map(name => ({ name, tags: tags[name] || [] }));
+    return [...iconNames()].sort().map(name => ({ name, tags: DRAWING_TAGS[name] || tags[name] || [] }));
 }
 
 const CANVAS_LIMITS = { width: [120, 1920], height: [30, 1080] };
 
 // The song-change animations a theme can pick from. See transitionRules().
-const TRANSITIONS = ['none', 'slide', 'fade', 'flip', 'pop', 'wipe', 'glitch',
+const TRANSITIONS = ['none', 'slide', 'fade', 'flip', 'pop', 'wipe', 'glitch', 'write',
     'island', 'island-bloom', 'island-bounce', 'island-slide'];
 
 // The ones that move the panel as well as the parts. See islandRules().
@@ -344,6 +383,8 @@ const FONTS = {
     'bodoni-moda': { label: 'Bodoni Moda', category: 'Serif', family: 'Bodoni Moda', google: true, stack: '"Bodoni Moda", Georgia, "Times New Roman", serif', weights: [400, 500, 600, 700, 800, 900] },
     'instrument-serif': { label: 'Instrument Serif', category: 'Serif', family: 'Instrument Serif', google: true, stack: '"Instrument Serif", Georgia, "Times New Roman", serif', weights: [400] },
     'dm-serif-display': { label: 'DM Serif Display', category: 'Serif', family: 'DM Serif Display', google: true, stack: '"DM Serif Display", Georgia, "Times New Roman", serif', weights: [400] },
+    'im-fell-english': { label: 'IM Fell English', category: 'Serif', family: 'IM Fell English', google: true, stack: '"IM Fell English", Georgia, "Times New Roman", serif', weights: [400] },
+    'cormorant-garamond': { label: 'Cormorant Garamond', category: 'Serif', family: 'Cormorant Garamond', google: true, stack: '"Cormorant Garamond", Georgia, "Times New Roman", serif', weights: [300, 400, 500, 600, 700] },
     'young-serif': { label: 'Young Serif', category: 'Serif', family: 'Young Serif', google: true, stack: '"Young Serif", Georgia, "Times New Roman", serif', weights: [400] },
     'jetbrains-mono': { label: 'JetBrains Mono', category: 'Mono', family: 'JetBrains Mono', google: true, stack: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', weights: [300, 400, 500, 600, 700, 800] },
     'space-mono': { label: 'Space Mono', category: 'Mono', family: 'Space Mono', google: true, stack: '"Space Mono", ui-monospace, Menlo, Consolas, monospace', weights: [400, 700] },
@@ -1751,8 +1792,8 @@ function iconMarkup(icons) {
 
         return `
         <div class="icon icon-${icon.id}">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" ` +
-            `stroke="currentColor" stroke-width="${icon.strokeWidth}" ` +
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="${drawingBox(icon.name) || '0 0 24 24'}" fill="none" ` +
+            `stroke="${drawings.has(icon.name) ? 'none' : 'currentColor'}" stroke-width="${icon.strokeWidth}" ` +
             `stroke-linecap="round" stroke-linejoin="round">${body}</svg>
         </div>`;
     }).join('');
@@ -2469,7 +2510,8 @@ function transitionRules(model) {
     const out = style === 'glitch' ? '.2s linear' : '.18s cubic-bezier(.4, 0, 1, 1)';
     const inn = {
         pop: '.5s cubic-bezier(.34, 1.56, .64, 1)',
-        glitch: '.42s linear'
+        glitch: '.42s linear',
+        write: '1.5s cubic-bezier(.3, 0, .3, 1)'
     }[style] || '.46s cubic-bezier(.16, 1, .3, 1)';
 
     // Each style's out and in, for the art and for the text.
@@ -2522,6 +2564,12 @@ function transitionRules(model) {
         glitch: {
             art: [glitchOut(10), glitchIn(8)],
             text: [glitchOut(7), glitchIn(6)]
+        },
+        // Written on by hand. The words have rules of their own, see
+        // writeRules(); the art comes up slowly, like a photo developing.
+        write: {
+            art: ['to { opacity: 0; }', 'from { opacity: 0; }'],
+            text: ['to { opacity: 0; }', penStrokes()]
         },
         // Clipped a little outside the box, so a shadow is not cut off.
         wipe: {
@@ -2581,8 +2629,8 @@ ${colors}
 
 .widget.song-in .cover,
 .widget.song-in .canvas { animation: ${spin}qf-art-in ${inn} both; }
-.widget.song-in .title-wrapper { animation: qf-text-in ${inn} .05s both; }
-.widget.song-in .artist-wrapper { animation: qf-text-in ${inn} .1s both; }
+${style === 'write' ? writeRules(model) : `.widget.song-in .title-wrapper { animation: qf-text-in ${inn} .05s both; }
+.widget.song-in .artist-wrapper { animation: qf-text-in ${inn} .1s both; }`}
 ${back}${ISLAND_TRANSITIONS.includes(style) ? islandRules(model, style) : ''}`;
 
     // Slide is long already, see PACE, so it stretches less.
@@ -2600,6 +2648,60 @@ const SONG_IN_MS = 640;
 // sweep, and would look rushed at the speed of the others.
 const PACE = { 'island-slide': 1.75 };
 
+// What takes longer than SONG_IN_MS at its own pace: writing is slow.
+const LONG_IN_MS = { write: 2450 };
+
+/**
+ * Words written with a pen: they show up from left to right behind an edge
+ * that rocks as it goes, its top a step ahead and then its bottom, the way a
+ * hand moves up and down along a line. A straight edge is only a wipe.
+ *
+ * The edge starts and ends well outside the words, or it would cut off a
+ * swash that leans out over their box.
+ */
+function penStrokes() {
+    const strokes = 15;
+    // The hand lifts for a moment part of the way along.
+    const lift = 0.46;
+    const at = side => `calc(${Math.round(side * 1000) / 10}% ${side < 0.5 ? '-' : '+'} ${Math.round(Math.abs(side - 0.5) * 32)}px)`;
+    const frames = [];
+    let top = 0;
+    let bottom = 0;
+    for (let stroke = 0; stroke <= strokes; stroke += 1) {
+        const along = stroke / strokes;
+        if (stroke % 2) bottom = Math.min(1, along + 0.06);
+        else top = Math.min(1, along + 0.12);
+        if (stroke === 0) top = 0;
+        if (stroke === strokes) top = bottom = 1;
+        const time = along * 92 + (along > lift ? 8 : 0);
+        frames.push(`${Math.round(time * 10) / 10}% { clip-path: polygon(-16px -30%, ${at(top)} -30%, ${at(bottom)} 130%, -16px 130%); }`);
+    }
+    return frames.join(' ');
+}
+
+/**
+ * Who is written when: the title, then the artist, and then the rest of the
+ * page. It is the words that are clipped and not their box, so a short name
+ * in the middle of a wide one does not start with a wait. Line icons are drawn
+ * along their own lines, unless they are moving already.
+ */
+function writeRules(model) {
+    const rest = 'linear 1.55s both';
+    const labels = (model.labels || []).filter(label => !label.hidden && !counts(label)).map(label => `.qlabel-${label.id} .qlabel-text`);
+    const drawn = (model.icons || []).filter(icon => !icon.hidden && icon.motion !== 'own' && !drawings.has(icon.name));
+    const each = (state, list, end = '') => list.map(name => `.widget.${state} ${name}${end}`).join(',\n');
+
+    return `.widget.song-in .title { animation: qf-text-in .85s linear .15s both; }
+.widget.song-in .artist { animation: qf-text-in .7s linear .95s both; }${labels.length ? `
+${each('song-out', labels)} { animation: qf-text-out .18s linear both; }
+${each('song-in', labels)} { animation: qf-text-in .7s ${rest}; }` : ''}${drawn.length ? `
+
+/* A dash longer than any line in an icon, pulled along until all of it shows */
+@keyframes qf-draw { from { stroke-dasharray: 90px 90px; stroke-dashoffset: 90px; } to { stroke-dasharray: 90px 90px; stroke-dashoffset: 0; } }
+${each('song-out', drawn.map(icon => '.icon-' + icon.id), ' > svg')} { animation: qf-text-out .18s linear both; }
+${each('song-in', drawn.map(icon => '.icon-' + icon.id), ' > svg > *')} { animation: qf-draw .8s ${rest}; }` : ''}`;
+}
+
 /**
  * Every song-change animation in `css` run at the theme's speed, and the
  * timings app.js and the editor wait on written down beside them. The spin
@@ -2610,13 +2712,14 @@ function paced(css, style, speed = 1, size = 1) {
     const k = (PACE[style] || 1) * size / (speed || 1);
     // At the usual pace nothing changes, so a theme saved before there was a
     // speed writes the same stylesheet, and app.js uses its own timings.
-    if (k === 1) return css;
+    const inMs = LONG_IN_MS[style] || SONG_IN_MS;
+    if (k === 1 && inMs === SONG_IN_MS) return css;
     const time = seconds => `${String(Math.round(seconds * k * 1000) / 1000).replace(/^0\./, '.')}s`;
     const timed = css.replace(/(qf-[\w-]+) ([\d.]+)s ((?:[^,;()]|\([^)]*\))*?)(?: ([\d.]+)s)? both/g,
         (whole, name, duration, ease, delay) =>
             `${name} ${time(Number(duration))} ${ease}${delay ? ' ' + time(Number(delay)) : ''} both`);
     return `${timed}
-.widget { --qf-out-ms: ${Math.round(SONG_OUT_MS * k)}; --qf-in-ms: ${Math.round(SONG_IN_MS * k)}; }
+.widget { --qf-out-ms: ${Math.round(SONG_OUT_MS * k)}; --qf-in-ms: ${Math.round(inMs * k)}; }
 `;
 }
 

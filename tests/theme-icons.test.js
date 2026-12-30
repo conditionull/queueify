@@ -159,6 +159,38 @@ test('no icon in the set carries a script or an event handler', () => {
     assert.deepStrictEqual(dangerous, []);
 });
 
+test('one of our own drawings is drawn in its own size and colors', () => {
+    const model = withIcons([{ name: 'spellbook', color: '#f4ecd8' }, { name: 'book-open' }]);
+    const html = store.generateHtml('demo', model);
+
+    assert.match(html, /<svg [^>]*viewBox="0 0 700 280" fill="none" stroke="none"/);
+    assert.match(html, /<svg [^>]*viewBox="0 0 24 24" fill="none" stroke="currentColor"/);
+    assert.match(iconRule(store.generateCss(model), 'i0'), /color: #f4ecd8;/);
+    // And the editor is told the same size.
+    assert.deepStrictEqual(store.iconsOf(model).map(icon => icon.box), ['0 0 700 280', undefined]);
+});
+
+test('our drawings are plain shapes that can be put in a page more than once', () => {
+    const fs = require('fs');
+    const folder = require('path').join(__dirname, '..', 'services', 'drawings');
+    const names = fs.readdirSync(folder).filter(file => file.endsWith('.svg')).map(file => file.slice(0, -4));
+    const lucide = new Set(fs.readdirSync(require('path').join(__dirname, '..', 'node_modules', 'lucide-static', 'icons')));
+    const catalog = new Map(store.iconCatalog().map(icon => [icon.name, icon.tags]));
+
+    assert.ok(names.length >= 9);
+    for (const name of names) {
+        const svg = fs.readFileSync(require('path').join(folder, name + '.svg'), 'utf8');
+        assert.ok(!lucide.has(name + '.svg'), `${name} has a name of its own`);
+        assert.ok(catalog.get(name).length, `${name} can be found by what it is`);
+        // An id would be there twice as soon as a drawing is, and nothing is
+        // fetched: a painted one holds its picture itself.
+        const shapes = svg.replace(/ href="data:image\/webp;base64,[A-Za-z0-9+/=]+"/g, '');
+        assert.ok(!/\sid=|url\(|href|<style|<script|<text/.test(shapes), name);
+        assert.ok(svg.length < 260 * 1024, `${name} is ${Math.round(svg.length / 1024)} KB`);
+        assert.ok(!/NaN|undefined|Infinity/.test(shapes), name);
+    }
+});
+
 test('every number is clamped like the rest of the model', () => {
     const wild = withIcons([{ name: 'play', strokeWidth: 400, rotate: 9000, opacity: 42, w: -9 }]);
 
