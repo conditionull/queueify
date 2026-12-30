@@ -118,16 +118,23 @@ async function applyForScene(scene) {
 // name can arrive more than once; and applying a theme is several requests.
 let applying = null;
 let lastApplied = null;
+let latest = null;
 
 async function onSceneChange(scene) {
-    if (!scene || scene === lastApplied) return null;
-    if (applying) return null;
+    if (!scene) return null;
+
+    latest = scene;
+    if (scene === lastApplied || applying) return null;
 
     lastApplied = scene;
     applying = applyForScene(scene)
-        .then(result => {
+        .then(async result => {
             if (result.changed) {
                 console.log(`Scene "${scene}" uses the "${result.theme}" theme - switched.`);
+            } else {
+                // Same theme, but the widget can be another size in this
+                // scene, and the live scene decides how sharp it is drawn.
+                await widgetLayout.reconcile({ refresh: false });
             }
             return result;
         })
@@ -137,7 +144,11 @@ async function onSceneChange(scene) {
             console.warn(`Could not switch theme for scene "${scene}":`, err.message);
             return null;
         })
-        .finally(() => { applying = null; });
+        .finally(() => {
+            applying = null;
+            // Cut again while that was running: catch up with where OBS is now.
+            if (latest !== scene) onSceneChange(latest);
+        });
 
     return applying;
 }

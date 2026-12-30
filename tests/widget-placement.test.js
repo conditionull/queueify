@@ -59,9 +59,12 @@ test('the commands and the endpoint share one implementation', () => {
 
     for (const file of ['topright', 'bottomcenter']) {
         const source = fs.readFileSync(path.join(__dirname, '..', 'commands', file + '.js'), 'utf8');
-        assert.match(source, /widgetLayout\.savePreset\(/,
+        assert.match(source, /positionCommand\(/,
             file + ' must not keep its own copy of what "set" means');
     }
+
+    const shared = fs.readFileSync(path.join(__dirname, '..', 'services', 'positionCommand.js'), 'utf8');
+    assert.match(shared, /widgetLayout\.savePreset\(/);
 });
 
 /**
@@ -109,13 +112,17 @@ test('saving without OBS set up is refused, not half-done', async () => {
  * rather than passed through - this endpoint is on the dashboard, which is
  * loopback-only, but that is not a reason to hand it an arbitrary string.
  */
-test('an unknown position falls back rather than being passed along', async () => {
-    const res = await place({ kind: '../../etc/passwd', action: 'apply' });
-    const body = await res.json();
+test('an unknown position is refused rather than being passed along', async () => {
+    // Refused, not treated as top right: a page left open on a position that
+    // was removed since would otherwise save over the top right one.
+    for (const action of ['apply', 'save']) {
+        for (const kind of ['../../etc/passwd', 'constructor', 'removed-one', undefined]) {
+            const res = await place({ kind, action });
 
-    // Treated as the default position, which has nothing saved for this theme.
-    assert.strictEqual(res.status, 409);
-    assert.strictEqual(body.reason, 'no_preset');
+            assert.strictEqual(res.status, 404);
+            assert.strictEqual((await res.json()).reason, 'unknown_position');
+        }
+    }
 });
 
 test('an unknown action is treated as a move, never as a save', async () => {

@@ -232,6 +232,15 @@ async function getTransform() {
     return sceneItemTransform;
 }
 
+/** How big the OBS canvas is, or null when OBS will not say. */
+async function getCanvasSize() {
+    await ensureConnected();
+    const video = await obs.call('GetVideoSettings').catch(() => null);
+    return video?.baseWidth > 0 && video?.baseHeight > 0
+        ? { width: video.baseWidth, height: video.baseHeight }
+        : null;
+}
+
 async function moveSource(x, y) {
     const transform = await getTransform();
 
@@ -319,8 +328,78 @@ async function getWidgetPlacement() {
     };
 }
 
+/** The same shape getWidgetPlacement returns, for any scene item OBS lists. */
+function placementOf(sceneName, item, size) {
+    const transform = item.sceneItemTransform;
+    const bounded = Boolean(transform.boundsType && transform.boundsType !== 'OBS_BOUNDS_NONE');
+    const sourceWidth = size?.width || transform.sourceWidth;
+    const sourceHeight = size?.height || transform.sourceHeight;
+
+    // A flipped item has a negative scale. It is still that big.
+    const scaleX = transform.scaleX || 1;
+    const scaleY = transform.scaleY || 1;
+
+    return {
+        scene: sceneName,
+        sceneItemId: item.sceneItemId,
+        bounded,
+        sourceWidth,
+        sourceHeight,
+        scaleX,
+        scaleY,
+        displayedWidth: bounded ? transform.boundsWidth : sourceWidth * Math.abs(scaleX),
+        displayedHeight: bounded ? transform.boundsHeight : sourceHeight * Math.abs(scaleY),
+        transform
+    };
+}
+
+/**
+ * Every place the widget is on screen, in every scene, and which scene is live.
+ *
+ * A source added to five scenes is one browser source with five scene items.
+ * It has a single size in pixels, so resizing it for one scene changes how big
+ * it looks in the other four - which is why sizing it has to know about all of
+ * them, and not only the scene named in the settings.
+ *
+ * `size` is what the browser source is set to. The transforms OBS lists still
+ * carry the old size for a moment after a resize.
+ */
+async function listWidgetItems(source, size = null) {
+    const { scenes = [], currentProgramSceneName: liveScene = null } = await obs.call('GetSceneList');
+    const items = [];
+
+    for (const { sceneName } of scenes) {
+        const { sceneItems = [] } = await obs.call('GetSceneItemList', { sceneName });
+
+        for (const item of sceneItems) {
+            if (item.sourceName !== source || !item.sceneItemTransform) continue;
+            items.push(placementOf(sceneName, item, size));
+        }
+    }
+
+    return { liveScene, items };
+}
+
+/**
+ * The widget as viewers see it right now: its item in the live scene, or the
+ * one in the scene from the settings when the live scene does not have it.
+ */
+async function getLivePlacement() {
+    const placement = await getWidgetPlacement();
+    const { liveScene, items } = await listWidgetItems(placement.source);
+
+    if (liveScene === placement.scene) return placement;
+
+    const live = items.find(item => item.scene === liveScene);
+    return live ? { ...live, source: placement.source } : placement;
+}
+
 const MIN_SOURCE_SIZE = 40;
 const MAX_SOURCE_SIZE = 4096;
+
+// The most the page can be zoomed. The source must never be sized past what
+// the zoom can fill, or the widget sits in the corner of a bigger source.
+const MAX_RENDER_SCALE = 10;
 
 function clampSize(value, fallback) {
     if (!Number.isFinite(value) || value <= 0) return fallback;
@@ -379,7 +458,7 @@ function renderSizeFor({ displayedWidth, displayedHeight, designWidth, designHei
 
     // Held inside what OBS accepts for a browser source, still in one piece:
     // clamping the two axes separately is what would bend the ratio again.
-    factor = Math.min(factor, MAX_SOURCE_SIZE / Math.max(designW, designH));
+    factor = Math.min(factor, MAX_RENDER_SCALE, MAX_SOURCE_SIZE / Math.max(designW, designH));
     factor = Math.max(factor, MIN_SOURCE_SIZE / Math.min(designW, designH));
 
     return {
@@ -391,6 +470,9 @@ function renderSizeFor({ displayedWidth, displayedHeight, designWidth, designHei
         refitted
     };
 }
+
+// The sizing pass that is running, if any.
+let matching = Promise.resolve();
 
 /**
  * Gives the browser source the right number of pixels for the size the widget
@@ -406,12 +488,26 @@ function renderSizeFor({ displayedWidth, displayedHeight, designWidth, designHei
  * from it is wrong by exactly the ratio of the two themes. That was the widget
  * "slightly shifting" after a scene change. The scale here is worked out
  * against the size the source is being set to, which needs no reading back.
+ *
+ * The widget can be in several scenes, and they all share the one browser
+ * source. It is given the pixels the live scene needs, and the item in every
+ * other scene is rescaled in the same pass so it stays the size it was.
+ * `sizeFor` can name the size an item in another scene should have, for when
+ * the theme has just changed; without an answer it keeps the size it has.
  */
-async function matchWidgetToScreen({ designWidth, designHeight, place = null } = {}) {
+function matchWidgetToScreen(options) {
+    // One at a time. A pass that reads between another one's two writes sees
+    // the new source size with the old scale, and takes that for a real size.
+    const run = matching.then(() => matchOnce(options));
+    matching = run.catch(() => {});
+    return run;
+}
+
+async function matchOnce({ designWidth, designHeight, place = null, sizeFor = null } = {}) {
     const placement = await getWidgetPlacement();
     const config = getObsConfig();
 
-    const { inputKind } = await obs.call('GetInputSettings', { inputName: placement.source });
+    const { inputKind, inputSettings } = await obs.call('GetInputSettings', { inputName: placement.source });
 
     if (!/browser/i.test(inputKind || '')) {
         throw obsError(
@@ -420,6 +516,24 @@ async function matchWidgetToScreen({ designWidth, designHeight, place = null } =
             config
         );
     }
+
+    // What the source is set to, which is true at once. The size in the
+    // transform lags behind a resize.
+    const set = inputSettings?.width > 0 && inputSettings?.height > 0
+        ? { width: inputSettings.width, height: inputSettings.height }
+        : null;
+
+    if (set) {
+        placement.sourceWidth = set.width;
+        placement.sourceHeight = set.height;
+
+        if (!placement.bounded) {
+            placement.displayedWidth = set.width * placement.scaleX;
+            placement.displayedHeight = set.height * placement.scaleY;
+        }
+    }
+
+    const { liveScene, items } = await listWidgetItems(placement.source, set);
 
     // Where the widget should end up: the rectangle a saved position framed,
     // or the one it already occupies.
@@ -439,14 +553,37 @@ async function matchWidgetToScreen({ designWidth, designHeight, place = null } =
         designHeight
     });
 
-    const { width, height } = fit;
+    const others = items
+        .filter(item => item.scene !== placement.scene || item.sceneItemId !== placement.sceneItemId)
+        .map(item => {
+            const wanted = sizeFor?.(item);
+
+            return {
+                ...item,
+                fit: renderSizeFor({
+                    displayedWidth: wanted?.width || item.displayedWidth,
+                    displayedHeight: wanted?.height || item.displayedHeight,
+                    designWidth,
+                    designHeight
+                })
+            };
+        });
+
+    // The scene viewers are looking at decides how many pixels are drawn. The
+    // scene from the settings does when the live one has no widget in it.
+    const live = liveScene === placement.scene ? null : others.find(item => item.scene === liveScene);
+    const { width, height } = live ? live.fit : fit;
 
     // Whatever is left over after the source has been sized is the item's job -
     // as one scale, worked out against the whole number of pixels the source is
     // actually being given. Dividing each axis by its own ideal rounds
     // differently on each, and sends OBS a scale that is very slightly uneven:
     // enough, over a few theme switches, to be visible.
-    const scale = Math.min(fit.displayedWidth / width, fit.displayedHeight / height);
+    //
+    // From the width alone. The smaller of the two axes looks safer, but whole
+    // pixels round each axis differently, so it takes a little off every time
+    // the source changes size - and that is on every cut between scenes.
+    const scale = fit.displayedWidth / width;
     const displayedWidth = width * scale;
     const displayedHeight = height * scale;
 
@@ -454,6 +591,30 @@ async function matchWidgetToScreen({ designWidth, designHeight, place = null } =
     // for, rather than its top-left corner - otherwise it creeps away from the
     // bottom of the screen every time the design changes shape.
     const anchored = widgetPresets.anchorAt(target, displayedWidth, displayedHeight, target.kind);
+
+    const rescaled = others.map(item => {
+        const size = item.fit.displayedWidth / width;
+
+        return {
+            ...item,
+            // One scale on both axes, keeping a flipped item flipped.
+            nextScaleX: Math.sign(item.scaleX) * size,
+            nextScaleY: Math.sign(item.scaleY) * size
+        };
+    });
+
+    // A bounding box already holds its size, whatever the source does.
+    const toRescale = rescaled.filter(item => !item.bounded && (
+        Math.abs(item.scaleX - item.nextScaleX) >= 0.002 ||
+        Math.abs(item.scaleY - item.nextScaleY) >= 0.002
+    ));
+
+    const otherScenes = rescaled.map(item => ({
+        scene: item.scene,
+        sceneItemId: item.sceneItemId,
+        displayedWidth: item.bounded ? item.displayedWidth : item.fit.displayedWidth,
+        displayedHeight: item.bounded ? item.displayedHeight : item.fit.displayedHeight
+    }));
 
     const inPlace =
         Math.abs(anchored.x - placement.transform.positionX) < 0.5 &&
@@ -469,9 +630,10 @@ async function matchWidgetToScreen({ designWidth, designHeight, place = null } =
             Math.abs(placement.scaleY - scale) < 0.002
         ));
 
-    if (alreadyMatched) {
+    if (alreadyMatched && !toRescale.length) {
         return {
             ...placement,
+            otherScenes,
             width,
             height,
             positionX: placement.transform.positionX,
@@ -512,8 +674,17 @@ async function matchWidgetToScreen({ designWidth, designHeight, place = null } =
         sceneItemTransform
     });
 
+    for (const item of toRescale) {
+        await obs.call('SetSceneItemTransform', {
+            sceneName: item.scene,
+            sceneItemId: item.sceneItemId,
+            sceneItemTransform: { scaleX: item.nextScaleX, scaleY: item.nextScaleY }
+        });
+    }
+
     return {
         ...placement,
+        otherScenes,
         width,
         height,
         positionX: anchored.x,
@@ -620,10 +791,14 @@ module.exports = {
     ensureConnected,
     moveSource,
     getTransform,
+    getCanvasSize,
     setTransform,
     getWidgetPlacement,
+    getLivePlacement,
+    listWidgetItems,
     matchWidgetToScreen,
     renderSizeFor,
+    MAX_RENDER_SCALE,
     onSceneItemTransformChanged,
     onProgramSceneChanged,
     currentProgramScene,

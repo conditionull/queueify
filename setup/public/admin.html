@@ -825,7 +825,7 @@ async function renderSettings() {
   // --- the rarely touched lists, folded away with a count ----------------
   const whitelist = fold('Widget whitelist', () => countOf(state.draft.settings.whitelist, 'Mods only'));
   nameList(whitelist, 'whitelist', 'Allowed viewers', 'Mods only.');
-  whitelist.body.prepend(blurb('Viewers who may use !tr and !bc without being a mod.'));
+  whitelist.body.prepend(blurb('Viewers who may use !tr, !bc, and your own position commands without being a mod.'));
   view.appendChild(whitelist);
 
   const blocklist = fold('Command blocklist', () => countOf(state.draft.settings.blocklist, 'Nobody'));

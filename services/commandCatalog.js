@@ -162,7 +162,22 @@ function buildCatalog() {
         });
     }
 
-    const commands = cache
+    // Read every time: the streamer adds and removes these while it runs.
+    const spots = require('./widgetSpots').list()
+        .filter(name => !cache.some(command => command.name === name))
+        .map(name => ({
+            name,
+            group: 'Widget',
+            audience: 'mods + whitelisted viewers',
+            summary: `Move the widget to the "${name}" spot saved for the current theme.`,
+            forms: [
+                ['', 'Move the widget there'],
+                ['set', 'Save the widget\'s current position in OBS as this spot (mods only)']
+            ],
+            documented: true
+        }));
+
+    const commands = [...cache, ...spots]
         .map(command => ({ ...command, aliases: aliases.getAliases(command.name) }))
         .sort((a, b) => a.name.localeCompare(b.name));
 

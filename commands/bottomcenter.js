@@ -1,83 +1,12 @@
-const widgetLayout = require("../services/widgetLayout");
-const { reportObsFailure } = require("../services/obsFeedback");
-const settings = require("../config/userSettings");
-const state = require("../core/state");
-const { sayMessage } = require('../services/messages');
+const positionCommand = require('../services/positionCommand');
 
-async function getCurrentTheme() {
-    try {
-        const res = await fetch("http://localhost:3001/api/widget/config");
-        if (!res.ok) return "default";
-
-        const config = await res.json();
-        return config.theme || "default";
-    } catch (err) {
-        return "default";
+module.exports = positionCommand({
+    name: 'bottomcenter',
+    aliases: ['bc'],
+    messages: {
+        onlyMods: 'widget.bottomOnlyMods',
+        saved: 'widget.bottomSaved',
+        permission: 'widget.bottomPermission',
+        missing: 'widget.bottomMissing'
     }
-}
-
-module.exports = {
-    name: "bottomcenter",
-    // Changing it is for mods, so a mod hears back even with bot replies off.
-    modCommand: true,
-    aliases: ["bc"],
-
-    async execute({ client, channel, username, isMod, args }) {
-
-        const isAllowedUser = settings.isAllowedUser(username);
-
-        if (args[0] === "set") {
-            if (!isMod) {
-                sayMessage(client, channel, 'widget.bottomOnlyMods', { username });
-                return;
-            }
-
-            const theme = await getCurrentTheme();
-
-            try {
-                await widgetLayout.savePreset(theme, "bottomcenter");
-            } catch (err) {
-                // A misconfigured OBS is the usual cause here, and the reply
-                // names the setting to fix. Anything else is a real fault.
-                if (reportObsFailure(client, channel, username, err)) return;
-                throw err;
-            }
-
-            sayMessage(client, channel, 'widget.bottomSaved', { theme });
-            return;
-        }
-
-        if (!isMod && !isAllowedUser) {
-            sayMessage(client, channel, 'widget.bottomPermission', { username });
-            return;
-        }
-
-        const theme = await getCurrentTheme();
-
-        // Recorded before placing, not after: wherever the widget lands is
-        // remembered against whichever mode is in force, and this command is
-        // the moment that mode becomes "bottomcenter".
-        state.activeWidgetPosition = "bottomcenter";
-
-        // Not setTransform on the saved preset: its scale was measured against
-        // a browser source size that has since been recomputed for this theme.
-        // Only the rectangle it framed still means anything, and the scale to
-        // land in it is worked out along with the source size, in one pass.
-        const placed = await widgetLayout.restorePosition(theme, { kind: "bottomcenter" });
-
-        if (placed.reason === 'no_preset') {
-            sayMessage(client, channel, 'widget.bottomMissing', { theme });
-            return;
-        }
-
-        if (!placed.applied) {
-            const err = placed.error
-                || Object.assign(new Error(placed.message || 'OBS could not be updated.'), { code: placed.reason });
-
-            if (reportObsFailure(client, channel, username, err)) return;
-            throw err;
-        }
-
-        state.saveSettings();
-    }
-};
+});

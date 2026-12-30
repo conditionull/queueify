@@ -20,6 +20,7 @@ const openBrowser = require('./helpers/openBrowser');
 const { createChatLogger } = require('./services/chatLog');
 const chatSender = require('./services/chatSender');
 const runCommand = require('./services/runCommand');
+const widgetSpots = require('./services/widgetSpots');
 
 // Wording saved before messages.local.json existed is in messages.json, which
 // git tracks. Copied out once, so that file can go back to how it shipped.
@@ -446,7 +447,7 @@ async function handleMessage(client, channel, tags, message, self) {
   const command = args.shift()?.toLowerCase();
   if (!command) return;
 
-  const handler = commands.get(command);
+  const handler = commands.get(command) || widgetSpots.handlerFor(command);
   if (!handler) return;
 
   // Before the mod check and without a reply. The blocklist is for bots that

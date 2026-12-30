@@ -5,6 +5,22 @@ What has changed in queueify. The dashboard shows the same list under **What's n
 
 Newest version at the top.
 
+## 45.5.0
+
+### Added
+
+- **Make your own commands like `!tr` and `!bc`.** In the theme editor, open **OBS** and type a name under
+  **Place in OBS**. There's no limit on how many
+  - `!cam set` saves the spot, and `!cam` moves the widget there
+  - Every theme has its own spot for each command
+  - Give them more names or a wait in **Admin panel → Commands**
+
+### Fixed
+
+- **Fixed a blurry widget after making it bigger in OBS.** It only stayed sharp in the scene you picked
+  during setup. It now works in every scene the widget is in
+- **Fixed the widget being drawn too small when stretched past four times its size**
+
 ## 45.4.0
 
 ### Added

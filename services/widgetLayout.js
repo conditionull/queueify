@@ -31,7 +31,7 @@ const WIDGET_URL = process.env.QUEUEIFY_WIDGET_URL || 'http://localhost:3001';
 // hand-written themes have always been documented with.
 const DEFAULT_WIDTH = 680;
 const DEFAULT_HEIGHT = 192;
-const MAX_RENDER_SCALE = 4;
+const { MAX_RENDER_SCALE } = obs;
 
 // Our own writes come back as the same event the resize watcher listens for;
 // ignore the echo for a moment after making one.
@@ -134,6 +134,47 @@ function recordPlacement(theme, rect) {
     return remembered;
 }
 
+/** The name a scene item's sizes are saved under. An item id is only unique within its scene. */
+function sceneItemKey(item) {
+    return `${item.scene}#${item.sceneItemId}`;
+}
+
+/**
+ * Remembers how big a theme is in the scenes other than the one from the
+ * settings.
+ *
+ * All of them share one browser source, so a theme of another shape has to be
+ * fitted into each of them. Fitting only ever shrinks: without the size each
+ * theme had, the widget would get smaller there on every switch.
+ */
+function recordSceneSizes(theme, items) {
+    if (!theme || !Array.isArray(items)) return;
+
+    let changed = false;
+
+    for (const item of items) {
+        const width = item.displayedWidth;
+        const height = item.displayedHeight;
+        if (!(width > 0) || !(height > 0)) continue;
+
+        const key = sceneItemKey(item);
+        const previous = state.widgetSceneSizes[key]?.[theme];
+        if (previous
+            && Math.abs(previous.width - width) < 0.5
+            && Math.abs(previous.height - height) < 0.5) continue;
+
+        state.widgetSceneSizes[key] = { ...state.widgetSceneSizes[key], [theme]: { width, height } };
+        changed = true;
+    }
+
+    if (changed) state.saveSettings();
+}
+
+// The theme the scenes were last sized for. While it stays the same, the size
+// an item has in OBS is the size somebody wants it; once it changes, the size
+// the new theme had there is.
+let sizedTheme = readWidgetConfig().theme || 'default';
+
 /** Reads the widget's rectangle out of OBS and remembers it for `theme`. */
 async function rememberPosition(theme) {
     if (!theme || !getObsConfig().configured) return null;
@@ -156,7 +197,8 @@ async function rememberPosition(theme) {
 
 /**
  * Saves where the widget is sitting right now as a theme's preset for one of
- * the two positions - what `!tr set` and `!bc set` do in chat.
+ * the positions - what `!tr set`, `!bc set`, and `set` on the streamer's own
+ * position commands do in chat.
  *
  * The chat commands and the dashboard both come through here, so there is one
  * implementation of what "set" means. They differ only in who is allowed to
@@ -167,9 +209,16 @@ async function savePreset(theme, kind) {
         return { saved: false, reason: 'obs_not_configured' };
     }
 
-    const transform = await obs.getTransform();
+    // Never saved under another name: a dashboard left open on a position that
+    // has since been removed would overwrite the top right one.
+    if (!widgetPresets.isKind(kind)) return { saved: false, reason: 'unknown_position' };
 
-    state.widgetPresets[widgetPresets.nameFor(kind, theme)] = transform;
+    const transform = await obs.getTransform();
+    const canvas = await obs.getCanvasSize();
+
+    state.widgetPresets[widgetPresets.nameFor(kind, theme)] = canvas
+        ? { ...transform, canvasWidth: canvas.width, canvasHeight: canvas.height }
+        : transform;
     state.saveSettings();
 
     return { saved: true, theme, kind };
@@ -178,11 +227,12 @@ async function savePreset(theme, kind) {
 /**
  * The remembered rectangle for a theme, if it still speaks for the positioning
  * mode in force. Running `!tr` after dragging the widget about means top right
- * is what was asked for, so the drag no longer counts.
+ * is what was asked for, so the drag no longer counts. Without a `kind`, any
+ * mode will do.
  */
-function lastPositionFor(theme, kind) {
+function lastPositionFor(theme, kind = null) {
     const last = (state.widgetPositions || {})[theme];
-    if (!last || last.kind !== kind) return null;
+    if (!last || (kind && last.kind !== kind)) return null;
     if (!(last.width > 0) || !(last.height > 0)) return null;
 
     return {
@@ -214,7 +264,10 @@ async function restorePosition(theme, { kind = null } = {}) {
         || widgetPresets.footprintOf(presets[widgetPresets.nameFor(wanted, theme)])
         // A position saved before themes had their own is the only one
         // somebody upgrading has, so it still counts.
-        || widgetPresets.footprintOf(presets[wanted]);
+        || widgetPresets.footprintOf(presets[wanted])
+        // This theme was never given a spot for the mode in force. The last
+        // place it was in is better than wherever the theme before it was.
+        || (kind ? null : lastPositionFor(theme));
 
     if (!framed) return { applied: false, reason: 'no_preset', kind: wanted };
 
@@ -224,6 +277,27 @@ async function restorePosition(theme, { kind = null } = {}) {
     // does - asking OBS straight after a resize gets the old number back.
     const result = await reconcile({ place: { ...framed, kind: wanted } });
     return { ...result, kind: wanted };
+}
+
+/**
+ * Moves the widget to one of a theme's saved spots, and makes that the mode in
+ * force - what `!tr`, `!bc`, and the dashboard's Move here do.
+ */
+async function moveToSpot(theme, kind) {
+    if (!widgetPresets.isKind(kind)) return { applied: false, reason: 'unknown_position' };
+
+    // Set before placing, not after: wherever the widget lands is remembered
+    // against the mode in force.
+    const before = state.activeWidgetPosition;
+    state.activeWidgetPosition = kind;
+
+    const placed = await restorePosition(theme, { kind });
+
+    // Nothing moved, so the mode it was in still stands.
+    if (!placed.applied && state.activeWidgetPosition === kind) state.activeWidgetPosition = before;
+    else state.saveSettings();
+
+    return placed;
 }
 
 /**
@@ -338,8 +412,18 @@ async function reconcile({ refresh = true, design = null, place = null } = {}) {
         const matched = await obs.matchWidgetToScreen({
             designWidth: needed.designWidth,
             designHeight: needed.designHeight,
-            place
+            place,
+            sizeFor: design || needed.theme === sizedTheme
+                ? null
+                : item => state.widgetSceneSizes[sceneItemKey(item)]?.[needed.theme]
         });
+
+        // A design from the editor is not the live theme's size, so it is not
+        // one to come back to.
+        if (!design) {
+            sizedTheme = needed.theme;
+            recordSceneSizes(needed.theme, matched.otherScenes);
+        }
 
         // The page is zoomed to fill however many pixels the source now has.
         // At or above the design size that is 1 or more, so the layout is never
@@ -408,7 +492,7 @@ function presetsFor(themeName, design) {
     const saved = state.widgetPresets || {};
     const presets = [];
 
-    for (const [kind, { command, holds }] of Object.entries(widgetPresets.KINDS)) {
+    for (const { kind, command, holds } of widgetPresets.allKinds()) {
         const preset = saved[widgetPresets.nameFor(kind, themeName)];
         if (!preset) continue;
 
@@ -454,13 +538,14 @@ async function describeFit({ theme, width, height } = {}) {
         source: null,
         displayed: null,
         needed: { width: design.width, height: design.height },
-        presets: presetsFor(theme || config.theme || '', design)
+        presets: presetsFor(theme || config.theme || '', design),
+        spots: widgetPresets.allKinds().map(({ kind, label, command, custom }) => ({ kind, label, command, custom }))
     };
 
     if (!obsConfig.configured) return report;
 
     try {
-        const placement = await obs.getWidgetPlacement();
+        const placement = await obs.getLivePlacement();
 
         const fit = obs.renderSizeFor({
             displayedWidth: placement.displayedWidth,
@@ -493,22 +578,37 @@ let pending = null;
  * Dragging a browser source bigger is exactly when a widget would go blurry,
  * so that is the moment to re-render it at its new size. Debounced, because
  * OBS fires this for every pixel of a drag.
+ *
+ * Any scene counts, not only the one in the settings: the widget is often in
+ * several, and it goes just as blurry in the others.
  */
 function watchObsResizes({ debounceMs = 900 } = {}) {
-    return obs.onSceneItemTransformChanged(async event => {
-        if (Date.now() < quietUntil) return;
-
-        const config = getObsConfig();
-        if (!config.configured || event.sceneName !== config.scene) return;
+    return obs.onSceneItemTransformChanged(() => {
+        if (!getObsConfig().configured) return;
 
         clearTimeout(pending);
-        pending = setTimeout(async () => {
+
+        // Waits out the quiet time rather than ignoring what happens in it. A
+        // scene change starts one, and somebody can cut to a scene and drag
+        // the widget straight away. Our own writes come through here too, and
+        // the check below finds nothing to do for those.
+        const check = async () => {
+            if (Date.now() < quietUntil) {
+                pending = setTimeout(check, quietUntil - Date.now() + 50);
+                return;
+            }
+
             // Only act when the source is no longer the size the rule wants.
             // Moving a widget, or shrinking one that is already rendering its
             // design in full, needs no re-render.
             try {
-                const placement = await obs.getWidgetPlacement();
                 const design = requiredSize();
+                const placement = await obs.getWidgetPlacement();
+                const { liveScene, items } = await obs.listWidgetItems(placement.source);
+
+                // The theme was switched while OBS was answering, so these are
+                // the last theme's sizes. The switch does its own sizing.
+                if (requiredSize().theme !== design.theme || Date.now() < quietUntil) return;
 
                 // Dragging the widget somewhere is a placement like any other,
                 // and the one that people who never touch !tr / !bc rely on.
@@ -520,9 +620,16 @@ function watchObsResizes({ debounceMs = 900 } = {}) {
                     alignment: placement.transform.alignment
                 });
 
+                recordSceneSizes(design.theme, items.filter(item =>
+                    item.scene !== placement.scene || item.sceneItemId !== placement.sceneItemId));
+
+                const live = liveScene === placement.scene
+                    ? placement
+                    : items.find(item => item.scene === liveScene) || placement;
+
                 const fit = obs.renderSizeFor({
-                    displayedWidth: placement.displayedWidth,
-                    displayedHeight: placement.displayedHeight,
+                    displayedWidth: live.displayedWidth,
+                    displayedHeight: live.displayedHeight,
                     designWidth: design.designWidth,
                     designHeight: design.designHeight
                 });
@@ -537,10 +644,10 @@ function watchObsResizes({ debounceMs = 900 } = {}) {
                 }
             } catch {
                 // OBS went away mid-drag; the next command reconnects.
-            } finally {
-                quietUntil = Date.now() + 1500;
             }
-        }, debounceMs);
+        };
+
+        pending = setTimeout(check, debounceMs);
     });
 }
 
@@ -590,6 +697,7 @@ module.exports = {
     requiredSize,
     activateTheme,
     restorePosition,
+    moveToSpot,
     rememberPosition,
     savePreset,
     recordPlacement,

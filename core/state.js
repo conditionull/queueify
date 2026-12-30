@@ -684,10 +684,17 @@ const state = {
     activeTrackSavedAt: 0,
     cooldowns: new Map(),
     widgetPresets: settings.widgetPresets ?? {},
+    // The names of the position commands the streamer made, beside !tr and
+    // !bc - see services/widgetSpots.js.
+    widgetSpots: Array.isArray(settings.widgetSpots)
+        ? [...new Set(settings.widgetSpots.filter(name => typeof name === 'string' && name))] : [],
     // Where each theme's widget was last seen on the OBS canvas, however it
     // got there - a !tr / !bc preset, or somebody dragging it. Presets say
     // where a theme belongs; this remembers where it actually was.
     widgetPositions: settings.widgetPositions ?? {},
+    // How big each theme is in the other scenes the widget is in, by scene
+    // item and then theme. See recordSceneSizes in services/widgetLayout.js.
+    widgetSceneSizes: settings.widgetSceneSizes ?? {},
     // What the widget plays when a viewer's song starts. See services/perks.js.
     perks: normalizePerks(settings.perks),
 
@@ -729,7 +736,9 @@ const state = {
             previousSpotifyRewardId: this.previousSpotifyRewardId,
             activeWidgetPosition: this.activeWidgetPosition,
             widgetPresets: this.widgetPresets,
+            widgetSpots: this.widgetSpots,
             widgetPositions: this.widgetPositions,
+            widgetSceneSizes: this.widgetSceneSizes,
             perks: this.perks
         });
     },

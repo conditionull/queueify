@@ -37,8 +37,25 @@ const KINDS = {
     bottomcenter: { command: '!bc', holds: 'the bottom center', x: 'center', y: 'end' }
 };
 
+/** Every position command there is: the two built in, then the streamer's own. */
+function allKinds() {
+    // Not at the top: most of this file is plain arithmetic that needs no state.
+    const custom = require('../core/state').widgetSpots.map(kind =>
+        ({ kind, label: `!${kind}`, command: `!${kind}`, holds: 'the same edge of the screen', custom: true }));
+
+    return [
+        { kind: 'topright', label: 'Top right', ...KINDS.topright, custom: false },
+        { kind: 'bottomcenter', label: 'Bottom center', ...KINDS.bottomcenter, custom: false },
+        ...custom
+    ];
+}
+
+function isKind(name) {
+    return Object.hasOwn(KINDS, name) || require('../core/state').widgetSpots.includes(name);
+}
+
 function kindOf(name) {
-    return KINDS[name] ? name : 'topright';
+    return isKind(name) ? name : 'topright';
 }
 
 /** The name a theme's preset is saved under. */
@@ -79,13 +96,36 @@ function footprintOf(preset) {
         width,
         height,
         bounded,
-        alignment: Number.isFinite(preset.alignment) ? preset.alignment : TOP_LEFT
+        alignment: Number.isFinite(preset.alignment) ? preset.alignment : TOP_LEFT,
+        canvas: positive(preset.canvasWidth) && positive(preset.canvasHeight)
+            ? { width: preset.canvasWidth, height: preset.canvasHeight }
+            : null
     };
 }
 
 // A rectangle nobody has claimed an edge of keeps its top-left corner, which
 // is what OBS does on its own.
 const NO_ANCHOR = { x: 'start', y: 'start' };
+
+/**
+ * The edges a spot was saved against, for a command whose name says nothing
+ * about them. The nearer side of the canvas is the one it belongs to, and the
+ * same gap on both sides means the middle.
+ */
+function anchorFrom(framed) {
+    if (!framed.canvas) return NO_ANCHOR;
+
+    const side = (before, size, total) => {
+        const after = total - before - size;
+        if (Math.abs(before - after) <= total * 0.02) return 'center';
+        return before < after ? 'start' : 'end';
+    };
+
+    return {
+        x: side(framed.x, framed.width, framed.canvas.width),
+        y: side(framed.y, framed.height, framed.canvas.height)
+    };
+}
 
 /**
  * Where a rectangle's top-left corner goes when the widget cannot be exactly
@@ -103,7 +143,7 @@ function anchorAt(framed, width, height, kind) {
         return { x: framed.x, y: framed.y };
     }
 
-    const anchor = KINDS[kind] || NO_ANCHOR;
+    const anchor = Object.hasOwn(KINDS, kind ?? '') ? KINDS[kind] : anchorFrom(framed);
 
     return {
         x: anchor.x === 'end' ? framed.x + framed.width - width
@@ -175,6 +215,8 @@ function fitsShape(preset, design) {
 
 module.exports = {
     KINDS,
+    allKinds,
+    isKind,
     TOP_LEFT,
     kindOf,
     nameFor,

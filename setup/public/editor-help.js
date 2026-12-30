@@ -85,9 +85,10 @@
 
     /* OBS */
     { id: 'scene', q: 'How do I use a different theme for each scene?', words: 'scenes per assign switch automatic brb gaming chatting', a: 'Open OBS and press Assign to OBS scenes. The widget then changes theme when you change scene.', show: { section: 'OBS' } },
-    { id: 'place', q: 'How do I move the widget in OBS?', words: 'position corner top right bottom center tr bc place screen location stream', a: 'Open OBS and use Place in OBS. Save this spot remembers where the widget is, and Move here puts it back there.', show: { section: 'OBS' } },
+    { id: 'place', q: 'How do I move the widget in OBS?', words: 'position corner top right bottom center tr bc place screen location stream', a: 'Open OBS and use Place in OBS. Save this spot remembers where the widget is, and Move here puts it back there. Every theme has its own spots.', show: { section: 'OBS' } },
+    { id: 'spots', q: 'How do I add more commands like !tr and !bc?', words: 'position command custom own extra another more spot place name chat mods', a: 'Open OBS. Under Place in OBS, type a name and press Add. A command named cam gives you !cam to move the widget and !cam set to save the spot, for each theme.', show: { section: 'OBS' } },
     { id: 'not-in-obs', q: 'Why isn\'t the widget showing in OBS?', words: 'not working blank empty missing broken black nothing see stream appear', a: 'Open OBS in this panel. It says if OBS is connected and which theme is on stream. The widget also hides when no music has played for a while.', show: { section: 'OBS' } },
-    { id: 'blurry', q: 'Why is the widget blurry in OBS?', words: 'pixelated fuzzy low quality sharp stretched resolution', a: 'It is probably being scaled up. Make the canvas bigger in Shape, then press Use on stream so OBS gets the new size.', show: { section: 'Shape', setting: 'Width' } },
+    { id: 'blurry', q: 'Why is the widget blurry in OBS?', words: 'pixelated fuzzy low quality sharp stretched resolution', a: 'Connect OBS on the dashboard. queueify then draws the widget at the size you make it in OBS, about a second after you let go. If it is connected, open OBS here to see what is wrong.', show: { section: 'OBS' } },
 
     /* themes and saving */
     { id: 'themes', q: 'Where are my themes?', words: 'open switch load saved list other change pick find', a: 'Click the theme\'s name at the top. Every theme has a picture, and the one on stream says so.', show: { on: '#btn-themes' } },

@@ -35,7 +35,8 @@ const CONFIG_FILE = process.env.QUEUEIFY_WIDGET_CONFIG_FILE || require("../core/
 // behind it - the page is laid out bigger, not scaled up.
 const BASE_WIDTH = 680;
 const BASE_HEIGHT = 192;
-const MAX_RENDER_SCALE = 4;
+// The same limit as MAX_RENDER_SCALE in services/obs.js, which sizes the source.
+const MAX_RENDER_SCALE = 10;
 
 function getActiveTheme() {
     return widgetConfig.theme || 'default';

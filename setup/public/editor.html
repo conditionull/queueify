@@ -1096,11 +1096,17 @@
     margin: 0 2px 6px; font-size: 12px; color: var(--faint); line-height: 1.5;
   }
 
-  .place-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .place-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-bottom: 6px; }
   /* Saved against a different shape: still usable, but it will not frame the
      design exactly any more. */
   button.ghost.sm.stale { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-warning) 50%, transparent); }
-  .place-name { flex: 1; font-size: 13px; }
+  /* A long name gets a line of its own, with its buttons under it. */
+  .place-name { flex: 1 0 auto; max-width: 100%; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .place-buttons { display: flex; flex: none; gap: 6px; }
+  .place-drop { padding-inline: 8px; }
+  .place-add { display: flex; gap: 6px; margin: 10px 0 8px; }
+  .place-add input { flex: 1; min-width: 0; }
+  .place-add button { flex: none; }
   .place-hint { margin: 6px 0 0; font-size: 12px; color: var(--faint); line-height: 1.5; }
   .visually-hidden {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -7646,11 +7652,9 @@ function mediaInput(props) {
 }
 
 /**
- * The two OBS positions, as buttons instead of chat commands.
- *
- * `!tr` / `!bc` and their `set` forms were the only part of queueify you had
- * to leave the dashboard and type in chat to use. These call the same
- * widgetLayout code the commands do, so the two cannot drift apart.
+ * The OBS positions, as buttons instead of chat commands: `!tr`, `!bc`, and
+ * the ones the streamer made, which are added and removed here too. These call
+ * the same widgetLayout code the commands do, so the two cannot drift apart.
  *
  * They act on whichever theme OBS is showing, which is not always the one open
  * here, so the section says which one rather than moving the wrong widget.
@@ -7683,7 +7687,7 @@ function placementProps() {
     return section;
   }
 
-  for (const [kind, label] of [['topright', 'Top right'], ['bottomcenter', 'Bottom center']]) {
+  for (const { kind, label, command, custom } of fit.spots || []) {
     // presetsFor() returns a list, not a lookup.
     const preset = (fit.presets || []).find(entry => entry.kind === kind);
     const saved = Boolean(preset);
@@ -7694,6 +7698,7 @@ function placementProps() {
     const name = document.createElement('span');
     name.className = 'place-name';
     name.textContent = label;
+    name.title = custom ? command + ' in chat' : label + ', or ' + command + ' in chat';
 
     const go = document.createElement('button');
     go.className = 'ghost sm';
@@ -7714,17 +7719,86 @@ function placementProps() {
     set.className = 'ghost sm';
     set.type = 'button';
     set.textContent = saved ? 'Save again' : 'Save this spot';
-    set.title = 'Remember where the widget is in OBS right now as this theme’s ' + label.toLowerCase();
+    set.title = 'Remember where the widget is in OBS right now as this theme’s ' + (custom ? label : label.toLowerCase());
     set.addEventListener('click', () => runPlacement(kind, 'save', label));
 
-    row.append(name, go, set);
+    const buttons = document.createElement('span');
+    buttons.className = 'place-buttons';
+    buttons.append(go, set);
+    row.append(name, buttons);
+
+    if (custom) {
+      const drop = document.createElement('button');
+      drop.className = 'ghost sm place-drop';
+      drop.type = 'button';
+      drop.textContent = '×';
+      drop.title = 'Remove ' + command;
+      drop.setAttribute('aria-label', 'Remove ' + command);
+      drop.addEventListener('click', () => removeSpot(kind, command));
+      buttons.append(drop);
+    }
+
     section.body.appendChild(row);
   }
 
-  section.body.append(propNote('The same as <code>!tr</code>, <code>!bc</code>, ' +
-    '<code>!tr set</code> and <code>!bc set</code> in chat.'));
+  section.body.append(addSpotForm(), propNote('In chat, <code>!tr</code> moves the widget and ' +
+    '<code>!tr set</code> saves the spot. Your own commands work the same way. Every theme has its own spots.'));
 
   return section;
+}
+
+/** Makes another position command. */
+function addSpotForm() {
+  const form = document.createElement('form');
+  form.className = 'place-add';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = 'New command, such as cam';
+  input.maxLength = 31;
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('aria-label', 'Name of the new position command');
+
+  const add = document.createElement('button');
+  add.className = 'ghost sm';
+  add.type = 'submit';
+  add.textContent = 'Add';
+
+  form.append(input, add);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!input.value.trim() || add.disabled) return input.focus();
+    add.disabled = true;
+    try {
+      const { name } = await api('/api/widget/spots', { method: 'POST', body: JSON.stringify({ name: input.value }) });
+      note('Added <b>!' + escapeHtml(name) + '</b>. Put the widget where you want it in OBS, then press <b>Save this spot</b>.', 'good');
+      await loadFit();
+      renderProps();
+    } catch (err) {
+      note(escapeHtml(err.message), 'bad');
+      add.disabled = false;
+      input.focus();
+    }
+  });
+  return form;
+}
+
+async function removeSpot(kind, command) {
+  const sure = await askConfirm(
+    'It stops working in chat, and the spot every theme saved for it is deleted.',
+    { title: 'Remove ' + command + '?', confirm: 'Remove', danger: true }
+  );
+  if (!sure) return;
+
+  try {
+    await api('/api/widget/spots/' + encodeURIComponent(kind), { method: 'DELETE' });
+    note('Removed <b>' + escapeHtml(command) + '</b>.', 'good');
+  } catch (err) {
+    note(escapeHtml(err.message), 'bad');
+  }
+  await loadFit();
+  renderProps();
 }
 
 /**
@@ -7743,6 +7817,7 @@ function placementSignature() {
     fit.obsConfigured,
     fit.live,
     fit.liveTheme,
+    (fit.spots || []).map(entry => entry.kind).join('+'),
     (fit.presets || []).map(entry => entry.kind + (entry.stale ? '!' : '')).sort().join('+')
   ].join('|');
 }

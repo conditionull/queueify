@@ -246,7 +246,7 @@ test('the zoom is allowed to be fractional', () => {
         // the blur straight back.
         assert.strictEqual(layout.requiredSize().renderScale, 1.27);
         assert.strictEqual(layout.renderScaleOf({ renderScale: 0.1 }), 0.25, 'clamped at the bottom');
-        assert.strictEqual(layout.renderScaleOf({ renderScale: 99 }), 4, 'clamped at the top');
+        assert.strictEqual(layout.renderScaleOf({ renderScale: 99 }), 10, 'clamped at the top');
         assert.strictEqual(layout.renderScaleOf({ renderScale: 'nonsense' }), 1);
     } finally {
         cleanup(sandbox);

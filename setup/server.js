@@ -24,6 +24,8 @@ const { readChangelog, parse: parseChangelog } = require('../services/changelog'
 const analytics = require('../services/analytics');
 const userSettings = require('../config/userSettings');
 const widgetLayout = require('../services/widgetLayout');
+const widgetPresets = require('../services/widgetPresets');
+const widgetSpots = require('../services/widgetSpots');
 const sceneThemes = require('../services/sceneThemes');
 const state = require('../core/state');
 
@@ -631,7 +633,7 @@ function createApp() {
      * hold for the size it is now.
      */
     /*
-     * The two chat commands, as buttons.
+     * The position commands, as buttons.
      *
      * `!tr` / `!bc` put the widget where that theme's preset says, and
      * `!tr set` / `!bc set` save where it is sitting now as that preset. Both
@@ -643,8 +645,15 @@ function createApp() {
      * page says so rather than guessing.
      */
     app.post('/api/widget/placement', async (req, res) => {
-        const kind = req.body?.kind === 'bottomcenter' ? 'bottomcenter' : 'topright';
+        const kind = req.body?.kind;
         const action = req.body?.action === 'save' ? 'save' : 'apply';
+
+        if (!widgetPresets.isKind(kind)) {
+            return res.status(404).json({
+                error: 'That position is not there any more. Reload the page.',
+                reason: 'unknown_position'
+            });
+        }
 
         try {
             const theme = widgetLayout.readWidgetConfig().theme || 'default';
@@ -659,7 +668,7 @@ function createApp() {
                 return res.json({ ok: true, action, kind, theme });
             }
 
-            const placed = await widgetLayout.restorePosition(theme, { kind });
+            const placed = await widgetLayout.moveToSpot(theme, kind);
 
             if (placed.reason === 'no_preset') {
                 return res.status(409).json({
@@ -675,16 +684,24 @@ function createApp() {
                 });
             }
 
-            // The same bookkeeping the chat command does, so a later !tr and
-            // a later button press agree about which mode is in force.
-            state.activeWidgetPosition = kind;
-            state.saveSettings();
-
             return res.json({ ok: true, action, kind, theme });
         } catch (err) {
             res.status(500).json({ error: err.message });
         }
     });
+
+    // The streamer's own position commands, beside !tr and !bc.
+    const spotRoute = change => (req, res) => {
+        try {
+            res.json({ ok: true, name: change(req), spots: widgetSpots.list() });
+        } catch (err) {
+            const status = { invalid: 400, taken: 409, unknown: 404 }[err.code] || 500;
+            res.status(status).json({ error: err.message, reason: err.code });
+        }
+    };
+
+    app.post('/api/widget/spots', spotRoute(req => widgetSpots.add(req.body?.name)));
+    app.delete('/api/widget/spots/:name', spotRoute(req => widgetSpots.remove(req.params.name)));
 
     app.get('/api/widget/fit', async (req, res) => {
         try {

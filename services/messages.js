@@ -117,6 +117,9 @@ const defaultMessages = {
         bottomPermission: '@{{username}} you lack permission to use this command.', bottomMissing: 'Bottom Center preset not set for {{theme}}. Use !bc set',
         topOnlyMods: '@{{username}} only mods can save presets.', topSaved: 'Saved Top Right preset for {{theme}}.',
         topPermission: '@{{username}} you lack permission to use this command.', topMissing: 'Top Right preset not set for {{theme}}. Use !tr set',
+        // For the position commands the streamer made - see services/widgetSpots.js.
+        spotOnlyMods: '@{{username}} only mods can save presets.', spotSaved: 'Saved !{{command}} for {{theme}}.',
+        spotPermission: '@{{username}} you lack permission to use this command.', spotMissing: '!{{command}} is not set for {{theme}}. Use !{{command}} set',
         obsNotConfigured: '@{{username}} OBS is not connected yet. Open the dashboard at {{dashboard}} and finish the OBS step - it applies straight away, no restart needed.',
         obsUnreachable: '@{{username}} could not reach OBS at {{ip}}:{{port}}. Open OBS, enable Tools -> WebSocket Server Settings, then run the command again.',
         obsSceneMissing: '@{{username}} OBS has no scene called "{{scene}}". Open {{dashboard}} and pick your scene from the list, then try again.',
