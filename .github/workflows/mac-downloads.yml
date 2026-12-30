@@ -1,0 +1,82 @@
+name: Mac downloads
+
+# Starts a release's Mac downloads on a Mac, then puts them on that release.
+# release.yml runs this once the release is out, so nobody waits for GitHub to
+# find a free Mac. Until it passes, the release has the previous Mac downloads.
+#
+# If it fails, those stay up: a Mac download that does not start never ships.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The released version, such as 45.5.0
+        required: true
+      run:
+        description: The id of the Release run that built it
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mac-downloads-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    name: Check the Mac downloads
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: dist
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      # The runner is Apple Silicon, so the Intel download is unpacked and
+      # inspected but not started.
+      - name: Start the Apple Silicon download with Queueify.command
+        run: node release/verify.js --platform mac-arm64
+      - name: Inspect the Intel download
+        run: node release/verify.js --platform mac-x64 --no-start
+
+  # Its own job, so the one that runs queueify cannot write releases.
+  attach:
+    name: Put them on the release
+    needs: mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: dist
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Replace the previous Mac downloads
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt --clobber
+          sed -i '/Queueify-mac-/d' SHA256SUMS.txt
+          sha256sum Queueify-mac-*.zip >> SHA256SUMS.txt
+          gh release upload "v$VERSION" --repo "$GITHUB_REPOSITORY" --clobber \
+            Queueify-mac-arm64.zip Queueify-mac-x64.zip SHA256SUMS.txt

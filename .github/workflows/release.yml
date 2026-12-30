@@ -68,8 +68,8 @@ jobs:
       - run: node release/build.js
 
       # Each download is started the way its users start it, on its own OS,
-      # before anything is published (release/verify.js). Linux here; Windows
-      # and the Mac in their own jobs below.
+      # before that download is published (release/verify.js). Linux here,
+      # Windows in the job below, and the Mac in mac-downloads.yml.
       - name: Start the Linux download with start.sh
         run: node release/verify.js --platform linux-x64
 
@@ -164,48 +164,41 @@ jobs:
           if-no-files-found: error
           path: dist/Queueify-Setup.exe
 
-  mac:
-    name: Check the Mac downloads
-    needs: [check, build]
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: downloads
-          path: dist
-
-      # The runner is Apple Silicon, so the Intel download is unpacked and
-      # inspected but not started.
-      - name: Start the Apple Silicon download with Queueify.command
-        run: node release/verify.js --platform mac-arm64
-      - name: Inspect the Intel download
-        run: node release/verify.js --platform mac-x64 --no-start
-
   publish:
     name: Publish the release
     # Every check above has to pass: a download that does not start is never
-    # published.
-    needs: [check, build, installer, mac]
+    # published. The Mac is not one of them. GitHub can take from minutes to
+    # an hour to hand out a Mac, and everybody else was waiting for it.
+    needs: [check, build, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+      # To start mac-downloads.yml.
+      actions: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: Add the installer to the checksums
+      # The new Mac downloads have not been started on a Mac yet, so the last
+      # release's go up in their place. They did pass, the website's links to
+      # them keep working, and they offer the update once they are open.
+      # mac-downloads.yml swaps the new ones in.
+      - name: Use the last checked Mac downloads for now
         working-directory: dist
-        run: sha256sum Queueify-Setup.exe >> SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f Queueify-mac-*.zip
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Queueify-mac-*.zip'
+
+      - name: Update the checksums
+        working-directory: dist
+        run: |
+          sed -i '/Queueify-mac-/d' SHA256SUMS.txt
+          sha256sum Queueify-Setup.exe Queueify-mac-*.zip >> SHA256SUMS.txt
 
       # latest.json goes up with everything else in one release, so the
       # updater can never find a feed whose download is not there yet.
@@ -228,3 +221,14 @@ jobs:
             "queueify-app-$VERSION.tar.gz" \
             latest.json \
             SHA256SUMS.txt
+
+      - name: Start the Mac check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          gh workflow run mac-downloads.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref main \
+            -f version="$VERSION" \
+            -f run="$GITHUB_RUN_ID"

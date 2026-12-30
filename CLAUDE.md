@@ -97,8 +97,10 @@ every commit to main is a release they get as a zip or an installer.
 `release/verify.js` unpacks a download into a folder named with a space and an
 accent, starts it with the script they double-click (`Queueify.bat`,
 `Queueify.command`, `start.sh`), and waits for the dashboard to answer on the
-right version. The release workflow runs it for every package on its own OS,
-and on the installed copy, before publishing anything. The pre-commit hook
+right version. The release workflow runs it for the Windows and Linux packages
+on their own OS, and on the installed copy, before publishing anything. A
+release never waits for a Mac: it goes out with the previous Mac downloads, and
+`mac-downloads.yml` checks the new ones and swaps them in. The pre-commit hook
 (`.githooks/pre-commit`, on with `git config core.hooksPath .githooks`) runs
 `npm test` and `npm run release:check` first. A failing check means a bug or a
 broken download: fix it, don't skip it.
